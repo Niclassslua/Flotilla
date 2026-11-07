@@ -15,6 +15,10 @@ let package = Package(
             name: "TranscriptKit",
             dependencies: ["SessionKit"],
             exclude: ["Codecs/Antigravity/FORMAT.md"]
+        ),
+        .testTarget(
+            name: "TranscriptKitTests",
+            dependencies: ["TranscriptKit", "SessionKit"]
         )
     ]
 )

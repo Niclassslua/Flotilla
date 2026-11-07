@@ -130,6 +130,29 @@ final class HandoffService {
         guard registry.writer(for: target) != nil else {
             throw HandoffError.targetNotWritable(target)
         }
+        let (nativeID, source) = try Self.resolveSource(for: session, reader: reader)
+
+        let read = try reader.readForResume(at: source)
+        guard read.hasConversationalContent else { throw HandoffError.emptySource }
+
+        let marked = read.appendingHandoffMarker(from: session.agent, to: target, at: now())
+        let paired = ToolCallPairing.rust(marked)
+
+        return Plan(
+            session: session,
+            target: target,
+            sourceSessionID: nativeID,
+            sourceTranscript: source,
+            entries: paired.entries,
+            synthesizedToolResults: paired.synthesizedResults,
+            droppedOrphanResults: paired.droppedOrphanResults
+        )
+    }
+
+    /// The native session id and transcript file that belong to `session`,
+    /// verified as its own. Shared with session sharing (`SessionShareService`)
+    /// so the two can never disagree about which conversation a session is.
+    static func resolveSource(for session: Session, reader: any TranscriptReading) throws -> (nativeID: String, url: URL) {
         // An agent that mints its own id may not have had it pinned yet — the
         // background monitor polls, and leans on the agent's own catalog, which
         // can lag the conversation or omit it until the agent has titled it.
@@ -172,22 +195,7 @@ final class HandoffService {
            embedded.caseInsensitiveCompare(nativeID) != .orderedSame {
             throw HandoffError.foreignSource(url: source, embedded: embedded, expected: nativeID)
         }
-
-        let read = try reader.readNative(at: source)
-        guard read.hasConversationalContent else { throw HandoffError.emptySource }
-
-        let marked = read.appendingHandoffMarker(from: session.agent, to: target, at: now())
-        let paired = ToolCallPairing.rust(marked)
-
-        return Plan(
-            session: session,
-            target: target,
-            sourceSessionID: nativeID,
-            sourceTranscript: source,
-            entries: paired.entries,
-            synthesizedToolResults: paired.synthesizedResults,
-            droppedOrphanResults: paired.droppedOrphanResults
-        )
+        return (nativeID, source)
     }
 
     // MARK: - The move

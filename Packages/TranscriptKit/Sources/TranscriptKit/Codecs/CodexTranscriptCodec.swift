@@ -87,6 +87,63 @@ public struct CodexTranscriptCodec: TranscriptLineReading, TranscriptWriting {
         readRecords(try Self.lines(of: url))
     }
 
+    public func readForResume(at url: URL) throws -> [CanonicalEntry] {
+        let lines = try Self.lines(of: url)
+        guard let index = lines.lastIndex(where: { line in
+            line.contains("\"compacted\"") && Self.decodeObject(line)?["type"] as? String == "compacted"
+        }),
+              let record = Self.decodeObject(lines[index]),
+              let payload = record["payload"] as? [String: Any] else {
+            return readRecords(lines)
+        }
+        let timestamp = Self.parseTimestamp(record["timestamp"] as? String)
+        return Self.retainedEntries(fromCompacted: payload, timestamp: timestamp)
+            + readRecords(Array(lines[lines.index(after: index)...]))
+    }
+
+    /// What survives a Codex compaction, in plain text.
+    ///
+    /// Measured on Codex 0.164 rollouts (2026-11-07): the summary itself is a
+    /// `compaction` item in `replacement_history` with only
+    /// `encrypted_content` — unreadable, so it cannot travel to another agent.
+    /// What *is* plain text is `retained_context`: the user and assistant
+    /// messages Codex kept, each with an `order`. Older rollouts carry a
+    /// plain `message` summary instead and no retained context; newer ones
+    /// leave `message` empty. Developer-role items in `replacement_history`
+    /// are harness instructions, never conversation, and are skipped.
+    static func retainedEntries(fromCompacted payload: [String: Any], timestamp: Date) -> [CanonicalEntry] {
+        var entries: [CanonicalEntry] = []
+        if let message = payload["message"] as? String,
+           !message.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            entries.append(.userMessage(text: message, timestamp: timestamp))
+        }
+
+        if let retained = payload["retained_context"] as? [String: Any] {
+            var ordered: [(order: Int, entry: CanonicalEntry)] = []
+            for (key, isUser) in [("user_messages", true), ("assistant_messages", false)] {
+                for message in retained[key] as? [[String: Any]] ?? [] {
+                    guard let text = message["text"] as? String,
+                          !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
+                    let order = message["order"] as? Int ?? Int.max
+                    ordered.append((order, isUser
+                        ? .userMessage(text: text, timestamp: timestamp)
+                        : .assistantMessage(text: text, timestamp: timestamp)))
+                }
+            }
+            // Stable for equal orders: user messages were appended first.
+            entries += ordered.enumerated()
+                .sorted { ($0.element.order, $0.offset) < ($1.element.order, $1.offset) }
+                .map(\.element.entry)
+        } else if let history = payload["replacement_history"] as? [[String: Any]] {
+            for item in history where item["type"] as? String == "message" {
+                let role = item["role"] as? String
+                guard role == "user" || role == "assistant" else { continue }
+                entries += Self.entries(fromResponseItem: item, timestamp: timestamp)
+            }
+        }
+        return entries
+    }
+
     public func readRecords(_ lines: [Substring]) -> [CanonicalEntry] {
         var entries: [CanonicalEntry] = []
 

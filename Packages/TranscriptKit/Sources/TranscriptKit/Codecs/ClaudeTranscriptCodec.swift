@@ -123,6 +123,54 @@ public struct ClaudeTranscriptCodec: TranscriptLineReading, TranscriptWriting {
         readRecords(try Self.lines(of: url))
     }
 
+    public func readForResume(at url: URL) throws -> [CanonicalEntry] {
+        readRecords(Self.resumableLines(try Self.lines(of: url)))
+    }
+
+    /// The records Claude itself loads after its last `/compact`.
+    ///
+    /// A compaction writes a `system`/`compact_boundary` record whose
+    /// `compactMetadata.preservedSegment` names three records: `anchorUuid`,
+    /// the summary (`isCompactSummary`, a `user` record right after the
+    /// boundary), and `headUuid`…`tailUuid`, a span of the most recent
+    /// pre-boundary turns Claude keeps verbatim. Measured on a real 2.1.x
+    /// transcript (2026-11-07): the span sits *before* the boundary in file
+    /// order and is not repeated after it. The resumed context is therefore
+    /// summary, then that span, then everything after the boundary.
+    ///
+    /// No boundary → every line. A boundary without a usable segment → the
+    /// records after it, which still start with the summary.
+    static func resumableLines(_ lines: [Substring]) -> [Substring] {
+        guard let boundaryIndex = lines.lastIndex(where: { line in
+            line.contains("\"compact_boundary\"")
+                && decodeObject(line)?["subtype"] as? String == "compact_boundary"
+        }) else { return lines }
+
+        var after = Array(lines[lines.index(after: boundaryIndex)...])
+        let segment = (decodeObject(lines[boundaryIndex])?["compactMetadata"] as? [String: Any])?["preservedSegment"]
+            as? [String: Any]
+        guard let head = segment?["headUuid"] as? String,
+              let tail = segment?["tailUuid"] as? String else { return after }
+
+        let before = lines[..<boundaryIndex]
+        guard let headIndex = before.firstIndex(where: { recordUUID($0, matches: head) }),
+              let tailIndex = before.firstIndex(where: { recordUUID($0, matches: tail) }),
+              headIndex <= tailIndex else { return after }
+        let preserved = Array(before[headIndex...tailIndex])
+
+        // Summary first: it describes what came before the preserved turns.
+        if let anchor = segment?["anchorUuid"] as? String,
+           let anchorIndex = after.firstIndex(where: { recordUUID($0, matches: anchor) }) {
+            let summary = after.remove(at: anchorIndex)
+            return [summary] + preserved + after
+        }
+        return preserved + after
+    }
+
+    private static func recordUUID(_ line: Substring, matches uuid: String) -> Bool {
+        line.contains(uuid) && decodeObject(line)?["uuid"] as? String == uuid
+    }
+
     public func readRecords(_ lines: [Substring]) -> [CanonicalEntry] {
         var entries: [CanonicalEntry] = []
 

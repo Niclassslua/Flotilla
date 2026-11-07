@@ -56,6 +56,19 @@ public protocol TranscriptReading: Sendable {
     /// version bump.
     func readNative(at url: URL) throws -> [CanonicalEntry]
 
+    /// The conversation as the agent itself would resume it: from the last
+    /// compaction onward, with the compaction's summary as a user turn.
+    ///
+    /// `readNative` keeps the whole history — the companion renders it — but
+    /// replaying pre-compaction turns into another agent hands it the very
+    /// context the source agent had to shed, often more than fits its window.
+    /// Handoff and session sharing use this instead. The summary is a
+    /// `userMessage`, not a `systemNote`: Claude's writer emits notes as
+    /// `system/local_command`, which its model never sees (measured
+    /// 2026-11-06). Defaults to `readNative` for formats with no compaction
+    /// marker.
+    func readForResume(at url: URL) throws -> [CanonicalEntry]
+
     /// Finds the session this agent started for us, for agents that mint their
     /// own id rather than accepting one at launch.
     ///
@@ -83,6 +96,10 @@ public protocol TranscriptLineReading: TranscriptReading {
 }
 
 extension TranscriptReading {
+    public func readForResume(at url: URL) throws -> [CanonicalEntry] {
+        try readNative(at: url)
+    }
+
     public func discoverSession(workingDirectory: URL, since: Date) throws -> (sessionID: String, url: URL)? {
         nil
     }

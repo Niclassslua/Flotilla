@@ -12,6 +12,7 @@ let package = Package(
         .package(path: "../FlotillaCore"),
     ],
     targets: [
-        .target(name: "GitKit", dependencies: ["ProcessKit", "FlotillaCore"])
+        .target(name: "GitKit", dependencies: ["ProcessKit", "FlotillaCore"]),
+        .testTarget(name: "GitKitShareTests", dependencies: ["GitKit", "ProcessKit"])
     ]
 )

@@ -116,13 +116,15 @@ test: xcodegen
 		$(TEST_FLAGS) \
 		test -only-testing:FlotillaUnitTests
 
-# The two local packages with standalone SwiftPM test targets. Unlike the app
+# The local packages with standalone SwiftPM test targets. Unlike the app
 # test bundle, these do not require Xcode UI-test infrastructure or an app host.
 test-packages: core
 	cd core && cargo test
 	cd $(CORE_PKG) && swift test
 	cd Packages/CompanionKit && swift test
 	cd Packages/TerminalKit && swift test
+	cd Packages/TranscriptKit && swift test
+	cd Packages/GitKit && swift test
 
 test-ui: xcodegen
 	xcodebuild \
