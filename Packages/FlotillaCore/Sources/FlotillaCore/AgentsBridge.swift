@@ -147,3 +147,264 @@ public enum CoreAgents {
         FlotillaCore.augmentedPath(pathEnvironment: pathEnvironment)
     }
 }
+
+public struct CoreAgentEffortOption: Sendable, Equatable, Identifiable {
+    public let level: SessionKit.AgentEffort
+    public let label: String
+    public let summary: String
+    public let isModelDefault: Bool
+
+    public var id: SessionKit.AgentEffort { level }
+
+    public init(
+        level: SessionKit.AgentEffort,
+        label: String,
+        summary: String,
+        isModelDefault: Bool = false
+    ) {
+        self.level = level
+        self.label = label
+        self.summary = summary
+        self.isModelDefault = isModelDefault
+    }
+}
+
+public struct CoreAgentModelProfile: Sendable, Equatable, Identifiable {
+    public let slug: String
+    public let displayName: String?
+    public let description: String?
+    public let effortOptions: [CoreAgentEffortOption]
+
+    public var id: String { slug }
+
+    public init(
+        slug: String,
+        displayName: String? = nil,
+        description: String? = nil,
+        effortOptions: [CoreAgentEffortOption]
+    ) {
+        self.slug = slug
+        self.displayName = displayName
+        self.description = description
+        self.effortOptions = effortOptions
+    }
+
+    public var defaultEffort: SessionKit.AgentEffort? {
+        effortOptions.first(where: \.isModelDefault)?.level
+    }
+}
+
+public struct CoreModelFamily: Sendable, Equatable, Identifiable {
+    public let baseSlug: String
+    public let displayName: String
+    public let variants: [SessionKit.AgentEffort: String]
+    public let soleSlug: String?
+
+    public var id: String { baseSlug }
+
+    public init(
+        baseSlug: String,
+        displayName: String,
+        variants: [SessionKit.AgentEffort: String],
+        soleSlug: String? = nil
+    ) {
+        self.baseSlug = baseSlug
+        self.displayName = displayName
+        self.variants = variants
+        self.soleSlug = soleSlug
+    }
+
+    public func resolvedSlug(for effort: SessionKit.AgentEffort?) -> String? {
+        FlotillaCore.modelFamilyResolvedSlug(
+            family: toCore(),
+            effort: effort.map(FlotillaCore.AgentEffort.init)
+        )
+    }
+
+    fileprivate func toCore() -> FlotillaCore.ModelFamily {
+        let sortedVariants = variants
+            .map { ModelFamilyVariant(effort: FlotillaCore.AgentEffort($0.key), slug: $0.value) }
+            .sorted { $0.effort.rawRank < $1.effort.rawRank }
+        return FlotillaCore.ModelFamily(
+            baseSlug: baseSlug,
+            displayName: displayName,
+            variants: sortedVariants,
+            soleSlug: soleSlug
+        )
+    }
+
+    fileprivate static func fromCore(_ f: FlotillaCore.ModelFamily) -> CoreModelFamily {
+        var map: [SessionKit.AgentEffort: String] = [:]
+        for v in f.variants {
+            map[SessionKit.AgentEffort(v.effort)] = v.slug
+        }
+        return CoreModelFamily(
+            baseSlug: f.baseSlug,
+            displayName: f.displayName,
+            variants: map,
+            soleSlug: f.soleSlug
+        )
+    }
+}
+
+private extension FlotillaCore.AgentEffort {
+    var rawRank: Int {
+        SessionKit.AgentEffort(self).rank
+    }
+}
+
+private extension CoreAgentEffortOption {
+    func toCore() -> FlotillaCore.AgentEffortOption {
+        FlotillaCore.AgentEffortOption(
+            level: FlotillaCore.AgentEffort(level),
+            label: label,
+            summary: summary,
+            isModelDefault: isModelDefault
+        )
+    }
+
+    static func fromCore(_ o: FlotillaCore.AgentEffortOption) -> CoreAgentEffortOption {
+        CoreAgentEffortOption(
+            level: SessionKit.AgentEffort(o.level),
+            label: o.label,
+            summary: o.summary,
+            isModelDefault: o.isModelDefault
+        )
+    }
+}
+
+private extension CoreAgentModelProfile {
+    func toCore() -> FlotillaCore.AgentModelProfile {
+        FlotillaCore.AgentModelProfile(
+            slug: slug,
+            displayName: displayName,
+            description: description,
+            effortOptions: effortOptions.map { $0.toCore() }
+        )
+    }
+
+    static func fromCore(_ p: FlotillaCore.AgentModelProfile) -> CoreAgentModelProfile {
+        CoreAgentModelProfile(
+            slug: p.slug,
+            displayName: p.displayName,
+            description: p.description,
+            effortOptions: p.effortOptions.map(CoreAgentEffortOption.fromCore)
+        )
+    }
+}
+
+public enum CoreEffortCatalog {
+    public static func supportedLevels(for agent: SessionKit.AgentKind) -> [SessionKit.AgentEffort] {
+        FlotillaCore.effortSupportedLevels(agent: FlotillaCore.AgentKind(agent)).map(SessionKit.AgentEffort.init)
+    }
+
+    public static func supports(_ level: SessionKit.AgentEffort, agent: SessionKit.AgentKind) -> Bool {
+        FlotillaCore.effortSupports(level: FlotillaCore.AgentEffort(level), agent: FlotillaCore.AgentKind(agent))
+    }
+
+    public static func label(for level: SessionKit.AgentEffort, agent: SessionKit.AgentKind) -> String {
+        FlotillaCore.effortLabel(level: FlotillaCore.AgentEffort(level), agent: FlotillaCore.AgentKind(agent))
+    }
+
+    public static func summary(for level: SessionKit.AgentEffort) -> String {
+        FlotillaCore.effortSummary(level: FlotillaCore.AgentEffort(level))
+    }
+
+    public static func staticOptions(for agent: SessionKit.AgentKind) -> [CoreAgentEffortOption] {
+        FlotillaCore.effortStaticOptions(agent: FlotillaCore.AgentKind(agent)).map(CoreAgentEffortOption.fromCore)
+    }
+
+    public static func options(
+        for agent: SessionKit.AgentKind,
+        model: String?,
+        profiles: [CoreAgentModelProfile] = []
+    ) -> [CoreAgentEffortOption] {
+        FlotillaCore.effortOptions(
+            agent: FlotillaCore.AgentKind(agent),
+            model: model,
+            profiles: profiles.map { $0.toCore() }
+        ).map(CoreAgentEffortOption.fromCore)
+    }
+
+    public static func clamp(
+        _ level: SessionKit.AgentEffort,
+        to options: [CoreAgentEffortOption]
+    ) -> SessionKit.AgentEffort? {
+        FlotillaCore.clampEffort(
+            level: FlotillaCore.AgentEffort(level),
+            options: options.map { $0.toCore() }
+        ).map(SessionKit.AgentEffort.init)
+    }
+
+    public static func invocationHint(
+        for level: SessionKit.AgentEffort,
+        agent: SessionKit.AgentKind
+    ) -> String? {
+        FlotillaCore.effortInvocationHint(
+            level: FlotillaCore.AgentEffort(level),
+            agent: FlotillaCore.AgentKind(agent)
+        )
+    }
+}
+
+public enum CoreModelCatalog {
+    public static func staticFallback(for agent: SessionKit.AgentKind) -> [String] {
+        FlotillaCore.staticFallbackModels(agent: FlotillaCore.AgentKind(agent))
+    }
+
+    public static func staticFallbackProfiles(for agent: SessionKit.AgentKind) -> [CoreAgentModelProfile] {
+        FlotillaCore.staticFallbackProfiles(agent: FlotillaCore.AgentKind(agent)).map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func staticAntigravityGroups() -> [CoreModelFamily] {
+        FlotillaCore.staticAntigravityGroups().map(CoreModelFamily.fromCore)
+    }
+
+    public static func staticCursorGroups() -> [CoreModelFamily] {
+        FlotillaCore.staticCursorGroups().map(CoreModelFamily.fromCore)
+    }
+
+    public static func parseClaudeInitializeModels(_ output: String) -> [CoreAgentModelProfile]? {
+        FlotillaCore.parseClaudeInitializeModels(output: output)?.map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func parseCodexModelCatalog(_ output: String) -> [CoreAgentModelProfile]? {
+        FlotillaCore.parseCodexModelCatalog(output: output)?.map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func parseOpenCodeModelList(_ output: String) -> [String] {
+        FlotillaCore.parseOpencodeModelList(output: output)
+    }
+
+    public static func parseOpenCodeVerboseModelList(_ output: String) -> [CoreAgentModelProfile] {
+        FlotillaCore.parseOpencodeVerboseModelList(output: output).map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func parseAntigravityModelEntries(_ output: String) -> [(slug: String, displayName: String?)] {
+        FlotillaCore.parseAntigravityModelEntries(output: output).map { ($0.slug, $0.displayName) }
+    }
+
+    public static func parseAntigravityEffortLevels(_ output: String) -> [SessionKit.AgentEffort] {
+        FlotillaCore.parseAntigravityEffortLevels(output: output).map(SessionKit.AgentEffort.init)
+    }
+
+    public static func parseCursorModelList(_ output: String) -> [(slug: String, displayName: String?)] {
+        FlotillaCore.parseCursorModelList(output: output).map { ($0.slug, $0.displayName) }
+    }
+
+    public static func groupAntigravityModels(_ entries: [(slug: String, displayName: String?)]) -> [CoreModelFamily] {
+        FlotillaCore.groupAntigravityModels(entries: entries.map {
+            ModelSlugEntry(slug: $0.slug, displayName: $0.displayName)
+        }).map(CoreModelFamily.fromCore)
+    }
+
+    public static func groupCursorModels(_ entries: [(slug: String, displayName: String?)]) -> [CoreModelFamily] {
+        FlotillaCore.groupCursorModels(entries: entries.map {
+            ModelSlugEntry(slug: $0.slug, displayName: $0.displayName)
+        }).map(CoreModelFamily.fromCore)
+    }
+
+    public static func cursorFamilyDisplayName(from raw: String) -> String {
+        FlotillaCore.cursorFamilyDisplayName(raw: raw)
+    }
+}
