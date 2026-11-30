@@ -1,3 +1,4 @@
+import FlotillaCore
 import Foundation
 import ProcessKit
 
@@ -383,773 +384,306 @@ public extension GitServiceProtocol {
     }
 }
 
-/// Real git integration: every operation shells out via `CommandRunning`
-/// (never directly), resolving `git` through `/usr/bin/env` by default so
-/// this works regardless of whether git lives at `/usr/bin/git` or a
-/// Homebrew path — `gitExecutable` lets Settings override with an explicit
-/// path later.
+/// Real git integration backed by Rust `flotilla-core::git` (`Git`).
 public struct GitService: GitServiceProtocol {
-    private let runner: CommandRunning
-    private let gitExecutable: URL?
+    private let core: FlotillaCore.Git
 
-    public init(runner: CommandRunning = ProcessCommandRunner(environmentOverrides: ["GIT_TERMINAL_PROMPT": "0"]), gitExecutable: URL? = nil) {
-        self.runner = runner
-        self.gitExecutable = gitExecutable
+    public init(environmentOverrides: [String: String] = [:], gitExecutable: URL? = nil) {
+        self.core = FlotillaCore.Git(executable: gitExecutable?.path, environmentOverrides: environmentOverrides)
+    }
+
+    public init(runner: ProcessCommandRunner, gitExecutable: URL? = nil) {
+        self.init(environmentOverrides: runner.environmentOverrides, gitExecutable: gitExecutable)
+    }
+
+    public static func sweepWorktreeTrash(in baseDirectory: URL) {
+        FlotillaCore.sweepWorktreeTrash(baseDirectory: baseDirectory.path)
+    }
+
+    private func call<T: Sendable>(_ body: @escaping @Sendable (FlotillaCore.Git) throws -> T) async throws -> T {
+        let git = self.core
+        return try await CoreCommandRunner.runBlocking {
+            do {
+                return try body(git)
+            } catch let err as FlotillaCore.GitError {
+                throw Self.mapError(err)
+            }
+        }
     }
 
     public func currentBranch(at repoPath: URL) async throws -> String {
-        let result = try await run(["rev-parse", "--abbrev-ref", "HEAD"], at: repoPath)
-        return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await call { try $0.currentBranch(repoPath: repoPath.path) }
     }
 
     public func status(at repoPath: URL) async throws -> GitStatus {
-        let result = try await run(["status", "--porcelain=v1", "-z"], at: repoPath)
-        var entries: [GitStatusEntry] = []
-        let parts = result.stdout.split(separator: "\0", omittingEmptySubsequences: false).map(String.init)
-        var i = 0
-        while i < parts.count {
-            let part = parts[i]
-            if part.isEmpty {
-                i += 1
-                continue
-            }
-            guard part.count >= 3 else {
-                i += 1
-                continue
-            }
-            let chars = Array(part)
-            let indexStatus = chars[0]
-            let worktreeStatus = chars[1]
-            let path = String(part.dropFirst(3))
-
-            // For renames (R) or copies (C), git status -z emits:
-            // "XY path\0origPath\0"
-            if indexStatus == "R" || indexStatus == "C" || worktreeStatus == "R" || worktreeStatus == "C" {
-                i += 1 // skip origPath
-            }
-            entries.append(GitStatusEntry(path: path, indexStatus: indexStatus, worktreeStatus: worktreeStatus))
-            i += 1
+        try await call {
+            GitStatus(entries: try $0.status(repoPath: repoPath.path).map(Self.mapStatusEntry))
         }
-        return GitStatus(entries: entries)
     }
 
     public func diff(at repoPath: URL, staged: Bool) async throws -> [FileDiff] {
-        var args = ["diff", "--no-color"]
-        if staged { args.append("--cached") }
-        let result = try await run(args, at: repoPath)
-        return Self.parseUnifiedDiff(result.stdout).map { diff in
-            var tagged = diff
-            tagged.stage = staged ? .staged : .unstaged
-            return tagged
+        try await call {
+            try $0.diff(repoPath: repoPath.path, staged: staged).map(Self.mapFileDiff)
         }
     }
 
-    /// Sums `--numstat` for staged and unstaged changes (a file modified in
-    /// both areas counts each side, matching `changes(at:)`) and counts the
-    /// lines of non-binary untracked files as additions, mirroring the
-    /// synthetic all-added hunks the diff view shows for new files.
+    public func changes(at repoPath: URL) async throws -> GitChangesSnapshot {
+        try await call {
+            let snap = try $0.changes(repoPath: repoPath.path)
+            return GitChangesSnapshot(
+                status: GitStatus(entries: snap.status.map(Self.mapStatusEntry)),
+                staged: snap.staged.map(Self.mapFileDiff),
+                unstaged: snap.unstaged.map(Self.mapFileDiff),
+                untracked: snap.untracked.map(Self.mapFileDiff)
+            )
+        }
+    }
+
     public func diffStat(at repoPath: URL) async throws -> GitDiffStat {
-        async let stagedRequest = run(["diff", "--numstat", "--cached"], at: repoPath)
-        async let unstagedRequest = run(["diff", "--numstat"], at: repoPath)
-        async let statusRequest = status(at: repoPath)
-        let (staged, unstaged, status) = try await (stagedRequest, unstagedRequest, statusRequest)
-
-        var lineStat = Self.parseNumstat(staged.stdout) + Self.parseNumstat(unstaged.stdout)
-        for entry in status.entries where entry.isUntracked {
-            let url = repoPath.appendingPathComponent(entry.path)
-            guard let data = try? Data(contentsOf: url), !data.contains(0) else { continue }
-            lineStat = lineStat + GitDiffStat(files: 0, additions: Self.lineCount(of: data), deletions: 0)
-        }
-        // File count comes from `status`, one entry per changed path, so a
-        // file touched in both the staged and unstaged areas is counted once
-        // — matching what "N files" means to a human reviewing the diff,
-        // unlike the numstat line sums above which double-count it.
-        return GitDiffStat(files: status.entries.count, additions: lineStat.additions, deletions: lineStat.deletions)
-    }
-
-    /// Line count the way git counts them: one per `\n`, plus one for a
-    /// trailing unterminated line. (Splitting on `\n` would over-count
-    /// newline-terminated files by one.)
-    private static func lineCount(of data: Data) -> Int {
-        let newlines = data.reduce(0) { $0 + ($1 == 0x0A ? 1 : 0) }
-        let endsWithNewline = data.last == 0x0A
-        return data.isEmpty || endsWithNewline ? newlines : newlines + 1
+        try await call { Self.mapDiffStat(try $0.diffStat(repoPath: repoPath.path)) }
     }
 
     public func listWorktrees(at repoPath: URL) async throws -> [GitWorktree] {
-        try await worktreeRecords(at: repoPath).map(\.worktree)
-    }
-
-    /// `git worktree list --porcelain`, keeping the `locked` flag that
-    /// `GitWorktree` doesn't carry — only removal needs it.
-    private func worktreeRecords(at repoPath: URL) async throws -> [(worktree: GitWorktree, isLocked: Bool)] {
-        let result = try await run(["worktree", "list", "--porcelain"], at: repoPath)
-        var records: [(worktree: GitWorktree, isLocked: Bool)] = []
-        var currentPath: URL?
-        var currentBranch: String?
-        var currentIsLocked = false
-
-        func flush() {
-            if let path = currentPath {
-                let branch = currentBranch ?? "(detached)"
-                let worktree = GitWorktree(branch: branch, path: path, isMainWorktree: records.isEmpty)
-                records.append((worktree, currentIsLocked))
-            }
-            currentPath = nil
-            currentBranch = nil
-            currentIsLocked = false
-        }
-
-        for rawLine in result.stdout.split(separator: "\n", omittingEmptySubsequences: false) {
-            let line = String(rawLine)
-            if line.isEmpty {
-                flush()
-            } else if line.hasPrefix("worktree ") {
-                currentPath = URL(fileURLWithPath: String(line.dropFirst("worktree ".count)))
-            } else if line.hasPrefix("branch ") {
-                let ref = String(line.dropFirst("branch ".count))
-                currentBranch = ref.hasPrefix("refs/heads/") ? String(ref.dropFirst("refs/heads/".count)) : ref
-            } else if line == "locked" || line.hasPrefix("locked ") {
-                currentIsLocked = true
-            }
-        }
-        flush()
-        return records
+        try await call { try $0.listWorktrees(repoPath: repoPath.path).map(Self.mapWorktree) }
     }
 
     public func createWorktree(basePath: URL, branch: String, destination: URL) async throws -> GitWorktree {
-        do {
-            _ = try await run(["worktree", "add", "-b", branch, destination.path], at: basePath)
-        } catch let GitServiceError.commandFailed(_, stderr) {
-            // Path messages quote the destination (often `…/flotilla/<slug>`),
-            // which embeds the branch name — only a true branch collision says
-            // "a branch named …".
-            let error: GitServiceError
-            if stderr.contains("already exists") {
-                if stderr.contains("a branch named") {
-                    error = .branchAlreadyExists(branch)
-                } else {
-                    error = .worktreePathAlreadyExists(destination)
-                }
-            } else {
-                error = .commandFailed(exitCode: -1, stderr: stderr)
-            }
-            // `worktree add -b` creates the branch before the checkout; roll it
-            // back on checkout failure so failed creates don't leave orphan refs.
-            if case .branchAlreadyExists = error {
-                // Pre-existing branch — leave it alone.
-            } else {
-                try? await deleteBranch(branch, force: true, at: basePath)
-            }
-            throw error
-        }
-        return GitWorktree(branch: branch, path: destination, isMainWorktree: false)
-    }
-
-    private static func normalizePathForComparison(_ url: URL) -> String {
-        let p = url.standardized.resolvingSymlinksInPath().path
-        if p.hasPrefix("/private/") {
-            return String(p.dropFirst("/private".count))
-        }
-        return p
-    }
-
-    /// Renames `directory` into a scratch directory on the same volume and
-    /// returns its new location, or `nil` when it can't be moved (e.g. it
-    /// sits on another volume). A rename is O(1) however large the tree is,
-    /// and the system purges that scratch area if the deletion never finishes.
-    private static func moveAside(_ directory: URL) -> URL? {
-        let fileManager = FileManager.default
-        guard let scratch = try? fileManager.url(
-            for: .itemReplacementDirectory,
-            in: .userDomainMask,
-            appropriateFor: directory,
-            create: true
-        ) else { return nil }
-        let destination = scratch.appendingPathComponent(directory.lastPathComponent, isDirectory: true)
-        do {
-            try fileManager.moveItem(at: directory, to: destination)
-            return scratch
-        } catch {
-            try? fileManager.removeItem(at: scratch)
-            return nil
+        try await call {
+            Self.mapWorktree(try $0.createWorktree(basePath: basePath.path, branch: branch, destination: destination.path))
         }
     }
 
     public func removeWorktree(at path: URL, in repoPath: URL, branch: String, deleteBranch: Bool) async throws {
-        let canonicalPath = path.standardized.resolvingSymlinksInPath()
-        let canonicalRepoPath = repoPath.standardized.resolvingSymlinksInPath()
-        let normPath = Self.normalizePathForComparison(path)
-        let normRepoPath = Self.normalizePathForComparison(repoPath)
-
-        // 1. Guard against root, empty paths, or non-directory
-        guard normPath != "/", !normPath.isEmpty else {
-            throw GitServiceError.invalidWorktreePath(path)
-        }
-
-        // 2. Guard against removing the main repository or an ancestor of the repository
-        if normPath == normRepoPath || normRepoPath.hasPrefix(normPath + "/") {
-            throw GitServiceError.cannotRemoveMainWorktree(path)
-        }
-
-        // 3. Verify against git's registered worktrees
-        let records = try await worktreeRecords(at: repoPath)
-        let matchingRecord = records.first {
-            Self.normalizePathForComparison($0.worktree.path) == normPath
-        }
-        let matchingWorktree = matchingRecord?.worktree
-
-        if let matching = matchingWorktree, matching.isMainWorktree {
-            throw GitServiceError.cannotRemoveMainWorktree(path)
-        }
-
-        if matchingWorktree == nil {
-            if FileManager.default.fileExists(atPath: canonicalPath.path) {
-                // Directory exists on disk but is NOT registered as a worktree of this repository.
-                // Refuse to delete it.
-                throw GitServiceError.notAWorktree(path)
-            } else {
-                // It is already gone from disk and not registered in git.
-                // Clean up branch if requested and finish.
-                if deleteBranch {
-                    _ = try? await run(["branch", "-D", branch], at: repoPath)
-                }
-                return
-            }
-        }
-
-        // 4. A locked worktree is protected from removal; never bypass that.
-        let targetPath = matchingWorktree?.path.path ?? path.path
-        if matchingRecord?.isLocked == true {
-            throw GitServiceError.commandFailed(exitCode: 128, stderr: "'\(targetPath)' is a locked working tree")
-        }
-
-        // 5. It is an owned, unlocked secondary worktree. Move it aside and
-        // let git forget it; the files are deleted in the background. Deleting
-        // in place (`git worktree remove --force`) unlinks every file first,
-        // ignored build output included, which takes many seconds.
-        var worktreeFailure: GitServiceError?
-        if let trashed = Self.moveAside(URL(fileURLWithPath: targetPath)) {
-            _ = try? await run(["worktree", "prune"], at: repoPath)
-            Task.detached(priority: .utility) {
-                try? FileManager.default.removeItem(at: trashed)
-            }
-        } else {
-            do {
-                _ = try await run(["worktree", "remove", targetPath, "--force"], at: repoPath)
-            } catch let GitServiceError.commandFailed(exitCode, stderr) {
-                worktreeFailure = .commandFailed(exitCode: exitCode, stderr: stderr)
-            }
-        }
-
-        if let failure = worktreeFailure {
-            // If git refused because the worktree is locked, do not bypass with rm -rf
-            if case .commandFailed(_, let stderr) = failure, stderr.lowercased().contains("locked") {
-                throw failure
-            }
-
-            // For confirmed secondary worktrees, recover from stale metadata / partial cleanup
-            // (e.g. leftover unremovable files or already unregistered worktree)
-            if FileManager.default.fileExists(atPath: path.path) {
-                let cleanup = Process()
-                cleanup.executableURL = URL(fileURLWithPath: "/bin/rm")
-                cleanup.arguments = ["-rf", "--", path.path]
-                try? cleanup.run()
-                cleanup.waitUntilExit()
-            }
-            _ = try? await run(["worktree", "prune"], at: repoPath)
-            if !FileManager.default.fileExists(atPath: path.path) {
-                worktreeFailure = nil
-            }
-        }
-
-        if deleteBranch {
-            // Best-effort: deleting the branch is independent of the
-            // directory state and must never fail the session cleanup on
-            // its own.
-            _ = try? await run(["branch", "-D", branch], at: repoPath)
-        }
-
-        if let worktreeFailure {
-            throw worktreeFailure
+        try await call {
+            try $0.removeWorktree(path: path.path, repoPath: repoPath.path, branch: branch, deleteBranch: deleteBranch)
         }
     }
 
     public func stage(paths: [String], at repoPath: URL) async throws {
-        guard !paths.isEmpty else { return }
-        _ = try await run(["add", "--"] + paths, at: repoPath)
+        try await call { try $0.stage(paths: paths, repoPath: repoPath.path) }
     }
 
     public func unstage(paths: [String], at repoPath: URL) async throws {
-        guard !paths.isEmpty else { return }
-        _ = try await run(["restore", "--staged", "--"] + paths, at: repoPath)
+        try await call { try $0.unstage(paths: paths, repoPath: repoPath.path) }
     }
 
     public func discard(paths: [String], at repoPath: URL) async throws {
-        guard !paths.isEmpty else { return }
-        let entries = try await status(at: repoPath).entries
-        let untrackedSet = Set(entries.filter(\.isUntracked).map(\.path))
-        let untracked = paths.filter { untrackedSet.contains($0) }
-        let tracked = paths.filter { !untrackedSet.contains($0) }
-        if !tracked.isEmpty {
-            _ = try await run(["restore", "--worktree", "--"] + tracked, at: repoPath)
-        }
-        if !untracked.isEmpty {
-            _ = try await run(["clean", "-f", "--"] + untracked, at: repoPath)
-        }
+        try await call { try $0.discard(paths: paths, repoPath: repoPath.path) }
     }
 
     public func commit(message: String, at repoPath: URL) async throws {
-        // Raw, not the throwing `run(_:at:)` wrapper: `git commit` writes
-        // "nothing to commit" to *stdout*, not stderr, and the wrapper only
-        // carries stderr into its thrown error.
-        let result = try await runRaw(["commit", "-m", message], at: repoPath)
-        try Self.throwIfCommitFailed(result)
+        try await commit(message: message, at: repoPath, environment: [:])
     }
 
     public func commit(message: String, at repoPath: URL, environment: [String: String]) async throws {
-        let result = try await runRaw(["commit", "-m", message], at: repoPath, environment: environment)
-        try Self.throwIfCommitFailed(result)
-    }
-
-    private static func throwIfCommitFailed(_ result: CommandResult) throws {
-        guard result.exitCode == 0 else {
-            if result.stdout.contains("nothing to commit") || result.stderr.contains("nothing to commit") {
-                throw GitServiceError.nothingToCommit
-            }
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
-        }
+        try await call { try $0.commit(message: message, repoPath: repoPath.path, extraEnvironment: environment) }
     }
 
     public func push(branch: String, at repoPath: URL) async throws {
-        let hasUpstream = (try? await run(["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}"], at: repoPath)) != nil
-        var args = ["push"]
-        if !hasUpstream {
-            args += ["--set-upstream", "origin", branch]
-        }
-        do {
-            _ = try await run(args, at: repoPath)
-        } catch let GitServiceError.commandFailed(exitCode, stderr) {
-            let lowered = stderr.lowercased()
-            if lowered.contains("rejected") || lowered.contains("non-fast-forward") {
-                throw GitServiceError.pushRejected(stderr: stderr)
-            }
-            if lowered.contains("no configured push destination") || lowered.contains("does not appear to be a git repository") {
-                throw GitServiceError.noRemoteConfigured
-            }
-            throw GitServiceError.commandFailed(exitCode: exitCode, stderr: stderr)
-        }
+        try await call { try $0.push(branch: branch, repoPath: repoPath.path) }
     }
 
     public func fetch(at repoPath: URL) async throws {
-        _ = try await run(["fetch"], at: repoPath)
+        try await call { try $0.fetch(repoPath: repoPath.path) }
     }
 
     public func log(at repoPath: URL, ref: String? = nil, skip: Int = 0, maxCount: Int = 100) async throws -> [GitCommit] {
-        var args = [
-            "log",
-            "--no-color",
-            "--decorate=full",
-            "--numstat",
-            "--skip=\(max(0, skip))",
-            "--max-count=\(max(1, maxCount))",
-            "--format=\(Self.logFormat)",
-        ]
-        if let ref, !ref.isEmpty { args.append(ref) }
-        // Disambiguates a ref that shares its name with a file on disk.
-        args.append("--")
-
-        // Raw, not the throwing wrapper: a repository with no commits makes
-        // `git log` exit non-zero, and that is an empty history rather than
-        // an error worth showing the user.
-        let result = try await runRaw(args, at: repoPath)
-        guard result.exitCode == 0 else {
-            if Self.indicatesEmptyHistory(result.stderr) { return [] }
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
+        try await call {
+            try $0.log(repoPath: repoPath.path, refName: ref, skip: Int64(skip), maxCount: Int64(maxCount)).map(Self.mapCommit)
         }
-        return Self.parseLog(result.stdout)
     }
 
     public func commitDetail(sha: String, at repoPath: URL) async throws -> GitCommitDetail {
-        // Three independent reads of the same commit — concurrent for the
-        // same reason `changes(at:)` is.
-        async let logRequest = run(
-            ["log", "--no-color", "--decorate=full", "--numstat", "--max-count=1",
-             "--format=\(Self.logFormat)", sha, "--"],
-            at: repoPath
-        )
-        async let patchRequest = run(
-            ["show", "--no-color", "--format=", "--patch", "--find-renames", sha, "--"],
-            at: repoPath
-        )
-        async let nameStatusRequest = run(
-            ["show", "--no-color", "--format=", "--name-status", "--find-renames", sha, "--"],
-            at: repoPath
-        )
-        let (logResult, patchResult, nameStatusResult) =
-            try await (logRequest, patchRequest, nameStatusRequest)
-
-        guard let commit = Self.parseLog(logResult.stdout).first else {
-            throw GitServiceError.commitNotFound(sha)
+        try await call {
+            let d = try $0.commitDetail(sha: sha, repoPath: repoPath.path)
+            return GitCommitDetail(commit: Self.mapCommit(d.commit), files: d.files.map(Self.mapCommitDetailFile))
         }
-
-        // `--name-status` is authoritative for *what happened* to each file;
-        // the patch supplies the hunks. Keyed on the post-change path, which
-        // is what both report for renames.
-        let hunksByPath = Dictionary(
-            Self.parseUnifiedDiff(patchResult.stdout).map { ($0.path, $0.hunks) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let files = Self.parseNameStatus(nameStatusResult.stdout).map { change -> GitCommitFileChange in
-            var resolved = change
-            resolved.hunks = hunksByPath[change.path] ?? []
-            return resolved
-        }
-        return GitCommitDetail(commit: commit, files: files)
     }
 
     public func unpushedSHAs(at repoPath: URL, ref: String? = nil) async throws -> Set<String> {
-        let target = ref.flatMap { $0.isEmpty ? nil : $0 } ?? "HEAD"
-        let result = try await runRaw(["rev-list", "\(target)@{u}..\(target)"], at: repoPath)
-        guard result.exitCode == 0 else { return [] }
-        return Set(result.stdout.split(separator: "\n").map(String.init))
+        try await call { Set(try $0.unpushedShas(repoPath: repoPath.path, refName: ref)) }
     }
 
     public func commitsOnBranch(_ branch: String, notOn base: String, at repoPath: URL) async throws -> Set<String> {
-        guard !branch.isEmpty, !base.isEmpty, branch != base else { return [] }
-        let result = try await runRaw(["rev-list", "\(base)..\(branch)"], at: repoPath)
-        guard result.exitCode == 0 else { return [] }
-        return Set(result.stdout.split(separator: "\n").map(String.init))
+        try await call { Set(try $0.commitsOnBranch(branch: branch, base: base, repoPath: repoPath.path)) }
     }
 
     public func addedAttributionMarkers(forCommits shas: [String], at repoPath: URL) async throws -> [String: [String]] {
-        guard !shas.isEmpty else { return [:] }
-        let args = [
-            "log", "--no-walk=unsorted", "--no-renames", "--diff-merges=off",
-            "--diff-filter=A", "--name-only", "--no-color", "--format=%x1e%H",
-        ] + shas + ["--", CommitAttributionHooks.sharedDirectory]
-        let result = try await runRaw(args, at: repoPath)
-        guard result.exitCode == 0 else { return [:] }
-        let parsed = Self.parseAddedMarkers(result.stdout)
-        var introduced: [String: [String]] = [:]
-        for (sha, paths) in parsed {
-            for path in paths {
-                // A revert may restore an old marker. Its presence is not a
-                // new contribution by the session that originally created it.
-                let earlier = try await runRaw([
-                    "log", "--max-count=1", "--format=%H", "--no-renames",
-                    "--diff-filter=A", "\(sha)^", "--", path,
-                ], at: repoPath)
-                if earlier.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    introduced[sha, default: []].append(path)
-                }
-            }
+        try await call {
+            let entries = try $0.addedAttributionMarkers(shas: shas, repoPath: repoPath.path)
+            return Dictionary(uniqueKeysWithValues: entries.map { ($0.sha, $0.markers) })
         }
-        return introduced
-    }
-
-    /// Parses `addedAttributionMarkers`' output: a record separator, the SHA,
-    /// then one added path per line.
-    static func parseAddedMarkers(_ raw: String) -> [String: [String]] {
-        var markers: [String: [String]] = [:]
-        for record in raw.split(separator: "\u{1e}") {
-            let lines = record.split(separator: "\n").map(String.init)
-            guard let sha = lines.first?.trimmingCharacters(in: .whitespaces), !sha.isEmpty else { continue }
-            let added = lines.dropFirst().filter { CommitAttributionMarker(path: $0) != nil }
-            if !added.isEmpty {
-                markers[sha] = added
-            }
-        }
-        return markers
     }
 
     public func fileContents(at repoPath: URL, path: String, revision: String) async throws -> String? {
-        let result = try await runRaw(["show", "--no-color", "\(revision):\(path)"], at: repoPath)
-        guard result.exitCode == 0 else { return nil }
-        return result.stdout
+        try await call { try $0.fileContents(repoPath: repoPath.path, path: path, revision: revision) }
     }
 
     public func commitIdentities(at repoPath: URL, since: Date) async throws -> [GitCommitIdentity] {
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "yyyy-MM-dd HH:mm:ss Z"
-        let result = try await runRaw([
-            "log", "--all", "--no-merges", "--no-color",
-            "--since=\(formatter.string(from: since))",
-            "--format=%H%x09%ae%x09%at",
-        ], at: repoPath)
-        guard result.exitCode == 0 else {
-            if Self.indicatesEmptyHistory(result.stderr) { return [] }
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
-        }
-        return result.stdout.split(separator: "\n").compactMap { line in
-            let fields = line.split(separator: "\t", omittingEmptySubsequences: false)
-            guard fields.count == 3, let time = Int(fields[2]) else { return nil }
-            return GitCommitIdentity(sha: String(fields[0]), authorEmail: String(fields[1]), authorTime: time)
+        let unix = Int64(since.timeIntervalSince1970)
+        return try await call {
+            try $0.commitIdentities(repoPath: repoPath.path, sinceUnix: unix).map {
+                GitCommitIdentity(sha: $0.sha, authorEmail: $0.authorEmail, authorTime: Int($0.authorTime))
+            }
         }
     }
 
     public func patchID(ofCommit sha: String, at repoPath: URL) async throws -> String? {
-        try await patchID(of: ["show", "--no-color", "--format=", sha], at: repoPath)
+        try await call { try $0.patchIdOfCommit(sha: sha, repoPath: repoPath.path) }
     }
 
     public func patchID(from base: String?, to tip: String, at repoPath: URL) async throws -> String? {
-        try await patchID(of: ["diff", "--no-color", base ?? Self.emptyTreeSHA, tip], at: repoPath)
+        try await call { try $0.patchIdRange(base: base, tip: tip, repoPath: repoPath.path) }
     }
-
-    /// `git patch-id` reads its patch from stdin, which `CommandRunning` has
-    /// no way to feed, so `/bin/sh` joins the two commands. The git arguments
-    /// reach the shell as positional parameters, never spliced into the script.
-    private func patchID(of gitArguments: [String], at repoPath: URL) async throws -> String? {
-        let script = #"git="$1"; shift; "$git" "$@" | "$git" patch-id --stable"#
-        let result = try await runner.run(
-            ["-c", script, "sh", gitExecutable?.path ?? "git"] + gitArguments,
-            executable: URL(fileURLWithPath: "/bin/sh"),
-            workingDirectory: repoPath
-        )
-        guard result.exitCode == 0,
-              let id = result.stdout.split(whereSeparator: \.isWhitespace).first
-        else { return nil }
-        return String(id)
-    }
-
-    /// Git's well-known empty tree, the base for a patch from nothing.
-    static let emptyTreeSHA = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 
     public func commonGitDirectory(at repoPath: URL) async throws -> String? {
-        let result = try await runRaw(["rev-parse", "--git-common-dir"], at: repoPath)
-        guard result.exitCode == 0 else { return nil }
-        let raw = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !raw.isEmpty else { return nil }
-        let url = raw.hasPrefix("/") ? URL(fileURLWithPath: raw) : repoPath.appendingPathComponent(raw)
-        return Self.canonicalPath(url.path)
-    }
-
-    /// `realpath(3)`, matching the hooks' `pwd -P`. Foundation's
-    /// `resolvingSymlinksInPath` strips `/private`, which on macOS would give
-    /// one repository two different keys.
-    static func canonicalPath(_ path: String) -> String {
-        guard let resolved = realpath(path, nil) else { return path }
-        defer { free(resolved) }
-        return String(cString: resolved)
+        try await call { try $0.commonGitDirectory(repoPath: repoPath.path) }
     }
 
     public func currentHooksPath(at repoPath: URL) async throws -> String {
-        let result = try await run(["rev-parse", "--git-path", "hooks"], at: repoPath)
-        return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
+        try await call { try $0.currentHooksPath(repoPath: repoPath.path) }
     }
 
     public func remoteURL(at repoPath: URL) async throws -> String? {
-        let result = try await runRaw(["remote", "get-url", "origin"], at: repoPath)
-        guard result.exitCode == 0 else { return nil }
-        let trimmed = result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-        return trimmed.isEmpty ? nil : trimmed
+        try await call { try $0.remoteUrl(repoPath: repoPath.path) }
     }
 
     public func fileChurn(at repoPath: URL, since: Date) async throws -> [String: Int] {
-        let iso = ISO8601DateFormatter().string(from: since)
-        let result = try await run(
-            ["log", "--since=\(iso)", "--no-merges", "--numstat", "--format=%x00"],
-            at: repoPath
-        )
-        var churn: [String: Int] = [:]
-        for rawLine in result.stdout.split(separator: "\n", omittingEmptySubsequences: true) {
-            guard rawLine != "\u{0}" else { continue }
-            let fields = rawLine.split(separator: "\t")
-            guard fields.count >= 3,
-                  let added = Int(fields[0]),
-                  let deleted = Int(fields[1]) else { continue }
-            // A rename is rendered as `old => new`; numstat's own path field
-            // isn't split into two, so it's counted once under that fused
-            // label rather than attributed to either side.
-            let path = String(fields[2])
-            churn[path, default: 0] += added + deleted
+        let unix = Int64(since.timeIntervalSince1970)
+        return try await call {
+            let entries = try $0.fileChurn(repoPath: repoPath.path, sinceUnix: unix)
+            return Dictionary(uniqueKeysWithValues: entries.map { ($0.path, Int($0.lines)) })
         }
-        return churn
     }
 
     public func logGraph(at repoPath: URL, maxCount: Int = 500) async throws -> [GitCommit] {
-        let args = [
-            "log",
-            "--all",
-            "--topo-order",
-            "--no-color",
-            "--decorate=full",
-            // Same single-invocation reasoning as `log`: the graph rows show a
-            // diff stat, and asking for it here costs one flag instead of one
-            // subprocess per visible commit.
-            "--numstat",
-            "--max-count=\(max(1, maxCount))",
-            "--format=\(Self.logFormat)",
-            "--",
-        ]
-        let result = try await runRaw(args, at: repoPath)
-        guard result.exitCode == 0 else {
-            if Self.indicatesEmptyHistory(result.stderr) { return [] }
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
-        }
-        return Self.parseLog(result.stdout)
+        try await call { try $0.logGraph(repoPath: repoPath.path, maxCount: Int64(maxCount)).map(Self.mapCommit) }
     }
 
     public func branches(at repoPath: URL) async throws -> [GitBranch] {
-        let format = "%(refname:short)%09%(HEAD)%09%(objectname)%09%(refname)%09%(committerdate:unix)"
-        let args = ["for-each-ref", "--format=\(format)", "refs/heads", "refs/remotes"]
-        let result = try await runRaw(args, at: repoPath)
-        guard result.exitCode == 0 else { return [] }
-        return Self.parseBranches(result.stdout)
+        try await call { try $0.branches(repoPath: repoPath.path).map(Self.mapBranch) }
     }
 
     public func defaultBranch(at repoPath: URL) async throws -> String {
-        let remoteHead = try await runRaw(
-            ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"],
-            at: repoPath
-        )
-        if remoteHead.exitCode == 0 {
-            let remoteName = remoteHead.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
-            let localName = remoteName.hasPrefix("origin/")
-                ? String(remoteName.dropFirst("origin/".count))
-                : remoteName
-            let localRef = try await runRaw(
-                ["show-ref", "--verify", "--quiet", "refs/heads/\(localName)"],
-                at: repoPath
-            )
-            return localRef.exitCode == 0 ? localName : remoteName
-        }
-
-        for candidate in ["main", "master"] {
-            let result = try await runRaw(
-                ["show-ref", "--verify", "--quiet", "refs/heads/\(candidate)"],
-                at: repoPath
-            )
-            if result.exitCode == 0 { return candidate }
-        }
-
-        if let mainWorktree = try await listWorktrees(at: repoPath).first(where: \.isMainWorktree),
-           mainWorktree.branch != "(detached)" {
-            return mainWorktree.branch
-        }
-        return try await currentBranch(at: repoPath)
+        try await call { try $0.defaultBranch(repoPath: repoPath.path) }
     }
 
     public func changesCompared(to base: String, at repoPath: URL) async throws -> [GitCommitFileChange] {
-        let mergeBase = try await run(["merge-base", "HEAD", base], at: repoPath)
-            .stdout
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !mergeBase.isEmpty else { return [] }
-        return try await changes(against: mergeBase, at: repoPath)
+        try await call { try $0.changesCompared(base: base, repoPath: repoPath.path).map(Self.mapCommitDetailFile) }
     }
 
-    /// Working tree versus `HEAD` — everything not yet committed, staged or
-    /// not, plus untracked files.
-    ///
-    /// The same shape as `changesCompared(to:at:)` rather than
-    /// `changes(at:)`'s `GitChangesSnapshot`, so a caller that offers both
-    /// "all branch work" and "uncommitted" has one type to render. A snapshot
-    /// splits by staging area and reports a part-staged file twice, which is
-    /// the right answer for a staging UI and the wrong one for reviewing a
-    /// file's current state.
-    ///
-    /// In a repository with no commits there is no `HEAD` to diff against, so
-    /// every file is reported as untracked and therefore added.
     public func uncommittedChanges(at repoPath: URL) async throws -> [GitCommitFileChange] {
-        let head = try? await run(["rev-parse", "--verify", "HEAD"], at: repoPath)
-        guard head != nil else {
-            return try await untrackedChanges(at: repoPath, excluding: [])
-        }
-        return try await changes(against: "HEAD", at: repoPath)
-    }
-
-    /// The shared body behind `changesCompared(to:at:)` and
-    /// `uncommittedChanges(at:)`: the working tree diffed against `ref`, with
-    /// untracked files appended as whole-file additions.
-    private func changes(against ref: String, at repoPath: URL) async throws -> [GitCommitFileChange] {
-        async let patchRequest = run(
-            ["diff", "--no-color", "--find-renames", ref, "--"],
-            at: repoPath
-        )
-        async let nameStatusRequest = run(
-            ["diff", "--no-color", "--name-status", "--find-renames", ref, "--"],
-            at: repoPath
-        )
-        async let statusRequest = status(at: repoPath)
-        let (patch, nameStatus, workingStatus) = try await (
-            patchRequest,
-            nameStatusRequest,
-            statusRequest
-        )
-
-        let hunksByPath = Dictionary(
-            Self.parseUnifiedDiff(patch.stdout).map { ($0.path, $0.hunks) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        var changes = Self.parseNameStatus(nameStatus.stdout).map { change -> GitCommitFileChange in
-            var resolved = change
-            resolved.hunks = hunksByPath[change.path] ?? []
-            return resolved
-        }
-
-        let knownPaths = Set(changes.map(\.path))
-        changes.append(contentsOf: try await untrackedChanges(at: repoPath, excluding: knownPaths, status: workingStatus))
-        return changes
-    }
-
-    /// Untracked files rendered as whole-file additions, since git emits no
-    /// patch for a file it does not track.
-    private func untrackedChanges(
-        at repoPath: URL,
-        excluding knownPaths: Set<String>,
-        status workingStatus: GitStatus? = nil
-    ) async throws -> [GitCommitFileChange] {
-        let resolved: GitStatus
-        if let workingStatus {
-            resolved = workingStatus
-        } else {
-            resolved = try await status(at: repoPath)
-        }
-        var changes: [GitCommitFileChange] = []
-        for entry in resolved.entries where entry.isUntracked && !knownPaths.contains(entry.path) {
-            let fileURL = repoPath.appendingPathComponent(entry.path)
-            let hunks: [FileDiffHunk]
-            if let data = try? Data(contentsOf: fileURL), !data.contains(0) {
-                let text = String(decoding: data, as: UTF8.self)
-                let lines = syntheticAddedLines(from: text)
-                hunks = [FileDiffHunk(header: "@@ new untracked file @@", lines: lines)]
-            } else {
-                hunks = [FileDiffHunk(header: "@@ untracked binary file @@", lines: [])]
-            }
-            changes.append(GitCommitFileChange(path: entry.path, kind: .added, hunks: hunks))
-        }
-        return changes
+        try await call { try $0.uncommittedChanges(repoPath: repoPath.path).map(Self.mapCommitDetailFile) }
     }
 
     public func checkout(branch: String, at repoPath: URL) async throws {
-        _ = try await run(["switch", branch], at: repoPath)
+        try await call { try $0.checkout(branch: branch, repoPath: repoPath.path) }
     }
 
     public func createAndCheckoutBranch(named branch: String, at repoPath: URL) async throws {
-        do {
-            _ = try await run(["switch", "-c", branch], at: repoPath)
-        } catch let GitServiceError.commandFailed(_, stderr) {
-            if stderr.contains("already exists") {
-                throw GitServiceError.branchAlreadyExists(branch)
-            }
-            throw GitServiceError.commandFailed(exitCode: -1, stderr: stderr)
-        }
+        try await call { try $0.createAndCheckoutBranch(branch: branch, repoPath: repoPath.path) }
     }
 
     public func deleteBranch(_ branch: String, force: Bool, at repoPath: URL) async throws {
-        _ = try await run(["branch", force ? "-D" : "-d", branch], at: repoPath)
+        try await call { try $0.deleteBranch(branch: branch, force: force, repoPath: repoPath.path) }
     }
 
     public func isBranchMerged(_ branch: String, into base: String, at repoPath: URL) async throws -> Bool {
-        let result = try await runRaw(["merge-base", "--is-ancestor", branch, base], at: repoPath)
-        switch result.exitCode {
-        case 0: return true
-        case 1: return false
-        default:
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
+        try await call { try $0.isBranchMerged(branch: branch, base: base, repoPath: repoPath.path) }
+    }
+
+    // MARK: - Mapping helpers
+
+    private static func mapError(_ error: FlotillaCore.GitError) -> GitServiceError {
+        switch error {
+        case let .CommandFailed(exitCode, stderr): return .commandFailed(exitCode: exitCode, stderr: stderr)
+        case let .BranchAlreadyExists(branch): return .branchAlreadyExists(branch)
+        case let .WorktreePathAlreadyExists(path): return .worktreePathAlreadyExists(URL(fileURLWithPath: path))
+        case .NothingToCommit: return .nothingToCommit
+        case let .PushRejected(stderr): return .pushRejected(stderr: stderr)
+        case .NoRemoteConfigured: return .noRemoteConfigured
+        case let .CommitNotFound(sha): return .commitNotFound(sha)
+        case let .CannotRemoveMainWorktree(path): return .cannotRemoveMainWorktree(URL(fileURLWithPath: path))
+        case let .NotAWorktree(path): return .notAWorktree(URL(fileURLWithPath: path))
+        case let .InvalidWorktreePath(path): return .invalidWorktreePath(URL(fileURLWithPath: path))
         }
+    }
+
+    private static func mapStatusEntry(_ e: FlotillaCore.GitStatusEntry) -> GitStatusEntry {
+        GitStatusEntry(path: e.path, indexStatus: e.indexStatus.first ?? " ", worktreeStatus: e.worktreeStatus.first ?? " ")
+    }
+
+    private static func mapDiffStat(_ s: FlotillaCore.GitDiffStat) -> GitDiffStat {
+        GitDiffStat(files: Int(s.files), additions: Int(s.additions), deletions: Int(s.deletions))
+    }
+
+    private static func mapHunk(_ h: FlotillaCore.FileDiffHunk) -> FileDiffHunk {
+        FileDiffHunk(header: h.header, lines: h.lines)
+    }
+
+    private static func mapFileDiff(_ d: FlotillaCore.FileDiff) -> FileDiff {
+        let stage: FileDiff.Stage = switch d.stage {
+        case .staged: .staged
+        case .unstaged: .unstaged
+        case .untracked: .untracked
+        }
+        return FileDiff(path: d.path, hunks: d.hunks.map(mapHunk), stage: stage)
+    }
+
+    private static func mapWorktree(_ w: FlotillaCore.GitWorktree) -> GitWorktree {
+        GitWorktree(branch: w.branch, path: URL(fileURLWithPath: w.path), isMainWorktree: w.isMainWorktree)
+    }
+
+    private static func mapBranch(_ b: FlotillaCore.GitBranch) -> GitBranch {
+        GitBranch(
+            name: b.name,
+            isCurrent: b.isCurrent,
+            isRemote: b.isRemote,
+            tipSHA: b.tipSha,
+            lastCommitDate: b.lastCommitDate.map(Date.init(timeIntervalSince1970:)) ?? .distantPast
+        )
+    }
+
+    private static func mapCommit(_ c: FlotillaCore.GitCommit) -> GitCommit {
+        let refs = c.refs.map { r -> GitCommitRef in
+            let kind: GitCommitRef.Kind = switch r.kind {
+            case .head: .head
+            case .localBranch: .localBranch
+            case .remoteBranch: .remoteBranch
+            case .tag: .tag
+            }
+            return GitCommitRef(name: r.name, kind: kind)
+        }
+        return GitCommit(
+            sha: c.sha,
+            shortSHA: c.shortSha,
+            parents: c.parents,
+            authorName: c.authorName,
+            authorEmail: c.authorEmail,
+            authorDate: Date(timeIntervalSince1970: c.authorDate),
+            committerName: c.committerName,
+            committerEmail: c.committerEmail,
+            committerDate: Date(timeIntervalSince1970: c.committerDate),
+            refs: refs,
+            subject: c.subject,
+            body: c.body,
+            trailers: c.trailers,
+            stat: mapDiffStat(c.stat),
+            changedFileCount: Int(c.changedFileCount)
+        )
+    }
+
+    private static func mapCommitDetailFile(_ f: FlotillaCore.GitCommitDetailFile) -> GitCommitFileChange {
+        let kind: GitCommitFileChange.Kind = switch f.kind {
+        case .added: .added
+        case .modified: .modified
+        case .deleted: .deleted
+        case .renamed: .renamed
+        case .copied: .copied
+        case .typeChanged: .typeChanged
+        case .unmerged: .unmerged
+        }
+        return GitCommitFileChange(path: f.path, previousPath: f.previousPath, kind: kind, hunks: f.hunks.map(mapHunk))
     }
 
     public static func parseBranches(_ output: String) -> [GitBranch] {
@@ -1175,48 +709,6 @@ public struct GitService: GitServiceProtocol {
             ))
         }
         return branches
-    }
-
-    /// git words this differently depending on whether HEAD is an unborn
-    /// branch or the revision is simply unresolvable, so both are matched.
-    private static func indicatesEmptyHistory(_ stderr: String) -> Bool {
-        let lowered = stderr.lowercased()
-        return lowered.contains("does not have any commits")
-            || lowered.contains("bad default revision")
-            || lowered.contains("unknown revision")
-    }
-
-    /// Runs git and returns the raw result regardless of exit code — for
-    /// callers (like `commit`) that need to inspect stdout/stderr themselves
-    /// to distinguish failure reasons `run(_:at:)`'s single `stderr`-only
-    /// error can't carry.
-    private func runRaw(_ arguments: [String], at path: URL) async throws -> CommandResult {
-        if let gitExecutable {
-            return try await runner.run(arguments, executable: gitExecutable, workingDirectory: path)
-        } else {
-            return try await runner.run(["git"] + arguments, executable: URL(fileURLWithPath: "/usr/bin/env"), workingDirectory: path)
-        }
-    }
-
-    private func runRaw(_ arguments: [String], at path: URL, environment: [String: String]) async throws -> CommandResult {
-        if let gitExecutable {
-            return try await runner.run(arguments, executable: gitExecutable, workingDirectory: path, environment: environment)
-        } else {
-            return try await runner.run(
-                ["git"] + arguments,
-                executable: URL(fileURLWithPath: "/usr/bin/env"),
-                workingDirectory: path,
-                environment: environment
-            )
-        }
-    }
-
-    private func run(_ arguments: [String], at path: URL) async throws -> CommandResult {
-        let result = try await runRaw(arguments, at: path)
-        guard result.exitCode == 0 else {
-            throw GitServiceError.commandFailed(exitCode: result.exitCode, stderr: result.stderr)
-        }
-        return result
     }
 
     /// Parses `git diff --numstat` output: one `added<TAB>deleted<TAB>path`

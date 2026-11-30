@@ -58,7 +58,7 @@ public extension CommandRunning {
 
 public struct ProcessCommandRunner: CommandRunning {
     private let timeout: TimeInterval
-    private let environmentOverrides: [String: String]
+    public let environmentOverrides: [String: String]
 
     public init(timeout: TimeInterval = 60, environmentOverrides: [String: String] = [:]) {
         self.environmentOverrides = environmentOverrides
