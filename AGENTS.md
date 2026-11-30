@@ -102,7 +102,7 @@ Flotilla/
 | `docs/companion.md` | iPhone companion: architecture, pairing handshake, protocol, error surfaces, and the assumptions made building it |
 | `docs/testing.md` | Testing policy: behavioral contracts, assertion quality, isolation, and choosing the right test layer |
 | `docs/test-suite-audit.md` | Dated test-value findings, cleanup priorities, and complete inventory link |
-| `docs/rust-core.md` | Plan for moving all non-UI logic into a portable Rust core (Linux first): decisions, scope, milestones M0–M5 |
+| `docs/rust-core.md` | Proposed portable Rust core migration: scope, milestones, compatibility and rollout gates |
 | `.impeccable.md` | Brand and visual design guidelines |
 
 ## Architecture
