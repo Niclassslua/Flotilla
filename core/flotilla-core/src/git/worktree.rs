@@ -1,7 +1,6 @@
 //! Worktree planning, creation, safety-guarded removal, and trash sweeping.
 
 use std::path::{Path, PathBuf};
-use uuid::Uuid;
 
 use super::commands::{Git, GitError};
 
@@ -97,6 +96,15 @@ pub(crate) fn create_worktree(
         return Err(GitError::BranchAlreadyExists { branch: branch.to_string() });
     }
     let path_existed = Path::new(destination).exists();
+    if path_existed && (!Path::new(destination).is_dir()
+        || std::fs::read_dir(destination).map_or(true, |mut entries| entries.next().is_some())) {
+        return Err(GitError::WorktreePathAlreadyExists { path: destination.to_string() });
+    }
+    if let Some(parent) = Path::new(destination).ancestors().skip(1).find(|p| p.exists()) {
+        if !parent.is_dir() {
+            return Err(GitError::CommandFailed { exit_code: 128, stderr: format!("{} is not a directory", parent.display()) });
+        }
+    }
     let res = git.run_raw(&["worktree", "add", "-b", branch, destination], base_path, None)?;
     if res.exit_code == 0 {
         return Ok(GitWorktree {
@@ -106,14 +114,18 @@ pub(crate) fn create_worktree(
         });
     }
 
-    let _ = git.delete_branch_best_effort(branch, true, base_path);
-    if path_existed || res.stderr.contains("already exists") {
-        if res.stderr.contains("a branch named") {
-            return Err(GitError::BranchAlreadyExists { branch: branch.to_string() });
-        }
+    if res.stderr.contains("already exists a branch named") {
+        return Err(GitError::BranchAlreadyExists { branch: branch.to_string() });
+    }
+    if res.stderr.contains("already exists") && res.stderr.contains(destination) {
         return Err(GitError::WorktreePathAlreadyExists { path: destination.to_string() });
     }
-    Err(GitError::CommandFailed { exit_code: res.exit_code, stderr: res.stderr })
+    // shortcut: a failed add may leave its branch, until ownership can be proven safely.
+    let mut stderr = res.stderr;
+    if git.branch_exists(branch, base_path).unwrap_or(false) {
+        stderr.push_str(&format!("\nBranch {branch} exists and was retained."));
+    }
+    Err(GitError::CommandFailed { exit_code: res.exit_code, stderr })
 }
 
 fn normalize_path_for_comparison(raw: &str) -> String {
@@ -143,21 +155,13 @@ fn clean_path(path: &Path) -> PathBuf {
 }
 
 const TRASH_DIR_NAME: &str = ".flotilla-trash";
+const TRASH_MARKER: &str = ".flotilla-owned";
 
-/// O(1) rename into a trash directory on the same volume, swept in background
-/// (and at launch if interrupted) — portable across macOS and Linux (B7).
-fn move_aside(directory: &Path) -> Option<(PathBuf, PathBuf)> {
-    let parent = directory.parent()?;
-    let trash_dir = parent.join(TRASH_DIR_NAME);
-    std::fs::create_dir_all(&trash_dir).ok()?;
-    let name = directory.file_name()?.to_string_lossy();
-    let dest = trash_dir.join(format!("{}-{name}", Uuid::new_v4()));
-    if std::fs::rename(directory, &dest).is_ok() {
-        Some((trash_dir, dest))
-    } else {
-        let _ = std::fs::remove_dir(&trash_dir);
-        None
-    }
+fn is_owned_trash(directory: &Path) -> bool {
+    let marker = directory.join(TRASH_MARKER);
+    std::fs::symlink_metadata(directory).is_ok_and(|m| m.is_dir())
+        && std::fs::symlink_metadata(&marker).is_ok_and(|m| m.is_file() && m.len() == b"Flotilla worktree trash".len() as u64)
+        && std::fs::read(marker).is_ok_and(|contents| contents == b"Flotilla worktree trash")
 }
 
 pub(crate) fn remove_worktree(
@@ -202,39 +206,14 @@ pub(crate) fn remove_worktree(
         return Ok(());
     }
 
-    let target_path = matching.map(|r| r.worktree.path.as_str()).unwrap_or(path);
-    let mut failure: Option<GitError> = None;
-
-    if let Some((trash_dir, trashed)) = move_aside(Path::new(target_path)) {
-        let _ = git.run_raw(&["worktree", "prune"], repo_path, None);
-        std::thread::spawn(move || {
-            let _ = std::fs::remove_dir_all(&trashed);
-            let _ = std::fs::remove_dir(&trash_dir);
-        });
-    } else {
-        let res = git.run_raw(&["worktree", "remove", target_path, "--force"], repo_path, None)?;
-        if res.exit_code != 0 {
-            if res.stderr.to_lowercase().contains("locked") {
-                return Err(GitError::CommandFailed { exit_code: res.exit_code, stderr: res.stderr });
-            }
-            failure = Some(GitError::CommandFailed { exit_code: res.exit_code, stderr: res.stderr });
-            if Path::new(target_path).exists() {
-                let _ = std::fs::remove_dir_all(target_path);
-            }
-            let _ = git.run_raw(&["worktree", "prune"], repo_path, None);
-            if !Path::new(target_path).exists() {
-                failure = None;
-            }
-        }
-    }
-
+    let target_path = matching.unwrap().worktree.path.as_str();
+    // Keep the registration and lock checks in Git during removal. A raw
+    // rename or recursive fallback could remove a newly locked/replaced path.
+    git.run_checked(&["worktree", "remove", "--force", target_path], repo_path)?;
     if delete_branch {
         let _ = git.delete_branch_best_effort(branch, true, repo_path);
     }
-    match failure {
-        Some(err) => Err(err),
-        None => Ok(()),
-    }
+    Ok(())
 }
 
 /// Sweeps leftover `.flotilla-trash` directories under `base_dir` synchronously.
@@ -243,14 +222,12 @@ pub fn sweep_worktree_trash_sync(base_dir: &Path) {
         return;
     };
     for entry in entries.flatten() {
+        if !entry.file_type().is_ok_and(|kind| kind.is_dir()) { continue; }
         let path = entry.path();
-        if entry.file_name() == TRASH_DIR_NAME {
-            let _ = std::fs::remove_dir_all(&path);
-        } else if path.is_dir() {
-            let nested = path.join(TRASH_DIR_NAME);
-            if nested.is_dir() {
-                let _ = std::fs::remove_dir_all(&nested);
-            }
+        let trash = if entry.file_name() == TRASH_DIR_NAME { path } else { path.join(TRASH_DIR_NAME) };
+        // shortcut: unmarked legacy trash remains, until it can be identified safely.
+        if is_owned_trash(&trash) {
+            let _ = std::fs::remove_dir_all(trash);
         }
     }
 }

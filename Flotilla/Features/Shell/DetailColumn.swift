@@ -381,7 +381,7 @@ struct DetailColumn: View {
                 .font(FlotillaTypography.body)
                 .foregroundStyle(FlotillaColors.textPrimary)
             Button("Restart Session") {
-                store.restartSession(sessionID: session.id)
+                Task { await store.restartSession(sessionID: session.id) }
             }
             .buttonStyle(.borderedProminent)
             .tint(FlotillaColors.accent)
@@ -423,7 +423,7 @@ struct DetailColumn: View {
 
     private func restartButton(for session: Session, identifier: String) -> some View {
         Button {
-            store.restartSession(sessionID: session.id)
+            Task { await store.restartSession(sessionID: session.id) }
         } label: {
             Label("Restart Session", systemImage: "arrow.clockwise")
         }

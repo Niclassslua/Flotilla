@@ -57,13 +57,7 @@ impl std::error::Error for CommandError {}
 #[cfg_attr(feature = "ffi", derive(uniffi::Object))]
 pub struct CommandCancelToken {
     cancelled: AtomicBool,
-    inner: Mutex<CancelInner>,
-}
-
-#[derive(Default)]
-struct CancelInner {
-    pgid: Option<i32>,
-    waiter: Option<Arc<Condvar>>,
+    waiter: Mutex<Option<Arc<PipeWaiter>>>,
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
@@ -72,21 +66,16 @@ impl CommandCancelToken {
     pub fn new() -> Arc<Self> {
         Arc::new(Self {
             cancelled: AtomicBool::new(false),
-            inner: Mutex::new(CancelInner::default()),
+            waiter: Mutex::new(None),
         })
     }
 
     pub fn cancel(&self) {
         self.cancelled.store(true, Ordering::SeqCst);
-        let (pgid, waiter) = {
-            let guard = self.inner.lock().unwrap();
-            (guard.pgid, guard.waiter.clone())
-        };
-        if let Some(pgid) = pgid {
-            kill_group(pgid);
-        }
-        if let Some(cvar) = waiter {
-            cvar.notify_all();
+        if let Some(waiter) = self.waiter.lock().unwrap().as_ref() {
+            // Pair with the predicate check before the runner sleeps.
+            let _state = waiter.state.lock().unwrap();
+            waiter.changed.notify_all();
         }
     }
 
@@ -101,10 +90,14 @@ struct ActiveRunGuard {
 
 impl Drop for ActiveRunGuard {
     fn drop(&mut self) {
-        let mut guard = self.token.inner.lock().unwrap();
-        guard.pgid = None;
-        guard.waiter = None;
+        *self.token.waiter.lock().unwrap() = None;
     }
+}
+
+#[derive(Default)]
+struct PipeWaiter {
+    state: Mutex<PipeState>,
+    changed: Condvar,
 }
 
 #[derive(Default)]
@@ -150,17 +143,14 @@ pub fn run_command(
 
     #[cfg(unix)]
     std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
+    clear_inherited_signal_mask(&mut cmd);
 
     let mut child = cmd
         .spawn()
         .map_err(|e| CommandError::SpawnFailed { message: e.to_string() })?;
     let pgid = child.id() as i32;
-    let cvar = Arc::new(Condvar::new());
-    {
-        let mut guard = cancel.inner.lock().unwrap();
-        guard.pgid = Some(pgid);
-        guard.waiter = Some(cvar.clone());
-    }
+    let waiter = Arc::new(PipeWaiter::default());
+    *cancel.waiter.lock().unwrap() = Some(waiter.clone());
     let _active_guard = ActiveRunGuard { token: cancel.clone() };
 
     if cancel.is_cancelled() {
@@ -183,13 +173,12 @@ pub fn run_command(
         }
     }
 
-    let state = Arc::new(Mutex::new(PipeState::default()));
-    spawn_reader(child.stdout.take(), state.clone(), cvar.clone(), true);
-    spawn_reader(child.stderr.take(), state.clone(), cvar.clone(), false);
+    spawn_reader(child.stdout.take(), waiter.clone(), true);
+    spawn_reader(child.stderr.take(), waiter.clone(), false);
 
     let deadline = spec.timeout_ms.map(|ms| Instant::now() + Duration::from_millis(ms));
     let (stdout, stderr) = {
-        let mut guard = state.lock().unwrap();
+        let mut guard = waiter.state.lock().unwrap();
         loop {
             if cancel.is_cancelled() {
                 drop(guard);
@@ -210,9 +199,9 @@ pub fn run_command(
                         timeout_ms: spec.timeout_ms.unwrap_or(0),
                     });
                 }
-                (guard, _) = cvar.wait_timeout(guard, remaining).unwrap();
+                (guard, _) = waiter.changed.wait_timeout(guard, remaining).unwrap();
             } else {
-                guard = cvar.wait(guard).unwrap();
+                guard = waiter.changed.wait(guard).unwrap();
             }
         }
     };
@@ -241,8 +230,8 @@ pub fn run_command(
                         });
                     }
                 }
-                let guard = state.lock().unwrap();
-                let _ = cvar.wait_timeout(guard, Duration::from_millis(10)).unwrap();
+                let guard = waiter.state.lock().unwrap();
+                let _ = waiter.changed.wait_timeout(guard, Duration::from_millis(10)).unwrap();
             }
             Err(e) => {
                 kill_group(pgid);
@@ -255,8 +244,7 @@ pub fn run_command(
 
 fn spawn_reader<R: Read + Send + 'static>(
     pipe: Option<R>,
-    state: Arc<Mutex<PipeState>>,
-    cvar: Arc<Condvar>,
+    waiter: Arc<PipeWaiter>,
     is_stdout: bool,
 ) {
     std::thread::spawn(move || {
@@ -264,13 +252,13 @@ fn spawn_reader<R: Read + Send + 'static>(
         if let Some(mut pipe) = pipe {
             let _ = pipe.read_to_end(&mut buf);
         }
-        let mut guard = state.lock().unwrap();
+        let mut guard = waiter.state.lock().unwrap();
         if is_stdout {
             guard.stdout = Some(buf);
         } else {
             guard.stderr = Some(buf);
         }
-        cvar.notify_all();
+        waiter.changed.notify_all();
     });
 }
 
@@ -282,6 +270,20 @@ fn kill_group(pgid: i32) {
     }
     #[cfg(not(unix))]
     let _ = pgid;
+}
+
+/// GCD worker threads block signals and children inherit the mask. A tmux
+/// server started that way never reaps dead panes and ignores SIGTERM.
+pub(crate) fn clear_inherited_signal_mask(cmd: &mut Command) {
+    #[cfg(unix)]
+    unsafe {
+        std::os::unix::process::CommandExt::pre_exec(cmd, || {
+            let mut set: libc::sigset_t = std::mem::zeroed();
+            libc::sigemptyset(&mut set);
+            libc::pthread_sigmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
+            Ok(())
+        });
+    }
 }
 
 #[cfg(test)]
@@ -324,6 +326,20 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
+    fn child_does_not_inherit_a_blocked_signal_mask() {
+        let output = std::thread::spawn(|| {
+            unsafe {
+                let mut all: libc::sigset_t = std::mem::zeroed();
+                libc::sigfillset(&mut all);
+                libc::pthread_sigmask(libc::SIG_SETMASK, &all, std::ptr::null_mut());
+            }
+            run_command(spec("/bin/sh", vec!["-c", "kill -TERM $$; sleep 2; echo survived"]), None).unwrap()
+        }).join().unwrap();
+        assert!(!output.stdout.contains("survived"), "child inherited a blocked SIGTERM");
+    }
+
+    #[test]
     fn timeout_kills_entire_process_group_leaving_no_orphan_b1() {
         let dir = std::env::temp_dir().join(format!("flotilla-b1-fix-{}", Uuid::new_v4()));
         fs::create_dir_all(&dir).unwrap();
@@ -344,15 +360,26 @@ mod tests {
         assert!(start.elapsed() < Duration::from_secs(2));
 
         let pid: i32 = fs::read_to_string(&pid_file).unwrap().trim().parse().unwrap();
-        // Give the kernel a brief moment to reap/clear the killed process group.
-        std::thread::sleep(Duration::from_millis(50));
         #[cfg(unix)]
         {
-            let alive = unsafe { libc::kill(pid, 0) } == 0;
-            if alive {
-                unsafe { libc::kill(pid, libc::SIGKILL) };
+            let is_live = || {
+                #[cfg(target_os = "linux")]
+                if let Ok(stat) = fs::read_to_string(format!("/proc/{pid}/stat")) {
+                    if stat.rsplit_once(") ").is_some_and(|(_, fields)| fields.starts_with("Z ")) {
+                        // Containers can retain an already-killed child until PID 1 reaps it.
+                        return false;
+                    }
+                }
+                (unsafe { libc::kill(pid, 0) }) == 0
+            };
+            let deadline = Instant::now() + Duration::from_secs(1);
+            while Instant::now() < deadline && is_live() {
+                std::thread::sleep(Duration::from_millis(10));
             }
-            assert!(!alive, "grandchild pid {pid} must be killed with process group on timeout");
+            if is_live() {
+                unsafe { libc::kill(pid, libc::SIGKILL) };
+                panic!("grandchild pid {pid} must be killed with process group on timeout");
+            }
         }
         let _ = fs::remove_dir_all(&dir);
     }

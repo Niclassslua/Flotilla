@@ -130,7 +130,7 @@ final class RealHandoffPipelineTests: XCTestCase {
             nativeTranscriptPath: sourceTranscript
         )
 
-        try manager.start(session: session, deliverGoal: false)
+        try await manager.start(session: session, deliverGoal: false)
         // tmux creates the session asynchronously from our point of view.
         try await Task.sleep(for: .milliseconds(900))
 
@@ -173,6 +173,6 @@ final class RealHandoffPipelineTests: XCTestCase {
         XCTAssertNil(settled.pendingHandoff)
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceTranscript.path))
 
-        manager.terminate(sessionID: sessionID)
+        await manager.terminate(sessionID: sessionID)
     }
 }

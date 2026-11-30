@@ -246,7 +246,7 @@ final class AgentCharacterizationTests: XCTestCase {
     // MARK: - SessionProcessManager final argv matrix
 
     @MainActor
-    func testProcessManagerFinalArgvMatrixFixtures() throws {
+    func testProcessManagerFinalArgvMatrixFixtures() async throws {
         let matrixURL = Self.fixturesDir.appendingPathComponent("process-manager-matrix.json")
         let shouldRecord = ProcessInfo.processInfo.environment["FLOTILLA_RECORD_AGENT_FIXTURES"] == "1"
 
@@ -366,7 +366,7 @@ final class AgentCharacterizationTests: XCTestCase {
                 agentSessionID: spec.agentSessionID
             )
 
-            let proc = try manager.start(
+            let proc = try await manager.start(
                 session: session,
                 deliverGoal: spec.deliverGoal,
                 selfReportInstructions: spec.selfReportInstructions

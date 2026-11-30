@@ -98,7 +98,7 @@ final class CompanionCommandRouter {
             guard session(sessionID) != nil else { return .failure(message: Self.missingSession) }
             bridge.retractAll(sessionID: sessionID)
             adapters?.remove(sessionID)
-            store.restartSession(sessionID: sessionID)
+            await store.restartSession(sessionID: sessionID)
             return store.lastOperationError.map { .failure(message: $0) } ?? .ok
 
         case .delete(let sessionID, let removeWorktree):

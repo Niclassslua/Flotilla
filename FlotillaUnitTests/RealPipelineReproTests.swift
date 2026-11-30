@@ -148,11 +148,11 @@ final class RealPipelineReproTests: XCTestCase {
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: nil
         )
-        let process = try manager.start(session: session, deliverGoal: false)
+        let process = try await manager.start(session: session, deliverGoal: false)
         XCTAssertTrue(process.isRunning, "process must be running right after start")
         try await Task.sleep(for: .seconds(1.5))
         XCTAssertTrue(process.isRunning, "process must STILL be running after 1.5s")
-        manager.terminate(sessionID: session.id)
+        await manager.terminate(sessionID: session.id)
     }
 
     func testTmuxWrappedLaunchStaysRunning() async throws {
@@ -165,11 +165,11 @@ final class RealPipelineReproTests: XCTestCase {
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: nil
         )
-        let process = try manager.start(session: session, deliverGoal: false)
+        let process = try await manager.start(session: session, deliverGoal: false)
         XCTAssertTrue(process.isRunning, "process must be running right after start")
         try await Task.sleep(for: .seconds(1.5))
         XCTAssertTrue(process.isRunning, "process must STILL be running after 1.5s")
-        manager.terminate(sessionID: session.id)
+        await manager.terminate(sessionID: session.id)
     }
 
     func testCreateSessionThroughStoreKeepsProcessRunning() async throws {
@@ -234,7 +234,7 @@ final class RealPipelineReproTests: XCTestCase {
         let original = try XCTUnwrap(store.process(for: created.id))
         XCTAssertTrue(original.isRunning)
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
 
         let after = try XCTUnwrap(store.process(for: created.id), "restart must leave a registered process")
         XCTAssertFalse(after === original, "restart must not return the old dying process")
@@ -274,7 +274,7 @@ final class RealPipelineReproTests: XCTestCase {
         let sessionName = TmuxSessionWrapping.sessionName(for: created.id)
         let originalPID = try XCTUnwrap(waitForTmuxPanePID(sessionName), "tmux session must exist after creation")
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
 
         let after = try XCTUnwrap(store.process(for: created.id))
         XCTAssertTrue(after.isRunning, "restart must leave a running process")
@@ -326,7 +326,7 @@ final class RealPipelineReproTests: XCTestCase {
         kill(Int32(originalPID)!, SIGKILL)
         try await Task.sleep(for: .milliseconds(500))
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
 
         let restarted = try XCTUnwrap(store.process(for: created.id), "restart must register a fresh process")
         XCTAssertTrue(restarted.isRunning, "restart must leave a running process")
@@ -345,14 +345,29 @@ final class RealPipelineReproTests: XCTestCase {
         var settings = AppSettings()
         settings.agentOverrides.paths["claudeCode"] = "/bin/sh"
         settings.agentOverrides.arguments["claudeCode"] = ["-c", "sleep 2; exit 3", "--"]
+        let executable = URL(fileURLWithPath: "/opt/homebrew/bin/tmux")
+        let support = FileManager.default.temporaryDirectory
+            .appendingPathComponent("flotilla-dead-pane-\(UUID().uuidString)", isDirectory: true)
+        let config = TmuxSessionWrapping.defaultConfiguration(
+            supportDirectory: support,
+            socketName: "flotilla-dead-\(UUID().uuidString.prefix(8))",
+            fallbackIfUnavailable: false
+        )
+        let manager = SessionProcessManager(
+            locator: Locator(tmuxURL: executable),
+            processFactory: SystemPTYProcessFactory(),
+            settingsProvider: { settings },
+            hookSupportDirectory: support,
+            tmuxConfig: config
+        )
+        addTeardownBlock {
+            await manager.shutdownTmuxServer()
+            try? FileManager.default.removeItem(at: support)
+        }
         let store = AppStore(
             repository: try GRDBSessionRepository(),
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: Locator(tmuxURL: URL(fileURLWithPath: "/opt/homebrew/bin/tmux")),
-                processFactory: SystemPTYProcessFactory(),
-                settingsProvider: { settings }
-            ),
+            processManager: manager,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
         await store.createSession(
@@ -367,7 +382,11 @@ final class RealPipelineReproTests: XCTestCase {
         let confirmedWhileRunning = await store.confirmAgentExit(sessionID: created.id)
         XCTAssertFalse(confirmedWhileRunning, "a live agent must not be reported as exited")
 
-        let banner = try XCTUnwrap(waitForTmuxPaneBanner(sessionName), "tmux must draw its dead-pane banner")
+        let bannerResult = await waitForTmuxPaneBanner(sessionName, executable: executable, config: config)
+        let banner = try XCTUnwrap(bannerResult, """
+            tmux must draw its dead-pane banner. Client running: \(manager.process(for: created.id)?.isRunning == true).
+            Wrapped: \(manager.isTmuxWrapped(sessionID: created.id)); app error: \(store.lastOperationError ?? "none").
+            """)
         XCTAssertEqual(
             TerminalScreenHeuristic().observation(forScreen: banner)?.suggestsAgentExit,
             true,
@@ -381,7 +400,7 @@ final class RealPipelineReproTests: XCTestCase {
         XCTAssertEqual(store.agentExit(for: created.id), .status(3))
         XCTAssertEqual(store.sessions.first { $0.id == created.id }?.status, .crashed)
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
 
         XCTAssertNil(store.agentExit(for: created.id), "a restarted agent must not keep the previous exit screen")
         await store.deleteSession(sessionID: created.id, deleteWorktree: false)
@@ -447,22 +466,16 @@ final class RealPipelineReproTests: XCTestCase {
         await store.deleteSession(sessionID: created.id, deleteWorktree: false)
     }
 
-    private func waitForTmuxPaneBanner(_ name: String, timeout: TimeInterval = 10.0) -> String? {
-        let deadline = Date().addingTimeInterval(timeout)
-        while Date() < deadline {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/opt/homebrew/bin/tmux")
-            process.arguments = TmuxSessionWrapping.socketArguments() + ["capture-pane", "-p", "-t", name]
-            let output = Pipe()
-            process.standardOutput = output
-            process.standardError = FileHandle.nullDevice
-            // A launch failure leaves our end of the pipe open, so reading to
-            // EOF would block forever.
-            guard (try? process.run()) != nil else { return nil }
-            let screen = String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-            process.waitUntilExit()
-            if screen.contains("Agent exited") { return screen }
-            Thread.sleep(forTimeInterval: 0.1)
+    private func waitForTmuxPaneBanner(
+        _ name: String, executable: URL, config: RustCoreTmuxConfig
+    ) async -> String? {
+        let deadline = ContinuousClock.now + .seconds(10)
+        while ContinuousClock.now < deadline {
+            let screen = await Task.detached {
+                RustCoreTmux.capturePane(tmuxExecutable: executable, config: config, sessionName: name)
+            }.value
+            if let screen, screen.contains("Agent exited") { return screen }
+            try? await Task.sleep(for: .milliseconds(100))
         }
         return nil
     }
@@ -541,7 +554,7 @@ final class RealPipelineReproTests: XCTestCase {
         let firstPID = try XCTUnwrap(waitForTmuxPanePID(sessionName), "claude must have a pane")
         XCTAssertTrue(waitForPaneContent(sessionName), "claude must actually boot (pane must produce output)")
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
         let afterFirstRestart = try XCTUnwrap(store.process(for: created.id), "restart #1 must register a process")
         XCTAssertTrue(afterFirstRestart.isRunning)
         try await Task.sleep(for: .seconds(1))
@@ -549,7 +562,7 @@ final class RealPipelineReproTests: XCTestCase {
         let secondPID = try XCTUnwrap(waitForTmuxPanePID(sessionName), "restart #1 must recreate the pane")
         XCTAssertNotEqual(secondPID, firstPID, "restart #1 must run a fresh claude")
 
-        store.restartSession(sessionID: created.id)
+        await store.restartSession(sessionID: created.id)
         let afterSecondRestart = try XCTUnwrap(store.process(for: created.id), "restart #2 must register a process")
         XCTAssertTrue(afterSecondRestart.isRunning)
         try await Task.sleep(for: .seconds(1))

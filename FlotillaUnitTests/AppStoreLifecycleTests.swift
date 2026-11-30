@@ -139,7 +139,7 @@ final class AppStoreLifecycleTests: XCTestCase {
         XCTAssertNil(store.sessions.first?.waitingReason)
     }
 
-    func testRestoreKeepsAntigravityConversationWhenAnotherCLIAlreadyOwnsIt() throws {
+    func testRestoreKeepsAntigravityConversationWhenAnotherCLIAlreadyOwnsIt() async throws {
         let repository = try GRDBSessionRepository()
         let factory = RecordingProcessFactory()
         let session = Session(
@@ -165,6 +165,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: processManager,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
 
         XCTAssertEqual(store.sessions.first?.status, .crashed)
         XCTAssertEqual(store.sessions.first?.agentSessionID, "conv-123")
@@ -263,6 +264,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
         XCTAssertEqual(factory.processes.count, 1)
 
         await store.deleteSession(sessionID: session.id, deleteWorktree: true)
@@ -324,13 +326,14 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
 
         factory.processes[0].simulateCrash(code: 7)
         try await Task.sleep(for: .milliseconds(100))
         XCTAssertEqual(store.sessions.first?.status, .crashed)
         XCTAssertEqual(try repository.loadAll().sessions.first?.status, .crashed)
 
-        store.restartSession(sessionID: session.id)
+        await store.restartSession(sessionID: session.id)
         XCTAssertEqual(store.sessions.first?.status, .working)
         XCTAssertTrue(factory.processes[1].sentInput.isEmpty)
     }
@@ -411,6 +414,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
         var finishedSessions: [Session] = []
         store.onSessionFinished = { finishedSessions.append($0) }
 
@@ -439,6 +443,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
         var finishedSessions: [Session] = []
         store.onSessionFinished = { finishedSessions.append($0) }
 
@@ -556,6 +561,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
 
         let afterLaunchRestoration = factory.processes.count
         XCTAssertEqual(afterLaunchRestoration, 1, "launch restores the persisted session once")
@@ -579,7 +585,7 @@ final class AppStoreLifecycleTests: XCTestCase {
     /// The restored CLI gets a fresh interactive process, but its original
     /// goal is not sent again — replaying it could repeat destructive work on
     /// every launch.
-    func testRestorationDoesNotReplayTheOriginalGoal() throws {
+    func testRestorationDoesNotReplayTheOriginalGoal() async throws {
         let repository = try GRDBSessionRepository()
         try repository.save(Session(
             title: "Restored",
@@ -591,19 +597,20 @@ final class AppStoreLifecycleTests: XCTestCase {
         ))
 
         let factory = RecordingProcessFactory()
-        _ = AppStore(
+        let store = AppStore(
             repository: repository,
             gitService: MockGitService(),
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
 
         let process = try XCTUnwrap(factory.processes.first)
         XCTAssertFalse(process.startedArguments.contains("rm the stale caches"))
         XCTAssertTrue(process.sentInput.isEmpty)
     }
 
-    func testCodexRestartSessionPreservesAgentSessionIDAndResumes() throws {
+    func testCodexRestartSessionPreservesAgentSessionIDAndResumes() async throws {
         let repository = try GRDBSessionRepository()
         let session = Session(
             title: "Codex thread",
@@ -626,7 +633,7 @@ final class AppStoreLifecycleTests: XCTestCase {
         XCTAssertEqual(factory.processes.count, 0)
         XCTAssertEqual(store.sessions.first?.agentSessionID, "thread-uuid-123")
 
-        store.restartSession(sessionID: session.id)
+        await store.restartSession(sessionID: session.id)
 
         XCTAssertEqual(store.sessions.first?.agentSessionID, "thread-uuid-123", "Codex agentSessionID must be preserved on restart")
         let process = try XCTUnwrap(factory.processes.first)
@@ -655,6 +662,7 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
         let process = try XCTUnwrap(factory.processes.first)
         XCTAssertTrue(process.isRunning)
         XCTAssertEqual(process.terminateCallCount, 0)
@@ -672,7 +680,7 @@ final class AppStoreLifecycleTests: XCTestCase {
 
     /// Restart terminates first; a start failure must not leave `.working`
     /// with no process behind it.
-    func testRestartStartFailureMarksSessionCrashed() throws {
+    func testRestartStartFailureMarksSessionCrashed() async throws {
         let repository = try GRDBSessionRepository()
         let session = Session(
             title: "Restart fail",
@@ -690,11 +698,12 @@ final class AppStoreLifecycleTests: XCTestCase {
             processManager: manager(factory: factory),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
+        await store.restorationTask?.value
         XCTAssertEqual(store.sessions.first?.status, .working)
         XCTAssertEqual(factory.processes.count, 1)
 
         factory.shouldFailToStart = true
-        store.restartSession(sessionID: session.id)
+        await store.restartSession(sessionID: session.id)
 
         XCTAssertEqual(store.sessions.first?.status, .crashed)
         XCTAssertEqual(try repository.loadAll().sessions.first?.status, .crashed)

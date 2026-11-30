@@ -492,7 +492,7 @@ struct SessionSidebarRow: View {
             isSelected: isSelected,
             onTap: { onOpenSession(session.id) },
             onDelete: { onRequestDelete(session.id) },
-            onRestart: { store.restartSession(sessionID: session.id) },
+            onRestart: { Task { await store.restartSession(sessionID: session.id) } },
             onRevealInFinder: { },
             onCopyPath: { },
             onCopyBranch: { },
@@ -574,7 +574,7 @@ struct SessionSidebarRow: View {
             }
             Divider()
             Button("Restart Session") {
-                store.restartSession(sessionID: session.id)
+                Task { await store.restartSession(sessionID: session.id) }
             }
             .accessibilityIdentifier("Restart Session")
             Button("Reveal in Finder") {

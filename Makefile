@@ -40,6 +40,8 @@ RELEASE_BUILD_FLAGS ?= ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO SWIFT
 # UniFFI's Swift bindings. Both are build outputs; every xcodebuild target runs
 # this first because project.yml references the package. Apple Silicon only.
 # Outputs are only replaced when their content changed, so Xcode stays incremental.
+# Prefer Rustup shims for both cargo and rustc so core/rust-toolchain.toml applies.
+export PATH := $(HOME)/.cargo/bin:$(PATH)
 CORE_PKG := Packages/FlotillaCore
 CORE_OUT := core/target/swift
 core:

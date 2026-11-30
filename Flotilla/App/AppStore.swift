@@ -71,10 +71,23 @@ final class AppStore {
     /// Sessions whose handoff destination has not yet proved it can run.
     @ObservationIgnored
     private var handoffProbation: Set<UUID> = []
-    /// Set by `deleteSession` so an in-flight `perform` stops before starting
-    /// the destination (and so a late settlement does not resurrect state).
     @ObservationIgnored
-    private var handoffCancelled: Set<UUID> = []
+    private var lifecycleOperations: Set<UUID> = []
+    @ObservationIgnored
+    private(set) var restorationTask: Task<Void, Never>?
+
+    private func beginLifecycleOperation(_ sessionID: UUID) -> Bool {
+        guard lifecycleOperations.insert(sessionID).inserted else {
+            lastOperationError = "This session is already changing its running agent."
+            return false
+        }
+        return true
+    }
+
+    private func containsSession(_ sessionID: UUID) -> Bool {
+        sessions.contains { $0.id == sessionID }
+    }
+
     @ObservationIgnored
     private var sessionResumeStarts: [UUID: Date] = [:]
     @ObservationIgnored
@@ -131,7 +144,12 @@ final class AppStore {
         processManager.eventHandler = { [weak self] event in
             self?.handleProcessEvent(event)
         }
-        if reload() { restoreSessions() }
+        if reload() {
+            let initialSessionIDs = sessions.map(\.id)
+            restorationTask = Task { [weak self] in
+                await self?.restoreSessions(initialSessionIDs)
+            }
+        }
         loadKanbanBoards()
         ciStatusStore.sessions = { [weak self] in self?.sessions ?? [] }
         ciStatusStore.showsCIBeforeSessionCommits = { settingsProvider().git.showCIBeforeSessionCommits }
@@ -202,13 +220,7 @@ final class AppStore {
     }
 
     /// Launch-time recovery only. Refreshing saved data never starts processes.
-    private func restoreSessions() {
-        processManager.prepareTmuxServer()
-        if let orphanWarning = processManager.tmuxServerOrphanWarning {
-            lastOperationError = orphanWarning
-        }
-        processManager.reapOrphanTmuxSessions(knownSessionIDs: Set(sessions.map(\.id)))
-
+    private func restoreSessions(_ initialSessionIDs: [UUID]) async {
         // One-time migration: sessions created before the fix above have the
         // raw home directory persisted as their working directory. Redirect
         // them to the safe scratch directory before their process restarts,
@@ -245,49 +257,59 @@ final class AppStore {
         // from under a diff someone may be mid-review of would be exactly
         // the surprise `SessionReviewViewModel.isStale` exists to avoid —
         // the agent resuming is meant to be a visible, deliberate event.
-        for index in sessions.indices where Self.shouldAutoRestore(sessions[index].status) {
-            do {
-                if sessions[index].agentSessionID != nil {
-                    sessionResumeStarts[sessions[index].id] = Date()
-                }
-                // A restored CLI gets a fresh interactive process, but the
-                // original goal is not sent again; replaying it could repeat
-                // destructive work after every app launch.
-                try processManager.start(session: sessions[index], deliverGoal: false)
-            } catch {
-                if sessions[index].pendingHandoff != nil {
-                    let sessionID = sessions[index].id
-                    Task { [weak self] in
-                        await self?.handleHandoffTermination(sessionID: sessionID, exitCode: 1)
-                    }
-                    continue
-                }
-                if case .conversationAlreadyActive = error as? SessionProcessManager.LaunchError {
-                    sessions[index] = transition(sessions[index], to: .crashed, origin: .restoreFailed)
-                    try? repository.save(mergingLiveScrollback(sessions[index]))
-                    lastOperationError = error.localizedDescription
-                    continue
-                }
-                if sessions[index].agentSessionID != nil {
-                    sessions[index].agentSessionID = nil
-                    try? repository.save(mergingLiveScrollback(sessions[index]))
-                    do {
-                        try processManager.start(session: sessions[index], deliverGoal: false)
-                        lastOperationError = "Previous conversation could not be restored — starting a fresh context."
-                        scheduleTitleSync(forSessionID: sessions[index].id)
-                        continue
-                    } catch {
-                        // proceed to crash transition
-                    }
-                }
-                sessions[index] = transition(sessions[index], to: .crashed, origin: .restoreFailed)
-                do {
-                    try repository.save(mergingLiveScrollback(sessions[index]))
-                } catch {
-                    lastOperationError = "\(error.localizedDescription)"
-                }
-                lastOperationError = error.localizedDescription
+        await processManager.prepareTmuxServer()
+        guard !Task.isCancelled else { return }
+        if let orphanWarning = processManager.tmuxServerOrphanWarning {
+            lastOperationError = orphanWarning
+        }
+        await processManager.reapOrphanTmuxSessions { [weak self] in
+            Set(self?.sessions.map(\.id) ?? [])
+        }
+
+        for id in initialSessionIDs {
+            guard !Task.isCancelled else { return }
+            guard let session = sessions.first(where: { $0.id == id }),
+                  Self.shouldAutoRestore(session.status),
+                  processManager.process(for: id) == nil,
+                  lifecycleOperations.insert(id).inserted else { continue }
+            defer { lifecycleOperations.remove(id) }
+            await restoreSession(session)
+        }
+    }
+
+    private func restoreSession(_ session: Session) async {
+        let id = session.id
+        if session.agentSessionID != nil { sessionResumeStarts[id] = Date() }
+        do {
+            try await processManager.start(session: session, deliverGoal: false)
+        } catch {
+            guard let index = sessions.firstIndex(where: { $0.id == id }), !Task.isCancelled else { return }
+            if sessions[index].pendingHandoff != nil {
+                await handleHandoffTermination(sessionID: id, exitCode: 1)
+                return
             }
+            let canRetry: Bool
+            if case .conversationAlreadyActive = error as? SessionProcessManager.LaunchError {
+                canRetry = false
+            } else {
+                canRetry = sessions[index].agentSessionID != nil
+            }
+            if canRetry {
+                sessions[index].agentSessionID = nil
+                try? repository.save(mergingLiveScrollback(sessions[index]))
+                do {
+                    try await processManager.start(session: sessions[index], deliverGoal: false)
+                    lastOperationError = "Previous conversation could not be restored — starting a fresh context."
+                    scheduleTitleSync(forSessionID: id)
+                    return
+                } catch {
+                    // Report the failed restore below.
+                }
+            }
+            guard let currentIndex = sessions.firstIndex(where: { $0.id == id }), !Task.isCancelled else { return }
+            sessions[currentIndex] = transition(sessions[currentIndex], to: .crashed, origin: .restoreFailed)
+            try? repository.save(mergingLiveScrollback(sessions[currentIndex]))
+            lastOperationError = error.localizedDescription
         }
     }
 
@@ -379,8 +401,10 @@ final class AppStore {
         }
     }
 
-    func moveSessionToAgent(sessionID: UUID, agent: AgentKind) {
-        guard let sessionIndex = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+    func moveSessionToAgent(sessionID: UUID, agent: AgentKind) async {
+        guard let sessionIndex = sessions.firstIndex(where: { $0.id == sessionID }),
+              beginLifecycleOperation(sessionID) else { return }
+        defer { lifecycleOperations.remove(sessionID) }
         var session = sessions[sessionIndex]
         session.agent = agent
         sessions[sessionIndex] = session
@@ -390,7 +414,7 @@ final class AppStore {
             lastOperationError = "Session could not be saved: \(error.localizedDescription)"
         }
         // Restart with new agent
-        restartSession(sessionID: sessionID)
+        await restart(sessionID: sessionID)
     }
 
     func moveSessionToWorkflowStage(sessionID: UUID, stage: WorkflowStage) {
@@ -935,13 +959,14 @@ final class AppStore {
     /// Immediately flushes all debounced live scrollback buffers to the persistent
     /// repository, cancelling in-flight debounce timers. Called before app termination
     /// to guarantee zero terminal history loss on Cmd+Q.
-    func shutdown() {
+    func shutdown() async {
+        restorationTask?.cancel()
         metadataMonitor.cancelAll()
         ciStatusStore.stop()
         flushLiveScrollback()
         // End our non-daemon tmux server so it is not reparented to launchd
         // (which would break TCC attribution on the next launch).
-        processManager.shutdownTmuxServer()
+        await processManager.shutdownTmuxServer()
     }
 
     func flushLiveScrollback() {
@@ -961,17 +986,28 @@ final class AppStore {
         }
     }
 
-    func restartSession(sessionID: UUID) {
+    func restartSession(sessionID: UUID) async {
+        guard containsSession(sessionID), beginLifecycleOperation(sessionID) else { return }
+        defer { lifecycleOperations.remove(sessionID) }
+        await restart(sessionID: sessionID)
+    }
+
+    private func restart(sessionID: UUID) async {
         metadataMonitor.cancel(sessionID)
-        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
         lastOperationError = nil
         // Terminate existing process first, then destroy any tmux session
         // this session may still have — including one from a previous app
         // run that this manager instance has no record of. Otherwise
         // `new-session -A` below would reattach to that stale session (and
         // its dead or superseded agent) instead of launching a fresh one.
-        processManager.terminate(sessionID: sessionID)
-        processManager.killServerSideSession(sessionID: sessionID)
+        let stopped = await processManager.terminate(sessionID: sessionID, includingDetached: true)
+        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        guard stopped else {
+            lastOperationError = "tmux did not confirm the previous agent stopped. The session could not be restarted."
+            sessions[index] = transition(sessions[index], to: .crashed, origin: .restartFailed)
+            try? repository.save(mergingLiveScrollback(sessions[index]))
+            return
+        }
         let descriptor = RustCoreAgents.descriptor(for: sessions[index].agent)
         switch descriptor.resumeKind {
         case .assignable:
@@ -985,12 +1021,14 @@ final class AppStore {
             sessions[index].agentSessionID = nil
         }
         do {
-            try processManager.start(session: sessions[index], deliverGoal: false)
+            try await processManager.start(session: sessions[index], deliverGoal: false)
+            guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
             let updated = transition(sessions[index], to: .working, origin: .restart)
             sessions[index] = updated
             try repository.save(mergingLiveScrollback(updated))
             scheduleTitleSync(forSessionID: sessionID)
         } catch {
+            guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
             lastOperationError = error.localizedDescription
             // Terminate already killed the previous process; without a start
             // the session would sit at `.working` with nothing behind it.
@@ -1039,10 +1077,10 @@ final class AppStore {
         // Nothing needs cancelling: a handoff keeps the conversation, so a
         // pending title is still this session's title, and discovery cannot
         // clobber the new agent's id because it only pins when none is set.
-        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        guard let index = sessions.firstIndex(where: { $0.id == sessionID }),
+              beginLifecycleOperation(sessionID) else { return }
+        defer { lifecycleOperations.remove(sessionID) }
         lastOperationError = nil
-        handoffCancelled.remove(sessionID)
-        defer { handoffCancelled.remove(sessionID) }
         let source = sessions[index].agent
 
         do {
@@ -1053,14 +1091,12 @@ final class AppStore {
 
             let moved = try await handoffService.perform(plan) { [weak self] in
                 guard let self else { return true }
-                return self.handoffCancelled.contains(sessionID)
-                    || !self.sessions.contains(where: { $0.id == sessionID })
+                return !self.containsSession(sessionID)
             }
 
             guard let currentIndex = sessions.firstIndex(where: { $0.id == sessionID }) else {
                 // Deleted during perform — drop the destination we started.
-                processManager.terminate(sessionID: sessionID)
-                processManager.killServerSideSession(sessionID: sessionID)
+                await processManager.terminate(sessionID: sessionID, includingDetached: true)
                 handoffService.abandon(moved)
                 return
             }
@@ -1074,7 +1110,7 @@ final class AppStore {
         } catch HandoffService.HandoffError.aborted {
             return
         } catch {
-            lastOperationError = error.localizedDescription
+            if containsSession(sessionID) { lastOperationError = error.localizedDescription }
         }
     }
 
@@ -1093,7 +1129,6 @@ final class AppStore {
         // alive. If termination already claimed the probation token, or the
         // process is already dead/dying, leave the source for rollback.
         guard handoffProbation.contains(sessionID),
-              !handoffCancelled.contains(sessionID),
               let index = sessions.firstIndex(where: { $0.id == sessionID }),
               processManager.process(for: sessionID)?.isRunning == true else { return }
         handoffProbation.remove(sessionID)
@@ -1130,23 +1165,18 @@ final class AppStore {
 
         let attempted = sessions[index].agent
         do {
-            let restored = try await handoffService.rollback(sessions[index])
+            let restored = try await handoffService.rollback(sessions[index]) { [weak self] in
+                self?.containsSession(sessionID) != true
+            }
+            guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
             sessions[index] = transition(restored, to: .working, origin: .handoffRollback)
             try repository.save(mergingLiveScrollback(sessions[index]))
             onAgentChanged?(sessionID)
             lastOperationError = "\(attempted.displayName) did not start, so the session was returned to \(restored.agent.displayName) with its conversation intact."
         } catch {
+            guard containsSession(sessionID) else { return }
             lastOperationError = "The handoff failed and could not be undone: \(error.localizedDescription)"
             applyObservedStatus(.crashed, origin: .processExit(code: exitCode), toSessionID: sessionID)
-        }
-    }
-
-    func reattachSession(sessionID: UUID) {
-        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
-        do {
-            try processManager.reattach(session: sessions[index])
-        } catch {
-            lastOperationError = "Failed to reattach session: \(error.localizedDescription)"
         }
     }
 
@@ -1308,15 +1338,9 @@ final class AppStore {
 
         // Abort an in-flight or probation handoff so we neither start a
         // destination after the row is gone nor leave its transcript orphaned.
-        handoffCancelled.insert(sessionID)
         handoffProbation.remove(sessionID)
-        if session.pendingHandoff != nil {
-            handoffService.abandon(session)
-        }
-
         metadataMonitor.cancel(sessionID)
         scrollbackStore.remove(sessionID)
-        processManager.terminateForDeletion(sessionID: sessionID)
 
         let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
         try? FileManager.default.removeItem(at: eventFile)
@@ -1330,8 +1354,11 @@ final class AppStore {
             selectedSessionID = nil
         }
         sessions.removeAll { $0.id == sessionID }
-        // Reap any `flotilla-<UUID>` left behind if the async kill-session raced.
-        processManager.reapOrphanTmuxSessions(knownSessionIDs: Set(sessions.map(\.id)))
+        guard await processManager.terminate(sessionID: sessionID, includingDetached: true) else {
+            lastOperationError = "The session was deleted, but tmux did not confirm the agent stopped. Its files were kept."
+            return
+        }
+        if session.pendingHandoff != nil { handoffService.abandon(session) }
 
         // Capture patch evidence before removing the worktree or branch.
         // Keep the payload available for retry if attribution persistence failed.
@@ -1540,7 +1567,7 @@ final class AppStore {
                 startingMode: initialMode,
                 linkedIssue: linkedIssue
             )
-            try processManager.start(
+            try await processManager.start(
                 session: session,
                 deliverGoal: deliverGoal,
                 selfReportInstructions: selfReportInstructions,
@@ -1558,7 +1585,7 @@ final class AppStore {
             do {
                 try repository.save(session)
             } catch {
-                processManager.terminate(sessionID: session.id)
+                await processManager.terminate(sessionID: session.id)
                 throw error
             }
 
@@ -1610,7 +1637,11 @@ final class AppStore {
                 // Claim the token before yielding so settle cannot finalize
                 // while this rollback/settle path is still pending.
                 handoffProbation.remove(sessionID)
-                Task { await handleHandoffTermination(sessionID: sessionID, exitCode: exitCode) }
+                Task {
+                    guard lifecycleOperations.insert(sessionID).inserted else { return }
+                    defer { lifecycleOperations.remove(sessionID) }
+                    await handleHandoffTermination(sessionID: sessionID, exitCode: exitCode)
+                }
                 return
             }
             if exitCode != 0,
@@ -1620,22 +1651,8 @@ final class AppStore {
                !sessionResumeRetried.contains(sessionID),
                let start = sessionResumeStarts[sessionID],
                Date().timeIntervalSince(start) < 4.0 {
-                // Self-heal: retry once with fresh context
-                sessionResumeRetried.insert(sessionID)
-                sessionResumeStarts.removeValue(forKey: sessionID)
-                sessions[index].agentSessionID = nil
-                try? repository.save(mergingLiveScrollback(sessions[index]))
-                processManager.killServerSideSession(sessionID: sessionID)
-                do {
-                    try processManager.start(session: sessions[index], deliverGoal: false)
-                    sessions[index] = transition(sessions[index], to: .working, origin: .resumeRetry)
-                    try repository.save(mergingLiveScrollback(sessions[index]))
-                    scheduleTitleSync(forSessionID: sessionID)
-                    lastOperationError = "Previous conversation could not be restored — starting a fresh context."
-                    return
-                } catch {
-                    // fall through
-                }
+                Task { await retryResume(sessionID: sessionID, exitCode: exitCode) }
+                return
             }
             sessionResumeStarts.removeValue(forKey: sessionID)
             applyObservedStatus(
@@ -1655,4 +1672,33 @@ final class AppStore {
             lastOperationError = "Session status hooks could not be installed; status may be less reliable until relaunch."
         }
     }
+    private func retryResume(sessionID: UUID, exitCode: Int32) async {
+        guard let index = sessions.firstIndex(where: { $0.id == sessionID }),
+              lifecycleOperations.insert(sessionID).inserted else { return }
+        defer { lifecycleOperations.remove(sessionID) }
+
+        sessionResumeRetried.insert(sessionID)
+        sessionResumeStarts[sessionID] = nil
+        sessions[index].agentSessionID = nil
+        try? repository.save(mergingLiveScrollback(sessions[index]))
+
+        let stopped = await processManager.terminate(sessionID: sessionID, includingDetached: true)
+        guard let session = sessions.first(where: { $0.id == sessionID }) else { return }
+        guard stopped else {
+            lastOperationError = "tmux did not confirm the previous agent stopped. The conversation could not be relaunched."
+            applyObservedStatus(.crashed, origin: .processExit(code: exitCode), toSessionID: sessionID)
+            return
+        }
+        do {
+            try await processManager.start(session: session, deliverGoal: false)
+            guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+            sessions[index] = transition(sessions[index], to: .working, origin: .resumeRetry)
+            try repository.save(mergingLiveScrollback(sessions[index]))
+            scheduleTitleSync(forSessionID: sessionID)
+            lastOperationError = "Previous conversation could not be restored — starting a fresh context."
+        } catch {
+            applyObservedStatus(.crashed, origin: .processExit(code: exitCode), toSessionID: sessionID)
+        }
+    }
+
 }

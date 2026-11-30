@@ -9,15 +9,14 @@ import ProcessKit
 /// the app. That server ends when Flotilla quits; `AppStore.restoreSessions()`
 /// starts agents again on relaunch. Client commands here only attach.
 enum TmuxSessionWrapping {
-    static var isRunningInTests: Bool {
-        let env = ProcessInfo.processInfo.environment
-        return env["XCTestConfigurationFilePath"] != nil || env["XCTestBundlePath"] != nil
+    private static var usesTestConfiguration: Bool {
+        ProcessInfo.processInfo.environment["FLOTILLA_TMUX_TEST_MODE"] == "1"
     }
 
     static func defaultConfiguration(
         supportDirectory: URL = defaultSupportDirectory(),
         socketName: String = TmuxSessionWrapping.socketName,
-        fallbackIfUnavailable: Bool = TmuxSessionWrapping.isRunningInTests
+        fallbackIfUnavailable: Bool = TmuxSessionWrapping.usesTestConfiguration
     ) -> RustCoreTmuxConfig {
         RustCoreTmuxConfig(
             socketName: socketName,
@@ -31,14 +30,14 @@ enum TmuxSessionWrapping {
     /// Dedicated per-app socket name so Flotilla never attaches to the machine's
     /// shared `default` server.
     static var socketName: String {
+        let override = ProcessInfo.processInfo.environment["FLOTILLA_TMUX_SOCKET"]
         #if FLOTILLA_EPHEMERAL
-        // A preview must never attach to the live app's tmux server.
+        // Never let an isolated preview opt into the live server.
+        if let override, override.hasPrefix("flotilla-ephemeral-") { return override }
         return "flotilla-ephemeral"
         #else
-        if let custom = ProcessInfo.processInfo.environment["FLOTILLA_TMUX_SOCKET"] {
-            return custom
-        }
-        if isRunningInTests {
+        if let override { return override }
+        if usesTestConfiguration {
             return "flotilla-test-\(ProcessInfo.processInfo.processIdentifier)"
         }
         // The demo fleet reaps every `flotilla-<UUID>` session it doesn't
@@ -75,6 +74,10 @@ enum TmuxSessionWrapping {
 
     static func defaultSupportDirectory() -> URL {
         #if FLOTILLA_EPHEMERAL
+        if socketName != "flotilla-ephemeral",
+           let custom = ProcessInfo.processInfo.environment["FLOTILLA_SUPPORT_DIR"] {
+            return URL(fileURLWithPath: custom, isDirectory: true)
+        }
         let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
         return appSupport.appendingPathComponent("Flotilla Ephemeral", isDirectory: true)
@@ -82,7 +85,7 @@ enum TmuxSessionWrapping {
         if let custom = ProcessInfo.processInfo.environment["FLOTILLA_SUPPORT_DIR"] {
             return URL(fileURLWithPath: custom, isDirectory: true)
         }
-        if isRunningInTests {
+        if usesTestConfiguration {
             return FileManager.default.temporaryDirectory
                 .appendingPathComponent("flotilla-test-\(ProcessInfo.processInfo.processIdentifier)", isDirectory: true)
         }
@@ -102,7 +105,8 @@ enum TmuxSessionWrapping {
         tmuxExecutable: URL?,
         configurationFile: URL? = nil,
         environmentKeysToUnset: Set<String> = [],
-        supportDirectory: URL = defaultSupportDirectory()
+        supportDirectory: URL = defaultSupportDirectory(),
+        socketName: String = TmuxSessionWrapping.socketName
     ) -> (executable: URL, arguments: [String], environment: [String: String]) {
         let plan = RustCoreTmux.wrap(
             agentExecutable: agentExecutable,
@@ -199,7 +203,7 @@ struct ProcessTmuxPaneProbe: TmuxPaneProbing {
 
 /// Seam for killing and listing tmux sessions when a Flotilla session is closed or deleted.
 protocol TmuxSessionTerminating: Sendable {
-    func killSession(named name: String, tmuxExecutable: URL)
+    func killSession(named name: String, tmuxExecutable: URL) -> Bool
     func listSessions(tmuxExecutable: URL) -> [String]
 }
 
@@ -228,7 +232,7 @@ struct ProcessTmuxSessionTerminator: TmuxSessionTerminating {
         self.config = config
     }
 
-    func killSession(named name: String, tmuxExecutable: URL) {
+    func killSession(named name: String, tmuxExecutable: URL) -> Bool {
         RustCoreTmux.killSession(tmuxExecutable: tmuxExecutable, config: config, sessionName: name)
     }
 

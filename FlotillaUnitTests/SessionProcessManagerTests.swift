@@ -21,7 +21,50 @@ final class SessionProcessManagerTests: XCTestCase {
         )
     }
 
-    func testStartUsesInjectedFactoryConfiguredArgumentsAndDeliversGoal() throws {
+    func testStoppingDuringStalledTmuxProbePreventsLatePTYStart() async throws {
+        final class StalledProbe: TmuxServerProbing {
+            let entered: XCTestExpectation
+            let release = DispatchSemaphore(value: 0)
+
+            init(entered: XCTestExpectation) { self.entered = entered }
+
+            func serverIsUsable(tmuxExecutable: URL) -> Bool {
+                entered.fulfill()
+                _ = release.wait(timeout: .now() + 5)
+                return false
+            }
+        }
+
+        let entered = expectation(description: "launch is waiting on tmux")
+        let probe = StalledProbe(entered: entered)
+        let factory = RecordingProcessFactory()
+        let manager = SessionProcessManager(
+            locator: AppLayerExecutableLocator(
+                executable: URL(fileURLWithPath: "/usr/bin/env"),
+                tmuxExecutable: URL(fileURLWithPath: "/nonexistent/flotilla-test-tmux")
+            ),
+            processFactory: factory,
+            tmuxTerminator: MockTmuxSessionTerminator(),
+            tmuxServerProbe: probe
+        )
+        let model = session()
+        let launch = Task { try await manager.start(session: model) }
+        await fulfillment(of: [entered], timeout: 2)
+        let stopped = await manager.terminate(sessionID: model.id, includingDetached: true)
+        XCTAssertTrue(stopped)
+        XCTAssertTrue(factory.processes.isEmpty)
+
+        probe.release.signal()
+        switch await launch.result {
+        case .failure(let error):
+            XCTAssertTrue(error is CancellationError)
+        case .success:
+            XCTFail("The stopped session started after the probe finished")
+        }
+        XCTAssertNil(manager.process(for: model.id))
+    }
+
+    func testStartUsesInjectedFactoryConfiguredArgumentsAndDeliversGoal() async throws {
         let factory = RecordingProcessFactory()
         var settings = AppSettings()
         settings.agentOverrides.arguments["codexCLI"] = ["--profile", "careful"]
@@ -35,7 +78,7 @@ final class SessionProcessManagerTests: XCTestCase {
         )
 
         let model = session()
-        let process = try manager.start(session: model)
+        let process = try await manager.start(session: model)
         let mock = try XCTUnwrap(process as? MockPTYProcess)
 
         XCTAssertEqual(mock.startedExecutable?.path, "/usr/bin/env")
@@ -58,7 +101,7 @@ final class SessionProcessManagerTests: XCTestCase {
         XCTAssertTrue(mock.sentInput.isEmpty)
     }
 
-    func testClaudeLaunchPassesSessionTitleAsName() throws {
+    func testClaudeLaunchPassesSessionTitleAsName() async throws {
         let factory = RecordingProcessFactory()
         let manager = SessionProcessManager(
             locator: AppLayerExecutableLocator(
@@ -71,7 +114,7 @@ final class SessionProcessManagerTests: XCTestCase {
         model.agent = .claudeCode
         model.title = "Fix the beacon"
 
-        let process = try manager.start(session: model)
+        let process = try await manager.start(session: model)
         let mock = try XCTUnwrap(process as? MockPTYProcess)
         let pairs = zip(mock.startedArguments, mock.startedArguments.dropFirst())
         XCTAssertTrue(
@@ -80,7 +123,7 @@ final class SessionProcessManagerTests: XCTestCase {
         )
     }
 
-    func testHookInstallFailureSurfacesViaEvent() throws {
+    func testHookInstallFailureSurfacesViaEvent() async throws {
         let factory = RecordingProcessFactory()
         let support = FileManager.default.temporaryDirectory
             .appendingPathComponent("hooks-fail-\(UUID().uuidString)", isDirectory: true)
@@ -100,7 +143,7 @@ final class SessionProcessManagerTests: XCTestCase {
         manager.eventHandler = { events.append($0) }
 
         let model = session()
-        _ = try manager.start(session: model)
+        _ = try await manager.start(session: model)
 
         XCTAssertTrue(
             events.contains { if case .hooksConfigurationFailed(let id) = $0 { return id == model.id }; return false },
@@ -108,7 +151,7 @@ final class SessionProcessManagerTests: XCTestCase {
         )
     }
 
-    func testStartDoesNotForwardXcodeInstrumentationToAgentProcess() throws {
+    func testStartDoesNotForwardXcodeInstrumentationToAgentProcess() async throws {
         let factory = RecordingProcessFactory()
         let manager = SessionProcessManager(
             locator: AppLayerExecutableLocator(
@@ -129,7 +172,7 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
 
-        let process = try manager.start(session: session())
+        let process = try await manager.start(session: session())
         let mock = try XCTUnwrap(process as? MockPTYProcess)
 
         XCTAssertEqual(mock.startedEnvironment["SAFE_VALUE"], "kept")
@@ -147,7 +190,7 @@ final class SessionProcessManagerTests: XCTestCase {
         )
     }
 
-    func testTmuxWrappedLaunchUsesRootWorkingDirectoryForOuterProcess() throws {
+    func testTmuxWrappedLaunchUsesRootWorkingDirectoryForOuterProcess() async throws {
         let factory = RecordingProcessFactory()
         let manager = SessionProcessManager(
             locator: AppLayerExecutableLocator(
@@ -159,13 +202,13 @@ final class SessionProcessManagerTests: XCTestCase {
         )
 
         let model = session()
-        let process = try manager.start(session: model)
+        let process = try await manager.start(session: model)
         let mock = try XCTUnwrap(process as? MockPTYProcess)
 
         XCTAssertEqual(mock.startedWorkingDirectory?.path, "/")
     }
 
-    func testMissingAgentFailsTruthfullyWithoutCreatingFallbackProcess() {
+    func testMissingAgentFailsTruthfullyWithoutCreatingFallbackProcess() async {
         let factory = RecordingProcessFactory()
         let manager = SessionProcessManager(
             locator: AppLayerExecutableLocator(
@@ -176,7 +219,10 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
 
-        XCTAssertThrowsError(try manager.start(session: session())) { error in
+        do {
+            _ = try await manager.start(session: session())
+            XCTFail("Expected launch to fail")
+        } catch {
             guard case SessionProcessManager.LaunchError.executableNotFound(let agent, let binary, _) = error else {
                 return XCTFail("unexpected error: \(error)")
             }
@@ -186,7 +232,7 @@ final class SessionProcessManagerTests: XCTestCase {
         XCTAssertTrue(factory.processes.isEmpty, "missing agents must never silently fall back to a mock terminal")
     }
 
-    func testFactoryStartFailurePropagatesAsAgentLaunchFailure() {
+    func testFactoryStartFailurePropagatesAsAgentLaunchFailure() async {
         let factory = RecordingProcessFactory()
         factory.shouldFailToStart = true
         let manager = SessionProcessManager(
@@ -199,7 +245,10 @@ final class SessionProcessManagerTests: XCTestCase {
         )
         let model = session()
 
-        XCTAssertThrowsError(try manager.start(session: model)) { error in
+        do {
+            _ = try await manager.start(session: model)
+            XCTFail("Expected launch to fail")
+        } catch {
             guard case SessionProcessManager.LaunchError.failedToStart(let agent, _) = error else {
                 return XCTFail("unexpected error: \(error)")
             }
@@ -219,6 +268,7 @@ final class SessionProcessManagerTests: XCTestCase {
                 tmuxExecutable: URL(fileURLWithPath: "/usr/local/bin/tmux")
             ),
             processFactory: factory,
+            tmuxTerminator: MockTmuxSessionTerminator(),
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
         let model = session()
@@ -229,20 +279,31 @@ final class SessionProcessManagerTests: XCTestCase {
             }
         }
 
-        let first = try XCTUnwrap(try manager.start(session: model, deliverGoal: false) as? MockPTYProcess)
+        let firstResult = try await manager.start(session: model, deliverGoal: false)
+
+        let first = try XCTUnwrap(firstResult as? MockPTYProcess)
         first.exitOnTerminate = false
 
-        let second = try XCTUnwrap(try manager.reattach(session: model) as? MockPTYProcess)
+        let secondResult = try await manager.reattach(session: model)
+
+        let second = try XCTUnwrap(secondResult as? MockPTYProcess)
         XCTAssertFalse(first === second)
         second.exitOnTerminate = false
 
         // Intentional stop of the replacement — flag is set, but neither exit
         // has landed yet.
-        manager.terminate(sessionID: model.id)
+        let stop = Task { await manager.terminate(sessionID: model.id) }
+        let deadline = ContinuousClock.now + .seconds(1)
+        while second.terminateCallCount == 0, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(second.terminateCallCount, 1)
         // Stale exit from the superseded client arrives first.
         first.simulateCrash(code: 42)
         // Then the current process exits.
         second.simulateCrash(code: 0)
+        let stopped = await stop.value
+        XCTAssertTrue(stopped)
 
         try await Task.sleep(for: .milliseconds(80))
 
@@ -268,7 +329,7 @@ final class SessionProcessManagerTests: XCTestCase {
         model.goal = "Refactor database migrations"
         model.startingMode = .plan
 
-        _ = try manager.start(session: model)
+        _ = try await manager.start(session: model)
 
         let deadline = Date().addingTimeInterval(2)
         while Date() < deadline, deliverer.deliveries.isEmpty {
@@ -301,7 +362,7 @@ final class SessionProcessManagerTests: XCTestCase {
         model.goal = "first goal"
         model.startingMode = .plan
 
-        _ = try manager.start(session: model)
+        _ = try await manager.start(session: model)
         try await Task.sleep(for: .milliseconds(30))
         try await manager.deliverMessage("Review feedback", to: model.id)
 
@@ -330,9 +391,9 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxTerminator: terminator,
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
-        _ = try manager.start(session: model, deliverGoal: false)
+        _ = try await manager.start(session: model, deliverGoal: false)
 
-        manager.terminateForDeletion(sessionID: model.id)
+        await manager.terminate(sessionID: model.id, includingDetached: true)
 
         let deadline = Date().addingTimeInterval(2)
         while Date() < deadline, terminator.killedSessions.count < 2 {
@@ -344,7 +405,7 @@ final class SessionProcessManagerTests: XCTestCase {
         XCTAssertFalse(terminator.stubbedSessions.contains(name))
     }
 
-    func testAntigravityNativeResumeRefusesConversationOwnedByAnotherCLI() {
+    func testAntigravityNativeResumeRefusesConversationOwnedByAnotherCLI() async {
         let factory = RecordingProcessFactory()
         let manager = SessionProcessManager(
             locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
@@ -356,7 +417,10 @@ final class SessionProcessManagerTests: XCTestCase {
         model.agent = .antigravity
         model.agentSessionID = "conv-123"
 
-        XCTAssertThrowsError(try manager.start(session: model)) { error in
+        do {
+            _ = try await manager.start(session: model)
+            XCTFail("Expected launch to fail")
+        } catch {
             XCTAssertEqual(
                 error as? SessionProcessManager.LaunchError,
                 .conversationAlreadyActive(agent: .antigravity, conversationID: "conv-123")
@@ -365,7 +429,7 @@ final class SessionProcessManagerTests: XCTestCase {
         XCTAssertTrue(factory.processes.isEmpty)
     }
 
-    func testAntigravityReconnectsToItsExistingTmuxPaneWithoutOwnershipConflict() throws {
+    func testAntigravityReconnectsToItsExistingTmuxPaneWithoutOwnershipConflict() async throws {
         let factory = RecordingProcessFactory()
         let terminator = MockTmuxSessionTerminator()
         let sessionID = UUID()
@@ -384,13 +448,13 @@ final class SessionProcessManagerTests: XCTestCase {
         model.agent = .antigravity
         model.agentSessionID = "conv-123"
 
-        _ = try manager.start(session: model)
+        _ = try await manager.start(session: model)
 
         XCTAssertEqual(factory.processes.count, 1)
         XCTAssertTrue(factory.processes[0].startedArguments.contains("new-session"))
     }
 
-    func testAntigravitySessionStartInvokesWorkspaceTruster() throws {
+    func testAntigravitySessionStartInvokesWorkspaceTruster() async throws {
         final class TrustRecorder: @unchecked Sendable {
             var recorded: [URL] = []
         }
@@ -407,12 +471,12 @@ final class SessionProcessManagerTests: XCTestCase {
         var model = session()
         model.agent = .antigravity
 
-        _ = try manager.start(session: model)
+        _ = try await manager.start(session: model)
         XCTAssertEqual(recorder.recorded, [model.workingDirectory])
 
         var codexModel = session()
         codexModel.agent = .codexCLI
-        _ = try manager.start(session: codexModel)
+        _ = try await manager.start(session: codexModel)
         XCTAssertEqual(recorder.recorded, [model.workingDirectory], "Non-Antigravity agents should not invoke Antigravity workspace truster")
     }
 
@@ -433,11 +497,15 @@ final class SessionProcessManagerTests: XCTestCase {
             event.fulfill()
         }
 
-        let first = try XCTUnwrap(try manager.start(session: model) as? MockPTYProcess)
+        let firstResult = try await manager.start(session: model)
+
+        let first = try XCTUnwrap(firstResult as? MockPTYProcess)
         first.simulateCrash(code: 9)
         await fulfillment(of: [event], timeout: 1)
 
-        let replacement = try XCTUnwrap(try manager.start(session: model, deliverGoal: false) as? MockPTYProcess)
+        let replacementResult = try await manager.start(session: model, deliverGoal: false)
+
+        let replacement = try XCTUnwrap(replacementResult as? MockPTYProcess)
         XCTAssertFalse(first === replacement)
         XCTAssertTrue(replacement.sentInput.isEmpty, "restart must not replay potentially destructive goals")
     }
@@ -455,7 +523,7 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
         let model = session()
-        _ = try manager.start(session: model, deliverGoal: false)
+        _ = try await manager.start(session: model, deliverGoal: false)
 
         try await manager.deliverMessage("Review feedback", to: model.id)
 
@@ -480,7 +548,8 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: true)
         )
         let model = session()
-        let process = try XCTUnwrap(try manager.start(session: model, deliverGoal: false) as? MockPTYProcess)
+        let processResult = try await manager.start(session: model, deliverGoal: false)
+        let process = try XCTUnwrap(processResult as? MockPTYProcess)
 
         do {
             try await manager.deliverMessage("Review feedback", to: model.id)
@@ -499,7 +568,8 @@ final class SessionProcessManagerTests: XCTestCase {
             tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
         )
         let model = session()
-        let process = try XCTUnwrap(try manager.start(session: model, deliverGoal: false) as? MockPTYProcess)
+        let processResult = try await manager.start(session: model, deliverGoal: false)
+        let process = try XCTUnwrap(processResult as? MockPTYProcess)
 
         do {
             try await manager.deliverMessage("Review feedback", to: model.id)

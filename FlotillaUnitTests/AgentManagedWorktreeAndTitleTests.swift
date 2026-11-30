@@ -90,7 +90,7 @@ final class AgentManagedWorktreeAndTitleTests: XCTestCase {
         )
     }
 
-    func testSessionProcessManagerInjectsSelfReportEnvAndInstructions() throws {
+    func testSessionProcessManagerInjectsSelfReportEnvAndInstructions() async throws {
         let factory = RecordingProcessFactory()
         let manager = manager(factory: factory)
         let session = Session(
@@ -103,7 +103,7 @@ final class AgentManagedWorktreeAndTitleTests: XCTestCase {
         let descPath = URL(fileURLWithPath: "/tmp/support/self-report/\(session.id.uuidString).json")
         let instructions = "Before starting, write to \(descPath.path)\n\n"
 
-        _ = try manager.start(
+        _ = try await manager.start(
             session: session,
             deliverGoal: true,
             selfReportInstructions: instructions,
@@ -225,6 +225,9 @@ final class AgentManagedWorktreeAndTitleTests: XCTestCase {
         // Path freeze: still on the real checkout until the agent reports.
         XCTAssertNil(stopgapSession.worktree)
         XCTAssertEqual(stopgapSession.workingDirectory, projectFolder)
+        for _ in 0..<100 where store.lastOperationError == nil {
+            try await Task.sleep(for: .milliseconds(20))
+        }
         XCTAssertNotNil(store.lastOperationError)
         XCTAssertTrue(try XCTUnwrap(factory.processes.first).isRunning)
 

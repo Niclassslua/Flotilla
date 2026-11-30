@@ -85,9 +85,37 @@ final class AppStoreHandoffTests: XCTestCase {
         XCTFail("condition not met within \(timeout)", file: file, line: line)
     }
 
-    private func makeStore() throws -> (AppStore, RecordingProcessFactory) {
+    private final class StalledTmuxStop: TmuxSessionTerminating {
+        let entered: XCTestExpectation
+        let release = DispatchSemaphore(value: 0)
+
+        init(entered: XCTestExpectation) { self.entered = entered }
+
+        func killSession(named name: String, tmuxExecutable: URL) -> Bool {
+            entered.fulfill()
+            _ = release.wait(timeout: .now() + 5)
+            return true
+        }
+
+        func listSessions(tmuxExecutable: URL) -> [String] { [] }
+    }
+
+    private func makeStore(terminator: StalledTmuxStop? = nil) throws -> (AppStore, RecordingProcessFactory) {
         let factory = RecordingProcessFactory()
-        let processManager = manager(factory: factory)
+        let processManager: SessionProcessManager
+        if let terminator {
+            processManager = SessionProcessManager(
+                locator: AppLayerExecutableLocator(
+                    executable: URL(fileURLWithPath: "/usr/bin/env"),
+                    tmuxExecutable: URL(fileURLWithPath: "/nonexistent/flotilla-test-tmux")
+                ),
+                processFactory: factory,
+                tmuxTerminator: terminator,
+                tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
+            )
+        } else {
+            processManager = manager(factory: factory)
+        }
         let store = AppStore(
             repository: try GRDBSessionRepository(),
             gitService: MockGitService(),
@@ -107,6 +135,55 @@ final class AppStoreHandoffTests: XCTestCase {
             checkoutMode: .mainCheckout
         )
         return try XCTUnwrap(store.sessions.first)
+    }
+
+    func testDeleteDuringStalledRestartDoesNotLaunchOrResurrectSession() async throws {
+        let entered = expectation(description: "restart reached tmux teardown")
+        let terminator = StalledTmuxStop(entered: entered)
+        let (store, factory) = try makeStore(terminator: terminator)
+        let session = try await startedSession(in: store)
+
+        let restart = Task { await store.restartSession(sessionID: session.id) }
+        await fulfillment(of: [entered], timeout: 2)
+        let delete = Task { await store.deleteSession(sessionID: session.id, deleteWorktree: false) }
+        await waitUntil { store.sessions.isEmpty }
+        XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
+
+        terminator.release.signal()
+        await restart.value
+        await delete.value
+        XCTAssertEqual(factory.processes.count, 1)
+        XCTAssertNil(store.process(for: session.id))
+        XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
+    }
+
+    func testDeleteDuringStalledHandoffDiscardsDestinationAndRejectsConcurrentRestart() async throws {
+        let entered = expectation(description: "handoff reached tmux teardown")
+        let terminator = StalledTmuxStop(entered: entered)
+        let (store, factory) = try makeStore(terminator: terminator)
+        let session = try await startedSession(in: store)
+        try seedClaudeTranscript(for: session)
+
+        let handoff = Task { await store.handoffSession(sessionID: session.id, to: .codexCLI) }
+        await fulfillment(of: [entered], timeout: 2)
+        await store.restartSession(sessionID: session.id)
+        XCTAssertNotNil(store.lastOperationError)
+        XCTAssertEqual(factory.processes.count, 1)
+
+        let delete = Task { await store.deleteSession(sessionID: session.id, deleteWorktree: false) }
+        await waitUntil { store.sessions.isEmpty }
+        terminator.release.signal()
+        await handoff.value
+        await delete.value
+
+        XCTAssertEqual(factory.processes.count, 1)
+        XCTAssertNil(store.process(for: session.id))
+        XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
+        let codexFiles = FileManager.default.enumerator(
+            at: home.appendingPathComponent(".codex"),
+            includingPropertiesForKeys: nil
+        )?.allObjects.compactMap { $0 as? URL } ?? []
+        XCTAssertFalse(codexFiles.contains { $0.pathExtension == "jsonl" })
     }
 
     func testHandoffSwitchesAgentAndKeepsTheSourceUntilProbationEnds() async throws {
@@ -298,6 +375,7 @@ final class AppStoreHandoffTests: XCTestCase {
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
             handoffService: handoffService(processManager: procManager)
         )
+        await store.restorationTask?.value
 
         let restored = try XCTUnwrap(store.sessions.first(where: { $0.id == sessionID }))
         XCTAssertNil(restored.pendingHandoff, "10s > shared 6s window must settle on launch")
@@ -335,6 +413,7 @@ final class AppStoreHandoffTests: XCTestCase {
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
             handoffService: handoffService(processManager: procManager)
         )
+        await store.restorationTask?.value
 
         // On launch restore, the expired probation should be settled
         let restored = try XCTUnwrap(store.sessions.first(where: { $0.id == sessionID }))

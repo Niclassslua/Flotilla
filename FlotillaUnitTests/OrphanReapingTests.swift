@@ -10,7 +10,7 @@ import HooksKit
 
 @MainActor
 final class OrphanReapingTests: XCTestCase {
-    func testOrphanTmuxSessionReapingKillsOnlyUnknownSessions() {
+    func testOrphanTmuxSessionReapingKillsOnlyUnknownSessions() async {
         let terminator = MockTmuxSessionTerminator()
         let knownUUID = UUID()
         let orphanUUID = UUID()
@@ -28,7 +28,7 @@ final class OrphanReapingTests: XCTestCase {
             tmuxTerminator: terminator
         )
 
-        manager.reapOrphanTmuxSessions(knownSessionIDs: [knownUUID])
+        await manager.reapOrphanTmuxSessions { [knownUUID] }
 
         XCTAssertEqual(terminator.killedSessions, ["flotilla-\(orphanUUID.uuidString)"])
     }

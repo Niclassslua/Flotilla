@@ -218,7 +218,13 @@ pub fn write_tmux_configuration_file(support_directory: String, lifetime: TmuxSe
     let dir = Path::new(&support_directory);
     std::fs::create_dir_all(dir).ok()?;
     let file = dir.join("tmux.conf");
-    std::fs::write(&file, tmux_configuration_contents(lifetime)).ok()?;
+    let staging = dir.join(format!(".tmux-{}.conf", Uuid::new_v4()));
+    let written = std::fs::write(&staging, tmux_configuration_contents(lifetime))
+        .and_then(|()| std::fs::rename(&staging, &file));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&staging);
+        return None;
+    }
     Some(file.to_string_lossy().into_owned())
 }
 
@@ -461,8 +467,18 @@ pub fn tmux_dead_pane_exit(tmux_executable: String, config: TmuxConfig, session_
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn tmux_kill_session(tmux_executable: String, config: TmuxConfig, session_name: String) {
-    let _ = run_tmux(&tmux_executable, &config, &["kill-session", "-t", &session_name], None, DEFAULT_TMUX_TIMEOUT_MS, None);
+pub fn tmux_kill_session(tmux_executable: String, config: TmuxConfig, session_name: String) -> bool {
+    let socket = tmux_socket_path(&config);
+    if matches!(Path::new(&socket).try_exists(), Ok(false)) {
+        return true;
+    }
+    let target = format!("={session_name}");
+    run_tmux(&tmux_executable, &config, &["kill-session", "-t", &target], None, DEFAULT_TMUX_TIMEOUT_MS, None)
+        .is_ok_and(|out| out.exit_code == 0
+            || out.stderr.trim() == format!("can't find session: {target}")
+            || out.stderr.trim() == format!("can't find session: {session_name}")
+            || out.stderr.trim() == format!("no server running on {socket}")
+            || matches!(Path::new(&socket).try_exists(), Ok(false)))
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
@@ -484,16 +500,25 @@ pub fn tmux_list_sessions(tmux_executable: String, config: TmuxConfig) -> Vec<St
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn tmux_capture_pane(tmux_executable: String, config: TmuxConfig, session_name: String) -> Option<String> {
-    if !Path::new(&tmux_socket_path(&config)).exists() {
+    capture_pane(&tmux_executable, &config, &session_name, None)
+}
+
+fn capture_pane(
+    tmux_executable: &str,
+    config: &TmuxConfig,
+    session_name: &str,
+    cancel: Option<Arc<CommandCancelToken>>,
+) -> Option<String> {
+    if !Path::new(&tmux_socket_path(config)).exists() {
         return None;
     }
     let out = run_tmux(
-        &tmux_executable,
-        &config,
-        &["capture-pane", "-p", "-t", &session_name],
+        tmux_executable,
+        config,
+        &["capture-pane", "-p", "-t", session_name],
         None,
         DEFAULT_TMUX_TIMEOUT_MS,
-        None,
+        cancel,
     )
     .ok()?;
     if out.exit_code != 0 || out.stdout.is_empty() { None } else { Some(out.stdout) }
@@ -501,11 +526,10 @@ pub fn tmux_capture_pane(tmux_executable: String, config: TmuxConfig, session_na
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn tmux_set_global_options(tmux_executable: String, config: TmuxConfig) {
-    for opt in tmux_global_options() {
-        let mut args: Vec<&str> = vec!["set-option", "-g"];
-        args.extend(opt.iter().map(String::as_str));
-        let _ = run_tmux(&tmux_executable, &config, &args, None, DEFAULT_TMUX_TIMEOUT_MS, None);
-    }
+    let Some(file) = write_tmux_configuration_file(config.support_dir.clone(), config.lifetime) else {
+        return;
+    };
+    let _ = run_tmux(&tmux_executable, &config, &["source-file", &file], None, DEFAULT_TMUX_TIMEOUT_MS, None);
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
@@ -561,14 +585,14 @@ fn wait_for_pane_to_stabilize(
     exe: &str,
     config: &TmuxConfig,
     session_name: &str,
-    cancel: &CommandCancelToken,
+    cancel: &Arc<CommandCancelToken>,
 ) -> Result<(), TmuxError> {
     let deadline = Instant::now() + Duration::from_secs(6);
     let mut previous: Option<String> = None;
     let mut streak = 0u8;
     while Instant::now() < deadline {
         if cancel.is_cancelled() { return Err(TmuxError::Cancelled); }
-        if let Some(cur) = tmux_capture_pane(exe.into(), config.clone(), session_name.into()) {
+        if let Some(cur) = capture_pane(exe, config, session_name, Some(cancel.clone())) {
             if STABILIZATION_MARKERS.iter().any(|m| cur.contains(m)) {
                 return Ok(());
             }
@@ -589,16 +613,18 @@ fn wait_for_pane_to_stabilize(
 pub struct TmuxSupervisor {
     config: TmuxConfig,
     child: Mutex<Option<Child>>,
+    operation: Mutex<()>,
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
 impl TmuxSupervisor {
     #[cfg_attr(feature = "ffi", uniffi::constructor)]
     pub fn new(config: TmuxConfig) -> Self {
-        Self { config, child: Mutex::new(None) }
+        Self { config, child: Mutex::new(None), operation: Mutex::new(()) }
     }
 
     pub fn ensure_running(&self, tmux_executable: String) -> TmuxEnsureResult {
+        let _operation = self.operation.lock().unwrap();
         {
             let mut guard = self.child.lock().unwrap();
             if let Some(child) = guard.as_mut() {
@@ -635,6 +661,7 @@ impl TmuxSupervisor {
     }
 
     pub fn shutdown(&self) {
+        let _operation = self.operation.lock().unwrap();
         let Some(mut child) = self.child.lock().unwrap().take() else { return; };
         if !matches!(child.try_wait(), Ok(None)) { return; }
         #[cfg(unix)]
@@ -668,10 +695,12 @@ impl TmuxSupervisor {
         for (k, _) in std::env::vars() {
             if is_blocked_env_key(&k) { cmd.env_remove(&k); }
         }
+        super::command::clear_inherited_signal_mask(&mut cmd);
         let Ok(mut child) = cmd.spawn() else { return false; };
         let deadline = Instant::now() + Duration::from_secs(2);
         while Instant::now() < deadline {
-            if tmux_server_pid(tmux_executable.into(), self.config.clone()).is_some() {
+            if !matches!(child.try_wait(), Ok(None)) { return false; }
+            if tmux_server_pid(tmux_executable.into(), self.config.clone()) == Some(child.id() as i32) {
                 *self.child.lock().unwrap() = Some(child);
                 return true;
             }
