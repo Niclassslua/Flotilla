@@ -29,6 +29,7 @@
 		0765A7AE3AAD068318BA2D21 /* HomeScreenshotFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D353638D362604EBEEC0C9A /* HomeScreenshotFeed.swift */; };
 		077F25470B72C2227609011B /* AgentKit in Frameworks */ = {isa = PBXBuildFile; productRef = DDF056C242A09041DCB17C02 /* AgentKit */; };
 		07ACF73AE35FA275402AC0E6 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = DF286E8BFE0801D57A76EED4 /* Textual */; };
+		083B726502D0B1325C381DA0 /* RustCoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 976EACD173C539C29460E2F8 /* RustCoreBridge.swift */; };
 		083EA44A9ACE8EFFB94A9377 /* WorkspaceToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5B48EC4DF04020E549FAE6 /* WorkspaceToolbar.swift */; };
 		085170FFEE7C23280AD15430 /* FleetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6CE638B2E02DF2535F743E /* FleetView.swift */; };
 		086753F1FC0C729EB93423C4 /* SessionTileChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBF5FBD34E5BFF83E229BA2 /* SessionTileChrome.swift */; };
@@ -622,6 +623,7 @@
 		C5FDDDA0F81709F0329BA099 /* SettingsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 3BDF5028B9474AA14D2C50DD /* SettingsKit */; };
 		C6161B35962028C68CA0A8BF /* ModelPickerSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34271E2E4A5D6F47F1DBF87F /* ModelPickerSheet.swift */; };
 		C62436F737B90F9AB7EC463A /* AgentBrandTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49AA426B52688D2B81854409 /* AgentBrandTests.swift */; };
+		C65A5B493BD6CE782239AB05 /* RustCoreBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 976EACD173C539C29460E2F8 /* RustCoreBridge.swift */; };
 		C78045B28D14426E8C096936 /* ProjectGraphView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F1924AF9773A5CAB5DC34C4 /* ProjectGraphView.swift */; };
 		C7BAAD7331EA5A8385E1B6E8 /* ReviewFixtureContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6460C3400F65BAB84C0513A4 /* ReviewFixtureContent.swift */; };
 		C7BFB18EBC58AA4EA0B56A58 /* FleetAttention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F81B27191ACD440D3F9ABEC /* FleetAttention.swift */; };
@@ -1144,6 +1146,7 @@
 		96262704F0E073633EE1AA24 /* ProcessKit */ = {isa = PBXFileReference; lastKnownFileType = folder; name = ProcessKit; path = Packages/ProcessKit; sourceTree = SOURCE_ROOT; };
 		96331BA001B5E82B33496459 /* SessionGitSidebarModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionGitSidebarModels.swift; sourceTree = "<group>"; };
 		96BD8D2E6B333FCDD8A3BE44 /* FileNode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileNode.swift; sourceTree = "<group>"; };
+		976EACD173C539C29460E2F8 /* RustCoreBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RustCoreBridge.swift; sourceTree = "<group>"; };
 		990734B770659EDF562881F7 /* ProjectHistoryViewModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectHistoryViewModelTests.swift; sourceTree = "<group>"; };
 		99892CDB2FE43BEF149EC8C9 /* HomeWidgetGallerySheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeWidgetGallerySheet.swift; sourceTree = "<group>"; };
 		9B5AA5DA6D0491C7B07C324A /* GridToolbarControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GridToolbarControls.swift; sourceTree = "<group>"; };
@@ -2255,6 +2258,7 @@
 				960862CC41C3095160466701 /* LiquidGlassWindowConfigurator.swift */,
 				1BD0E51ECF35F3C9E7E50FB0 /* PerfLog.swift */,
 				6460C3400F65BAB84C0513A4 /* ReviewFixtureContent.swift */,
+				976EACD173C539C29460E2F8 /* RustCoreBridge.swift */,
 				A311B269879399C20B86A4F2 /* UITestWindowPlacer.swift */,
 				B73CEE5D1BF371D423020D7C /* WorkspaceMenuCommands.swift */,
 			);
@@ -2972,6 +2976,7 @@
 				DC67771F975314456A46C684 /* ReviewPromptFormatter.swift in Sources */,
 				AC7C689868D4BBC277A2B7E7 /* ReviewSendSheet.swift in Sources */,
 				3063674EEB71BE6B86487C53 /* RuleFileEntry.swift in Sources */,
+				083B726502D0B1325C381DA0 /* RustCoreBridge.swift in Sources */,
 				658BD4C332826A3D21778DA2 /* SessionActivityStore.swift in Sources */,
 				E60C55DC5691B6C8FBF4D483 /* SessionAttachment.swift in Sources */,
 				4A017694313B81AC5317A9AF /* SessionBar.swift in Sources */,
@@ -3334,6 +3339,7 @@
 				7FFA9406C73CAE77D1FA7ED6 /* ReviewPromptFormatter.swift in Sources */,
 				5549B682E5E8383CB7ABDC50 /* ReviewSendSheet.swift in Sources */,
 				F518859ED7965B0C92067A88 /* RuleFileEntry.swift in Sources */,
+				C65A5B493BD6CE782239AB05 /* RustCoreBridge.swift in Sources */,
 				E3D5654B50AD21C134302C39 /* SessionActivityStore.swift in Sources */,
 				15A6FFE90C49DB54CDCA9234 /* SessionAttachment.swift in Sources */,
 				0901A542A57DBEAFEEDC284D /* SessionBar.swift in Sources */,
@@ -3626,6 +3632,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=macosx*]" = arm64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -3857,6 +3864,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=macosx*]" = arm64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
@@ -3956,6 +3964,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				"ARCHS[sdk=macosx*]" = arm64;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
 				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";

@@ -64,7 +64,8 @@ final class AppStore {
     private let supportDirectory: URL
     private let worktreePlanner = WorktreePlanner()
     var namingSource: SessionNamingSource { settingsProvider().sessionDefaults.namingSource }
-    private let statusMachine = SessionStatusMachine()
+    /// Legality is decided by the Rust core (docs/rust-core.md, M1).
+    private let statusMachine = SessionStatusMachine.rustCore
     private let scrollbackStore = SessionScrollbackStore()
     private let metadataMonitor: SessionMetadataMonitor
     private let handoffService: HandoffService
