@@ -55,6 +55,7 @@ impl AgentCommandRunner for SystemCommandRunner {
                 arguments,
                 working_directory: None,
                 environment_overrides: HashMap::new(),
+                removed_environment_keys: Vec::new(),
                 stdin: input,
                 timeout_ms: Some(timeout_ms),
             },

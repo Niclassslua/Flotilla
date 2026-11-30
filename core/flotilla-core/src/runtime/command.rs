@@ -18,6 +18,7 @@ pub struct CommandSpec {
     pub arguments: Vec<String>,
     pub working_directory: Option<String>,
     pub environment_overrides: HashMap<String, String>,
+    pub removed_environment_keys: Vec<String>,
     pub stdin: Option<Vec<u8>>,
     pub timeout_ms: Option<u64>,
 }
@@ -139,6 +140,9 @@ pub fn run_command(
     if !spec.environment_overrides.contains_key("PATH") {
         let inherited = std::env::var("PATH").unwrap_or_default();
         cmd.env("PATH", augmented_path(inherited));
+    }
+    for k in &spec.removed_environment_keys {
+        cmd.env_remove(k);
     }
     for (k, v) in &spec.environment_overrides {
         cmd.env(k, v);
@@ -292,6 +296,7 @@ mod tests {
             arguments: arguments.into_iter().map(String::from).collect(),
             working_directory: Some(std::env::temp_dir().to_string_lossy().into_owned()),
             environment_overrides: HashMap::new(),
+            removed_environment_keys: Vec::new(),
             stdin: None,
             timeout_ms: Some(10_000),
         }
