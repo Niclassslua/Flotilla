@@ -364,6 +364,14 @@ public enum CoreModelCatalog {
         FlotillaCore.staticCursorGroups().map(CoreModelFamily.fromCore)
     }
 
+    public static func staticFamilies(for agent: SessionKit.AgentKind) -> [CoreModelFamily] {
+        switch agent {
+        case .antigravity: staticAntigravityGroups()
+        case .cursorAgent: staticCursorGroups()
+        case .claudeCode, .codexCLI, .openCode: []
+        }
+    }
+
     public static func parseClaudeInitializeModels(_ output: String) -> [CoreAgentModelProfile]? {
         FlotillaCore.parseClaudeInitializeModels(output: output)?.map(CoreAgentModelProfile.fromCore)
     }
@@ -406,5 +414,43 @@ public enum CoreModelCatalog {
 
     public static func cursorFamilyDisplayName(from raw: String) -> String {
         FlotillaCore.cursorFamilyDisplayName(raw: raw)
+    }
+
+    public static func fetchProfiles(
+        for agent: SessionKit.AgentKind,
+        openCodeSubscription: CoreOpenCodeSubscription = .none,
+        timeoutMilliseconds: UInt64 = 6_000
+    ) -> [CoreAgentModelProfile] {
+        FlotillaCore.fetchModelProfiles(
+            agent: FlotillaCore.AgentKind(agent),
+            openCodeSubscription: openCodeSubscription.toCore(),
+            timeoutMs: timeoutMilliseconds
+        ).map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func fetchFamilies(
+        for agent: SessionKit.AgentKind,
+        openCodeSubscription: CoreOpenCodeSubscription = .none,
+        timeoutMilliseconds: UInt64 = 6_000
+    ) -> [CoreModelFamily] {
+        FlotillaCore.fetchModelFamilies(
+            agent: FlotillaCore.AgentKind(agent),
+            openCodeSubscription: openCodeSubscription.toCore(),
+            timeoutMs: timeoutMilliseconds
+        ).map(CoreModelFamily.fromCore)
+    }
+}
+
+public enum CoreOpenCodeSubscription: String, Sendable, Equatable {
+    case none
+    case zen
+    case go
+
+    fileprivate func toCore() -> FlotillaCore.OpenCodeSubscription {
+        switch self {
+        case .none: .none
+        case .zen: .zen
+        case .go: .go
+        }
     }
 }

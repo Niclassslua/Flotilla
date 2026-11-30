@@ -1,6 +1,5 @@
 import SwiftUI
 import SessionKit
-import AgentKit
 import DesignSystem
 
 /// The New Session tiles' typed shortcuts:

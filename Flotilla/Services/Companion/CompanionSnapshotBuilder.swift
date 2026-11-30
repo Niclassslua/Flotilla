@@ -3,7 +3,6 @@ import ImageIO
 import UniformTypeIdentifiers
 import SessionKit
 import GitKit
-import AgentKit
 import CompanionKit
 import SettingsKit
 
@@ -185,27 +184,21 @@ enum CompanionSnapshotBuilder {
             let models = profiles.map {
                 CompanionKit.ModelOption(slug: $0.slug, displayName: $0.displayName, description: $0.description)
             }
-            let effortOptions = AgentEffortCatalog.options(for: agent, model: nil, profiles: profiles)
-            let antigravityGroups: [CompanionKit.AntigravityGroupOption]
-            let catalogModels: [CompanionKit.ModelOption]
-            if agent == .antigravity {
-                let groups = await ModelCatalogCache.shared.antigravityGroups()
-                antigravityGroups = Self.companionGroups(groups)
-                catalogModels = models
-            } else if agent == .cursorAgent {
-                let groups = await ModelCatalogCache.shared.cursorGroups()
-                antigravityGroups = Self.companionGroups(groups)
-                catalogModels = Self.familyModels(groups)
+            let effortOptions = RustCoreEffortCatalog.options(for: agent, model: nil, profiles: profiles)
+            let groups = await ModelCatalogCache.shared.families(for: agent)
+            let antigravityGroups = Self.companionGroups(groups)
+            let catalogModels: [CompanionKit.ModelOption] = if agent == .cursorAgent {
+                Self.familyModels(groups)
             } else {
-                antigravityGroups = []
-                catalogModels = models
+                models
             }
             let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
+            let supportsEffort = RustCoreAgents.descriptor(for: agent).supportsEffort
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,
                 effortLevels: effortOptions.map(\.level),
-                defaultEffort: agent.supportsEffortSelection ? (effortOptions.first { $0.level == .medium }?.level ?? effortOptions.first?.level) : nil,
+                defaultEffort: supportsEffort ? (effortOptions.first { $0.level == .medium }?.level ?? effortOptions.first?.level) : nil,
                 effortLabels: Dictionary(uniqueKeysWithValues: effortOptions.map { ($0.level, $0.label) }),
                 antigravityGroups: antigravityGroups
             )
@@ -217,30 +210,25 @@ enum CompanionSnapshotBuilder {
     static func catalog(openCodeSubscription: OpenCodeSubscription = .none) -> CompanionKit.AgentCatalog {
         var entries: [AgentKind: CompanionKit.AgentCatalog.Entry] = [:]
         for agent in AgentKind.allCases {
-            let profiles = ModelCatalog.staticFallbackProfiles(for: agent, openCodeSubscription: openCodeSubscription)
+            let profiles = RustCoreModelCatalog.staticFallbackProfiles(for: agent)
             let models = profiles.map {
                 CompanionKit.ModelOption(slug: $0.slug, displayName: $0.displayName, description: $0.description)
             }
-            let options = AgentEffortCatalog.staticOptions(for: agent)
-            let antigravityGroups: [CompanionKit.AntigravityGroupOption]
-            let catalogModels: [CompanionKit.ModelOption]
-            if agent == .antigravity {
-                antigravityGroups = Self.companionGroups(ModelCatalog.staticAntigravityGroups())
-                catalogModels = models
-            } else if agent == .cursorAgent {
-                let groups = ModelCatalog.staticCursorGroups()
-                antigravityGroups = Self.companionGroups(groups)
-                catalogModels = Self.familyModels(groups)
+            let options = RustCoreEffortCatalog.staticOptions(for: agent)
+            let groups = RustCoreModelCatalog.staticFamilies(for: agent)
+            let antigravityGroups = Self.companionGroups(groups)
+            let catalogModels: [CompanionKit.ModelOption] = if agent == .cursorAgent {
+                Self.familyModels(groups)
             } else {
-                antigravityGroups = []
-                catalogModels = models
+                models
             }
             let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
+            let supportsEffort = RustCoreAgents.descriptor(for: agent).supportsEffort
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,
                 effortLevels: options.map(\.level),
-                defaultEffort: agent.supportsEffortSelection ? (options.first { $0.level == .medium }?.level ?? options.first?.level) : nil,
+                defaultEffort: supportsEffort ? (options.first { $0.level == .medium }?.level ?? options.first?.level) : nil,
                 effortLabels: Dictionary(uniqueKeysWithValues: options.map { ($0.level, $0.label) }),
                 antigravityGroups: antigravityGroups
             )
@@ -248,7 +236,7 @@ enum CompanionSnapshotBuilder {
         return .init(entries: entries)
     }
 
-    private static func companionGroups(_ groups: [AntigravityModelGroup]) -> [CompanionKit.AntigravityGroupOption] {
+    private static func companionGroups(_ groups: [RustModelFamily]) -> [CompanionKit.AntigravityGroupOption] {
         groups.map {
             CompanionKit.AntigravityGroupOption(
                 baseSlug: $0.baseSlug,
@@ -261,7 +249,7 @@ enum CompanionSnapshotBuilder {
 
     /// One row per family, in group order, launching the medium variant when
     /// the phone doesn't have a separate effort selection yet.
-    private static func familyModels(_ groups: [AntigravityModelGroup]) -> [CompanionKit.ModelOption] {
+    private static func familyModels(_ groups: [RustModelFamily]) -> [CompanionKit.ModelOption] {
         groups.map { group in
             CompanionKit.ModelOption(
                 slug: group.resolvedSlug(for: .medium) ?? group.soleSlug ?? group.baseSlug,

@@ -1,6 +1,5 @@
 import SwiftUI
 import SessionKit
-import AgentKit
 import DesignSystem
 
 /// **Redesign C — Tiles.** Three decisions, three cards.

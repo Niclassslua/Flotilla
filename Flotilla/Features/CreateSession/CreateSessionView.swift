@@ -1,7 +1,6 @@
 import SwiftUI
 import AppKit
 import SessionKit
-import AgentKit
 import DesignSystem
 import SettingsKit
 

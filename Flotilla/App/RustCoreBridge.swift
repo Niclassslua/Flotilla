@@ -3,6 +3,7 @@
 // names ambiguous. Route Rust-backed pieces through this file instead.
 import FlotillaCore
 import SessionKit
+import SettingsKit
 
 extension SessionStatusMachine {
     /// Legality decided by the Rust core (docs/rust-core.md, M1).
@@ -22,6 +23,22 @@ typealias RustAgentDescriptor = FlotillaCore.CoreAgentDescriptor
 typealias RustLaunchPlan = FlotillaCore.CoreLaunchPlan
 typealias RustResumeIntent = FlotillaCore.CoreResumeIntent
 typealias RustCoreAgents = FlotillaCore.CoreAgents
+typealias RustAgentEffortOption = FlotillaCore.CoreAgentEffortOption
+typealias RustAgentModelProfile = FlotillaCore.CoreAgentModelProfile
+typealias RustModelFamily = FlotillaCore.CoreModelFamily
+typealias RustCoreEffortCatalog = FlotillaCore.CoreEffortCatalog
+typealias RustCoreModelCatalog = FlotillaCore.CoreModelCatalog
+typealias RustOpenCodeSubscription = FlotillaCore.CoreOpenCodeSubscription
+
+extension FlotillaCore.CoreOpenCodeSubscription {
+    init(_ subscription: SettingsKit.OpenCodeSubscription) {
+        switch subscription {
+        case .none: self = .none
+        case .zen: self = .zen
+        case .go: self = .go
+        }
+    }
+}
 
 /// The transcript codecs the Mac app ships, implemented in the Rust core.
 /// TranscriptKit's Swift codecs remain for iOS.

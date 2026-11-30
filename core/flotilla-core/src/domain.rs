@@ -105,6 +105,25 @@ pub fn plan_command_goal(goal: String) -> Option<String> {
     goal.trim().strip_prefix("/plan ").map(str::to_string)
 }
 
+/// Mirrors `SettingsKit.OpenCodeSubscription`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum OpenCodeSubscription {
+    None,
+    Zen,
+    Go,
+}
+
+impl OpenCodeSubscription {
+    pub fn provider_id(self) -> Option<&'static str> {
+        match self {
+            OpenCodeSubscription::None => None,
+            OpenCodeSubscription::Zen => Some("opencode"),
+            OpenCodeSubscription::Go => Some("opencode-go"),
+        }
+    }
+}
+
 /// Mirrors `SessionKit.CheckoutMode`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]

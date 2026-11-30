@@ -1,6 +1,5 @@
 import SwiftUI
 import SessionKit
-import AgentKit
 import SettingsKit
 import DesignSystem
 
@@ -22,8 +21,8 @@ struct ModelPickerView: View {
     var effort: AgentEffort? = nil
     var accessibilityIdentifier: String? = nil
 
-    @State private var profiles: [AgentModelProfile] = []
-    @State private var variantGroups: [AntigravityModelGroup] = []
+    @State private var profiles: [RustAgentModelProfile] = []
+    @State private var variantGroups: [RustModelFamily] = []
     @State private var isPresented = false
     @State private var isHovering = false
     @State private var hoveredID: String?
@@ -45,19 +44,11 @@ struct ModelPickerView: View {
         self.effort = effort
         self.accessibilityIdentifier = accessibilityIdentifier
         if agent.bakesEffortIntoModelSlug {
-            self._variantGroups = State(initialValue: Self.staticGroups(for: agent))
+            self._variantGroups = State(initialValue: RustCoreModelCatalog.staticFamilies(for: agent))
             self._profiles = State(initialValue: [])
         } else {
-            self._profiles = State(initialValue: ModelCatalog.staticFallbackProfiles(for: agent, openCodeSubscription: openCodeSubscription))
+            self._profiles = State(initialValue: RustCoreModelCatalog.staticFallbackProfiles(for: agent))
             self._variantGroups = State(initialValue: [])
-        }
-    }
-
-    private static func staticGroups(for agent: AgentKind) -> [AntigravityModelGroup] {
-        switch agent {
-        case .antigravity: ModelCatalog.staticAntigravityGroups()
-        case .cursorAgent: ModelCatalog.staticCursorGroups()
-        case .claudeCode, .codexCLI, .openCode: []
         }
     }
 
@@ -97,12 +88,12 @@ struct ModelPickerView: View {
                 lastSeenAgent = agent
                 isLoading = true
                 if agent.bakesEffortIntoModelSlug {
-                    variantGroups = Self.staticGroups(for: agent)
-                    let live = await liveGroups(for: agent)
+                    variantGroups = RustCoreModelCatalog.staticFamilies(for: agent)
+                    let live = await ModelCatalogCache.shared.families(for: agent)
                     guard !Task.isCancelled else { return }
                     if !live.isEmpty { variantGroups = live }
                 } else {
-                    profiles = ModelCatalog.staticFallbackProfiles(for: agent, openCodeSubscription: openCodeSubscription)
+                    profiles = RustCoreModelCatalog.staticFallbackProfiles(for: agent)
                     let live = await ModelCatalogCache.shared.profiles(for: agent, openCodeSubscription: openCodeSubscription)
                     guard !Task.isCancelled else { return }
                     if !live.isEmpty { profiles = live }
@@ -227,7 +218,7 @@ struct ModelPickerView: View {
         .frame(width: 300)
     }
 
-    private func selectVariantGroup(_ group: AntigravityModelGroup) {
+    private func selectVariantGroup(_ group: RustModelFamily) {
         let eff = effort ?? currentVariantEffort()
         if let resolved = group.resolvedSlug(for: eff) {
             model = resolved
@@ -238,15 +229,7 @@ struct ModelPickerView: View {
         }
     }
 
-    private func liveGroups(for agent: AgentKind) async -> [AntigravityModelGroup] {
-        switch agent {
-        case .antigravity: await ModelCatalogCache.shared.antigravityGroups()
-        case .cursorAgent: await ModelCatalogCache.shared.cursorGroups()
-        case .claudeCode, .codexCLI, .openCode: []
-        }
-    }
-
-    private func isGroupSelected(_ group: AntigravityModelGroup) -> Bool {
+    private func isGroupSelected(_ group: RustModelFamily) -> Bool {
         let trimmed = model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return false }
         if let sole = group.soleSlug, sole == trimmed { return true }

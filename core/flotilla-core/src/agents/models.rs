@@ -4,7 +4,7 @@ use std::collections::HashMap;
 
 use serde_json::Value;
 
-use super::descriptor::agent_descriptor;
+use super::descriptor::{agent_descriptor, ModelCatalogFormat};
 use super::effort::{
     effort_label, effort_static_options, effort_summary, AgentEffortOption,
 };
@@ -955,10 +955,16 @@ fn cursor_fallback_entries() -> Vec<ModelSlugEntry> {
 }
 
 pub fn model_display_name(slug: &str, agent: AgentKind) -> Option<String> {
-    match agent {
-        AgentKind::ClaudeCode => claude_model_metadata(slug).map(|(n, _)| n.to_string()),
-        AgentKind::OpenCode => opencode_model_display_name(slug).map(str::to_string),
-        AgentKind::CodexCli | AgentKind::Antigravity | AgentKind::CursorAgent => None,
+    match agent_descriptor(agent).model_catalog_format {
+        ModelCatalogFormat::ClaudeInitialize => {
+            claude_model_metadata(slug).map(|(n, _)| n.to_string())
+        }
+        ModelCatalogFormat::OpenCodeModels => {
+            opencode_model_display_name(slug).map(str::to_string)
+        }
+        ModelCatalogFormat::CodexDebugModels
+        | ModelCatalogFormat::AntigravityModels
+        | ModelCatalogFormat::CursorListModels => None,
     }
 }
 
@@ -1041,8 +1047,9 @@ fn codex_fallback_ceiling(slug: &str) -> AgentEffort {
 }
 
 fn fallback_effort_options(agent: AgentKind, slug: &str) -> Vec<AgentEffortOption> {
+    let descriptor = agent_descriptor(agent);
     let all = effort_static_options(agent);
-    if agent != AgentKind::CodexCli {
+    if descriptor.model_catalog_format != ModelCatalogFormat::CodexDebugModels {
         return all;
     }
     let ceiling = codex_fallback_ceiling(slug);
@@ -1075,8 +1082,9 @@ pub fn static_fallback_models(agent: AgentKind) -> Vec<String> {
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn static_fallback_profiles(agent: AgentKind) -> Vec<AgentModelProfile> {
-    match agent {
-        AgentKind::Antigravity => {
+    let descriptor = agent_descriptor(agent);
+    match descriptor.model_catalog_format {
+        ModelCatalogFormat::AntigravityModels => {
             let groups = static_antigravity_groups();
             ANTIGRAVITY_FALLBACK_MODELS
                 .iter()
@@ -1084,16 +1092,16 @@ pub fn static_fallback_profiles(agent: AgentKind) -> Vec<AgentModelProfile> {
                     slug: (*slug).to_string(),
                     display_name: Some((*display).to_string()),
                     description: None,
-                    effort_options: variant_effort_options(slug, AgentKind::Antigravity, &groups),
+                    effort_options: variant_effort_options(slug, agent, &groups),
                 })
                 .collect()
         }
-        AgentKind::CursorAgent => {
+        ModelCatalogFormat::CursorListModels => {
             let groups = static_cursor_groups();
             cursor_fallback_entries()
                 .into_iter()
                 .map(|entry| {
-                    let options = variant_effort_options(&entry.slug, AgentKind::CursorAgent, &groups);
+                    let options = variant_effort_options(&entry.slug, agent, &groups);
                     AgentModelProfile {
                         slug: entry.slug,
                         display_name: entry.display_name,
@@ -1103,10 +1111,13 @@ pub fn static_fallback_profiles(agent: AgentKind) -> Vec<AgentModelProfile> {
                 })
                 .collect()
         }
-        _ => static_fallback_models(agent)
+        ModelCatalogFormat::ClaudeInitialize
+        | ModelCatalogFormat::CodexDebugModels
+        | ModelCatalogFormat::OpenCodeModels => descriptor
+            .fallback_models
             .into_iter()
             .map(|slug| {
-                let description = if agent == AgentKind::ClaudeCode {
+                let description = if descriptor.model_catalog_format == ModelCatalogFormat::ClaudeInitialize {
                     claude_model_metadata(&slug).map(|(_, d)| d.to_string())
                 } else {
                     None
