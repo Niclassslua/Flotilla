@@ -96,6 +96,8 @@ impl AgentCommandRunner for SystemCommandRunner {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
 
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
         let mut child = cmd.spawn().ok()?;
         if let Some(bytes) = input {
             if let Some(mut stdin) = child.stdin.take() {
@@ -103,41 +105,40 @@ impl AgentCommandRunner for SystemCommandRunner {
             }
         }
 
-        let stdout_pipe = child.stdout.take();
-        let stderr_pipe = child.stderr.take();
-        let out_handle = std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut pipe) = stdout_pipe {
-                let _ = pipe.read_to_end(&mut buf);
-            }
-            buf
-        });
-        let err_handle = std::thread::spawn(move || {
-            let mut buf = Vec::new();
-            if let Some(mut pipe) = stderr_pipe {
-                let _ = pipe.read_to_end(&mut buf);
-            }
-            buf
-        });
-
+        // The CLI leads its own process group so a timeout can kill whatever
+        // it spawned too; a surviving child would hold the pipes open.
         let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-        let status = loop {
-            match child.try_wait() {
-                Ok(Some(status)) => break Some(status),
-                Ok(None) => {
-                    if Instant::now() >= deadline {
-                        let _ = child.kill();
-                        let _ = child.wait();
-                        break None;
-                    }
-                    std::thread::sleep(Duration::from_millis(10));
+        let read = |pipe: Option<Box<dyn Read + Send>>| {
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let mut buf = Vec::new();
+                if let Some(mut pipe) = pipe {
+                    let _ = pipe.read_to_end(&mut buf);
                 }
-                Err(_) => break None,
-            }
+                let _ = tx.send(buf);
+            });
+            rx
         };
-
-        let stdout = String::from_utf8_lossy(&out_handle.join().unwrap_or_default()).into_owned();
-        let stderr = String::from_utf8_lossy(&err_handle.join().unwrap_or_default()).into_owned();
+        let stdout_rx = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let stderr_rx = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
+        let remaining = || deadline.saturating_duration_since(Instant::now());
+        let output = stdout_rx.recv_timeout(remaining()).ok().zip(stderr_rx.recv_timeout(remaining()).ok());
+        let status = match output {
+            Some(_) => loop {
+                match child.try_wait() {
+                    Ok(Some(status)) => break Some(status),
+                    Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+                    _ => break None,
+                }
+            },
+            None => None,
+        };
+        if status.is_none() {
+            kill_group(&child);
+        }
+        let _ = child.wait();
+        let (stdout, stderr) = output?;
+        let (stdout, stderr) = (String::from_utf8_lossy(&stdout).into_owned(), String::from_utf8_lossy(&stderr).into_owned());
         let status = status?;
         Some(AgentCommandResult {
             exit_code: status.code().unwrap_or(-1),
@@ -145,6 +146,16 @@ impl AgentCommandRunner for SystemCommandRunner {
             stderr,
         })
     }
+}
+
+fn kill_group(child: &std::process::Child) {
+    #[cfg(unix)]
+    // SAFETY: plain syscall on the group this runner created.
+    unsafe {
+        libc::kill(-(child.id() as i32), libc::SIGKILL);
+    }
+    #[cfg(not(unix))]
+    let _ = child;
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
@@ -492,5 +503,15 @@ mod tests {
         );
         assert!(res.is_none());
         assert!(start.elapsed() < Duration::from_secs(2));
+    }
+
+    #[test]
+    fn timeout_holds_when_a_spawned_child_keeps_the_pipes_open() {
+        let start = Instant::now();
+        let res = SystemCommandRunner.run("/bin/sh".into(), vec!["-c".into(), "sleep 5 & echo hi".into()], None, 200);
+        assert!(res.is_none());
+        assert!(start.elapsed() < Duration::from_secs(2));
+        let ok = SystemCommandRunner.run("/bin/sh".into(), vec!["-c".into(), "echo out; echo err >&2; exit 3".into()], None, 5_000).unwrap();
+        assert_eq!((ok.exit_code, ok.stdout.as_str(), ok.stderr.as_str()), (3, "out\n", "err\n"));
     }
 }

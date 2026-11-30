@@ -66,8 +66,11 @@ impl AntigravityCodec {
     }
 
     /// The earliest conversation created at or after `since` that has a
-    /// conversation in it.
-    pub fn discover_session(&self, _working_directory: String, since: SystemTime) -> Option<DiscoveredSession> {
+    /// conversation in it and was not started in another workspace. The
+    /// databases record no workspace, so it comes from Antigravity's summary
+    /// index or log; when neither has it yet (they lag), the conversation
+    /// is still accepted.
+    pub fn discover_session(&self, working_directory: String, since: SystemTime) -> Option<DiscoveredSession> {
         let mut started: Vec<(String, PathBuf, SystemTime)> = visible_children(&self.brain)
             .into_iter()
             .filter_map(|dir| {
@@ -82,6 +85,9 @@ impl AntigravityCodec {
             .collect();
         started.sort_by_key(|c| c.2);
         started.into_iter().find_map(|(id, database, _)| {
+            if self.recorded_workspace(&id).is_some_and(|w| !same_directory(&w, &working_directory)) {
+                return None;
+            }
             let entries = self.read_native(database.to_string_lossy().into_owned()).ok()?;
             entries.iter().any(CanonicalEntry::is_conversational).then(|| DiscoveredSession {
                 session_id: id,
@@ -158,6 +164,54 @@ impl AntigravityCodec {
     fn now(&self) -> SystemTime {
         self.fixed_now.unwrap_or_else(SystemTime::now)
     }
+
+    /// Where Antigravity says a conversation runs: the summary index's first
+    /// workspace URI, else the `<path> -> <path>` or `"Cwd"` line early in
+    /// its log.
+    fn recorded_workspace(&self, id: &str) -> Option<String> {
+        let parent = self.brain.parent()?;
+        let from_index = Connection::open_with_flags(parent.join("conversation_summaries.db"), OpenFlags::SQLITE_OPEN_READ_ONLY)
+            .ok()
+            .and_then(|db| {
+                db.query_row(
+                    "SELECT workspace_uris FROM conversation_summaries WHERE conversation_id = ?1",
+                    [id],
+                    |row| row.get::<_, Option<String>>(0),
+                )
+                .ok()
+                .flatten()
+            })
+            .and_then(|raw| serde_json::from_str::<Vec<String>>(&raw).ok())
+            .and_then(|uris| uris.into_iter().next())
+            .and_then(|uri| if uri.starts_with('/') { Some(uri) } else { file_url_path(&uri) });
+        from_index.or_else(|| {
+            let log = std::fs::read_to_string(self.brain.join(id).join(".system_generated/logs/transcript.jsonl")).ok()?;
+            log.lines().take(35).find_map(workspace_in_log_line)
+        })
+    }
+}
+
+fn workspace_in_log_line(line: &str) -> Option<String> {
+    if let Some((_, after)) = line.split_once("\"Cwd\":") {
+        let path = after.trim_start().strip_prefix('"')?.split('"').next()?.replace("\\/", "/");
+        return path.starts_with('/').then_some(path);
+    }
+    // The first user step ends with `<workspace> -> <workspace>`.
+    let content = serde_json::from_str::<serde_json::Value>(line)
+        .ok()
+        .and_then(|v| v.get("content")?.as_str().map(str::to_string))
+        .unwrap_or_else(|| line.replace("\\n", "\n"));
+    content.lines().find_map(|l| {
+        let (_, path) = l.rsplit_once(" -> ")?;
+        let path = path.trim();
+        (path.starts_with('/') && path.len() > 1).then(|| path.to_string())
+    })
+}
+
+/// Equal after resolving symlinks (`/tmp` is `/private/tmp` on macOS).
+fn same_directory(a: &str, b: &str) -> bool {
+    let resolve = |p: &str| std::fs::canonicalize(p).map(|c| c.to_string_lossy().into_owned()).unwrap_or_else(|_| p.trim_end_matches('/').to_string());
+    resolve(a) == resolve(b)
 }
 
 fn decode_step(step_type: i32, payload: &[u8], now: SystemTime) -> Vec<CanonicalEntry> {
@@ -375,6 +429,31 @@ mod tests {
         assert_eq!(wire::serialize(&wire::parse(&metadata).unwrap()), metadata);
         assert_eq!(wire::parse(&[0x0A, 0x05, 0x01]), Err(wire::WireError::Truncated));
         assert_eq!(wire::parse(&[0x0B]), Err(wire::WireError::UnsupportedWireType(3)));
+    }
+
+    #[test]
+    fn discovery_skips_conversations_from_other_workspaces() {
+        let root = std::env::temp_dir().join(format!("agy-ws-{}", uuid_upper()));
+        let brain = root.join("brain");
+        let codec = AntigravityCodec::new(brain.to_string_lossy().into(), Some(from_unix(1_767_323_045.0)));
+        let entries = vec![CanonicalEntry::UserMessage { text: "hi".into(), timestamp: from_unix(1.0) }];
+        for (id, line) in [
+            ("other", r#"{"content":"<USER_REQUEST>\nx\n</USER_REQUEST>\n/w/other -> /w/other\n"}"#),
+            ("mine", r#"{"content":"/w/mine -> /w/mine"}"#),
+        ] {
+            let logs = brain.join(id).join(".system_generated/logs");
+            std::fs::create_dir_all(&logs).unwrap();
+            std::fs::write(logs.join("transcript.jsonl"), line).unwrap();
+            codec.write_native(entries.clone(), "/w".into(), id.into()).unwrap();
+            std::thread::sleep(std::time::Duration::from_millis(20));
+        }
+        let since = std::time::UNIX_EPOCH;
+        assert_eq!(codec.discover_session("/w/mine".into(), since).map(|d| d.session_id), Some("mine".into()));
+        assert_eq!(codec.discover_session("/w/other".into(), since).map(|d| d.session_id), Some("other".into()));
+        // No recorded workspace: accepted (the log lags the conversation).
+        std::fs::remove_dir_all(brain.join("other/.system_generated")).unwrap();
+        assert_eq!(codec.discover_session("/w/mine".into(), since).map(|d| d.session_id), Some("other".into()));
+        let _ = std::fs::remove_dir_all(root);
     }
 
     #[test]

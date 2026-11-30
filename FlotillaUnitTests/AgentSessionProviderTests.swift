@@ -103,12 +103,13 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         try jsonlContent.write(to: sessionFile, atomically: true, encoding: .utf8)
 
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .claudeCode,
             knownSessionID: "test-session-1",
             workingDirectory: workDir,
             since: nil,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
 
         XCTAssertNotNil(session)
@@ -130,12 +131,13 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         try jsonlContent.write(to: sessionFile, atomically: true, encoding: .utf8)
 
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .claudeCode,
             knownSessionID: "test-session-2",
             workingDirectory: workDir,
             since: nil,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
 
         XCTAssertNotNil(session)
@@ -158,21 +160,23 @@ final class AgentSessionProviderTests: XCTestCase {
         try indexContent.write(to: indexFile, atomically: true, encoding: .utf8)
 
         let workDir = URL(fileURLWithPath: "/Users/test/codex-proj")
-        let lookup123 = RustCoreAgents.sessionTitleInHome(
+        let lookup123 = RustCoreAgents.sessionTitle(
             for: .codexCLI,
             sessionID: "thread-123",
             workingDirectory: workDir,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(lookup123?.title, "Renamed Codex Thread Title")
         XCTAssertEqual(lookup123?.isCustomTitle, true)
 
-        let meta123 = RustCoreAgents.discoverSessionMetadataInHome(
+        let meta123 = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: "thread-123",
             workingDirectory: workDir,
             since: nil,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(meta123?.title, "Renamed Codex Thread Title")
     }
@@ -187,12 +191,13 @@ final class AgentSessionProviderTests: XCTestCase {
             .write(to: rolloutFile, atomically: true, encoding: .utf8)
 
         let searchSince = Date(timeIntervalSince1970: 1_787_000_000) // Later than 2026-08-10
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/codex-proj"),
             since: searchSince,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
 
         XCTAssertNil(session, "Stale rollout must not be matched when since date is later")
@@ -226,11 +231,12 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         XCTAssertEqual(sqlite3_exec(db, insertThread, nil, nil, nil), SQLITE_OK)
 
-        let lookup = RustCoreAgents.sessionTitleInHome(
+        let lookup = RustCoreAgents.sessionTitle(
             for: .codexCLI,
             sessionID: "thread_1",
             workingDirectory: URL(fileURLWithPath: "/Users/test/codex-proj"),
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(lookup?.title, "Fix navigation split view bar")
         XCTAssertEqual(lookup?.isCustomTitle, false)
@@ -254,30 +260,33 @@ final class AgentSessionProviderTests: XCTestCase {
             .write(to: codexDir.appendingPathComponent("rollout-2026-08-18T12-00-00-\(secondID).jsonl"), atomically: true, encoding: .utf8)
 
         let iso = ISO8601DateFormatter()
-        let first = RustCoreAgents.discoverSessionMetadataInHome(
+        let first = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/project/worktree"),
             since: iso.date(from: "2026-08-18T09:00:00Z")!,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(first?.id, firstID, "The first rollout minted after a launch owns that Flotilla session.")
 
-        let second = RustCoreAgents.discoverSessionMetadataInHome(
+        let second = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/project/worktree"),
             since: iso.date(from: "2026-08-18T11:00:00Z")!,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(second?.id, secondID, "A later launch must not reuse the earlier session's ID.")
 
-        let parent = RustCoreAgents.discoverSessionMetadataInHome(
+        let parent = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/project/worktree"),
             since: iso.date(from: "2026-08-18T07:00:00Z")!,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertNotEqual(parent?.id, parentID, "A parent checkout's active thread is not a worktree conversation.")
     }
@@ -318,21 +327,23 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         XCTAssertEqual(sqlite3_exec(db, insertSession, nil, nil, nil), SQLITE_OK)
 
-        let ses1 = RustCoreAgents.discoverSessionMetadataInHome(
+        let ses1 = RustCoreAgents.discoverSessionMetadata(
             agent: .openCode,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/opencode-proj"),
             since: nil,
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(ses1?.id, "ses_1")
         XCTAssertEqual(ses1?.title, "Fix the sidebar navigation width")
 
-        let ses2 = RustCoreAgents.sessionTitleInHome(
+        let ses2 = RustCoreAgents.sessionTitle(
             for: .openCode,
             sessionID: "ses_2",
             workingDirectory: URL(fileURLWithPath: "/Users/test/opencode-proj-2"),
-            home: tempDir
+            home: tempDir,
+            allowCLI: false
         )
         XCTAssertEqual(ses2?.title, "Custom Subagent Issue Title")
     }
@@ -358,13 +369,14 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         try transcriptContent.write(to: transcriptFile, atomically: true, encoding: .utf8)
 
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .antigravity,
             knownSessionID: nil,
             workingDirectory: workDir,
             since: nil,
             home: tempDir,
-            antigravityBrainOverride: brainDir
+            antigravityBrain: brainDir,
+            allowCLI: false
         )
 
         XCTAssertEqual(session?.id, "conv-uuid-1")
@@ -383,13 +395,14 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         try transcriptContent.write(to: transcriptFile, atomically: true, encoding: .utf8)
 
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .antigravity,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/different-ws"),
             since: nil,
             home: tempDir,
-            antigravityBrainOverride: brainDir
+            antigravityBrain: brainDir,
+            allowCLI: false
         )
         XCTAssertNil(session, "Must not discover Antigravity conversation without its conversations/<id>.db")
     }
@@ -413,13 +426,14 @@ final class AgentSessionProviderTests: XCTestCase {
         """
         try transcriptContent.write(to: transcriptFile, atomically: true, encoding: .utf8)
 
-        let session = RustCoreAgents.discoverSessionMetadataInHome(
+        let session = RustCoreAgents.discoverSessionMetadata(
             agent: .antigravity,
             knownSessionID: nil,
             workingDirectory: URL(fileURLWithPath: "/Users/test/.flotilla/general-session"),
             since: nil,
             home: tempDir,
-            antigravityBrainOverride: brainDir
+            antigravityBrain: brainDir,
+            allowCLI: false
         )
         XCTAssertEqual(session?.id, "conv-uuid-general")
         XCTAssertEqual(session?.title, "Recent AI News Update")
@@ -437,12 +451,13 @@ final class AgentSessionProviderTests: XCTestCase {
         try transcriptContent.write(to: transcriptFile, atomically: true, encoding: .utf8)
 
         // ID is discoverable via workspace, while title remains nil until checkpoint objective exists.
-        let lookup = RustCoreAgents.sessionTitleInHome(
+        let lookup = RustCoreAgents.sessionTitle(
             for: .antigravity,
             sessionID: "conv-uuid-fresh",
             workingDirectory: URL(fileURLWithPath: "/Users/test/.flotilla/general-session"),
             home: tempDir,
-            antigravityBrainOverride: brainDir
+            antigravityBrain: brainDir,
+            allowCLI: false
         )
         XCTAssertNil(lookup, "Should not return raw user prompt before checkpoint objective is generated")
     }

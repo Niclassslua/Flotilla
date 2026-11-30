@@ -166,88 +166,45 @@ public enum CoreAgents {
         )
     }
 
+    /// A session's native id (discovered when unknown) and title. `home`
+    /// and `antigravityBrain` override the real locations (tests);
+    /// `allowCLI` permits asking the agent's CLI.
     public static func discoverSessionMetadata(
         agent: SessionKit.AgentKind,
         knownSessionID: String?,
         workingDirectory: URL,
-        since: Date?
+        since: Date?,
+        home: URL? = nil,
+        antigravityBrain: URL? = nil,
+        allowCLI: Bool = true
     ) -> CoreDiscoveredSessionMeta? {
-        guard let found = FlotillaCore.discoverSessionMetadata(
+        FlotillaCore.discoverSessionMetadata(
             agent: FlotillaCore.AgentKind(agent),
             knownSessionId: knownSessionID,
             workingDirectory: workingDirectory.path,
-            sinceUnixSeconds: since?.timeIntervalSince1970 ?? 0
-        ) else {
-            return nil
-        }
-        return CoreDiscoveredSessionMeta(
-            id: found.id,
-            title: found.title,
-            isCustomTitle: found.isCustomTitle
-        )
+            since: since,
+            home: home?.path,
+            antigravityBrain: antigravityBrain?.path,
+            allowCli: allowCLI
+        ).map { CoreDiscoveredSessionMeta(id: $0.id, title: $0.title, isCustomTitle: $0.isCustomTitle) }
     }
 
     public static func sessionTitle(
         for agent: SessionKit.AgentKind,
         sessionID: String,
-        workingDirectory: URL
-    ) -> (title: String, isCustomTitle: Bool)? {
-        guard let found = FlotillaCore.sessionTitleForId(
-            agent: FlotillaCore.AgentKind(agent),
-            sessionId: sessionID,
-            workingDirectory: workingDirectory.path
-        ) else {
-            return nil
-        }
-        return (found.title, found.isCustomTitle)
-    }
-
-    public static func discoverSessionMetadataInHome(
-        agent: SessionKit.AgentKind,
-        knownSessionID: String?,
         workingDirectory: URL,
-        since: Date?,
-        home: URL,
-        antigravityBrainOverride: URL? = nil,
-        allowCLI: Bool = false
-    ) -> CoreDiscoveredSessionMeta? {
-        guard let found = FlotillaCore.discoverSessionMetadataInHome(
-            agent: FlotillaCore.AgentKind(agent),
-            knownSessionId: knownSessionID,
-            workingDirectory: workingDirectory.path,
-            sinceUnixSeconds: since?.timeIntervalSince1970 ?? 0,
-            home: home.path,
-            antigravityBrainOverride: antigravityBrainOverride?.path,
-            allowCli: allowCLI
-        ) else {
-            return nil
-        }
-        return CoreDiscoveredSessionMeta(
-            id: found.id,
-            title: found.title,
-            isCustomTitle: found.isCustomTitle
-        )
-    }
-
-    public static func sessionTitleInHome(
-        for agent: SessionKit.AgentKind,
-        sessionID: String,
-        workingDirectory: URL,
-        home: URL,
-        antigravityBrainOverride: URL? = nil,
-        allowCLI: Bool = false
+        home: URL? = nil,
+        antigravityBrain: URL? = nil,
+        allowCLI: Bool = true
     ) -> (title: String, isCustomTitle: Bool)? {
-        guard let found = FlotillaCore.sessionTitleForIdInHome(
+        FlotillaCore.sessionTitleForId(
             agent: FlotillaCore.AgentKind(agent),
             sessionId: sessionID,
             workingDirectory: workingDirectory.path,
-            home: home.path,
-            antigravityBrainOverride: antigravityBrainOverride?.path,
+            home: home?.path,
+            antigravityBrain: antigravityBrain?.path,
             allowCli: allowCLI
-        ) else {
-            return nil
-        }
-        return (found.title, found.isCustomTitle)
+        ).map { ($0.title, $0.isCustomTitle) }
     }
 }
 
