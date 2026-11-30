@@ -1,6 +1,5 @@
 import Foundation
 import SessionKit
-import AgentKit
 import ProcessKit
 import TerminalKit
 
@@ -119,6 +118,6 @@ final class TerminalManager {
     /// Matches Xirp's agent-specific multiline input profiles. Claude's
     /// terminal UI expects Escape+Return; Codex and OpenCode accept a line feed.
     private func multilineNewlineSequence(for agent: AgentKind) -> Data {
-        AgentCatalog.descriptor(for: agent).multilineNewline
+        RustCoreAgents.descriptor(for: agent).multilineNewline
     }
 }

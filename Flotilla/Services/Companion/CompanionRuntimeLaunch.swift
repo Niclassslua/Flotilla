@@ -1,6 +1,5 @@
 import Foundation
 import Darwin
-import AgentKit
 import SessionKit
 
 struct CompanionRuntimeDescriptor: Codable, Sendable {
@@ -25,7 +24,7 @@ enum CompanionRuntimeLaunch {
     /// Rewrites `plan` so the agent's control endpoint starts with its TUI,
     /// and returns the executable to launch. `reattaching` keeps the
     /// descriptor of a pane that is still running, whose endpoint is live.
-    static func prepare(plan: inout AgentLaunchPlan, session: Session, executable: URL, support: URL, reattaching: Bool) throws -> URL {
+    static func prepare(plan: inout RustLaunchPlan, session: Session, executable: URL, support: URL, reattaching: Bool) throws -> URL {
         guard executable.lastPathComponent == plan.binaryName else { return executable }
         let directory = support.appendingPathComponent("companion-runtimes")
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])

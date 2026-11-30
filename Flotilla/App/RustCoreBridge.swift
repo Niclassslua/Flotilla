@@ -18,6 +18,11 @@ extension ToolCallPairing {
     }
 }
 
+typealias RustAgentDescriptor = FlotillaCore.CoreAgentDescriptor
+typealias RustLaunchPlan = FlotillaCore.CoreLaunchPlan
+typealias RustResumeIntent = FlotillaCore.CoreResumeIntent
+typealias RustCoreAgents = FlotillaCore.CoreAgents
+
 /// The transcript codecs the Mac app ships, implemented in the Rust core.
 /// TranscriptKit's Swift codecs remain for iOS.
 enum RustTranscriptCodecs {

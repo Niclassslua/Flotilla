@@ -197,7 +197,7 @@ Filled in as the fixes land: what changed, why, and the test that pins it.
 
 | Change | Reason | Test |
 |---|---|---|
-| — | — | — |
+| `SessionLaunchPreview.renderCommand` uses Rust `launch_plan` (goal elided) | Drops unsupported efforts (e.g. `minimal` on Claude) and includes plan-mode flags, `--trust`, and extra args so preview matches launch (item 1) | `SessionLaunchPreviewTests.testCommandIncludesModelAndOmitsUnsupportedEffort` |
 
 ## Open questions
 

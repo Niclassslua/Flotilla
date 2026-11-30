@@ -1,7 +1,6 @@
 import Foundation
 import SessionKit
 import GitKit
-import AgentKit
 import SettingsKit
 
 /// What a launch is actually going to do, resolved before the user commits.
@@ -47,6 +46,8 @@ struct SessionLaunchPreview: Equatable {
         agent: AgentKind,
         model: String?,
         effort: AgentEffort?,
+        mode: SessionMode = .act,
+        extraArguments: [String] = [],
         createWorktree: Bool,
         namingSource: SessionNamingSource = .promptDerived,
         worktreeBaseDirectory: URL,
@@ -93,7 +94,7 @@ struct SessionLaunchPreview: Equatable {
             branchSlug: branchSlug,
             namingPending: namingPending,
             workingDirectory: workingDirectory,
-            command: renderCommand(agent: agent, model: model, effort: effort),
+            command: renderCommand(agent: agent, model: model, effort: effort, mode: mode, extraArguments: extraArguments),
             sharedCheckoutWarning: warning
         )
     }
@@ -169,22 +170,27 @@ struct SessionLaunchPreview: Equatable {
         return String(head).trimmingCharacters(in: .whitespaces)
     }
 
-    /// The argv the CLI will receive, built from the same descriptor flag specs
-    /// `CLIAgentProvider` uses — so the preview shows real flags, not a guess at
-    /// them. The goal itself is deliberately omitted: it is delivered to the PTY
-    /// rather than passed as an argument, and pasting a paragraph into this line
-    /// would drown the flags.
-    static func renderCommand(agent: AgentKind, model: String?, effort: AgentEffort?) -> String {
-        let descriptor = AgentCatalog.descriptor(for: agent)
-        var tokens = [descriptor.binaryName]
-
-        if let model, !model.isEmpty, let modelFlag = descriptor.modelFlag {
-            tokens.append(contentsOf: modelFlag.arguments(for: model))
-        }
-        if let effort, agent.supportsEffortSelection, let effortFlag = descriptor.effortFlag {
-            tokens.append(contentsOf: effortFlag.arguments(for: effort))
-        }
-        return tokens.joined(separator: " ")
+    /// The argv the CLI will receive, rendered from the same `launch_plan` the
+    /// launcher executes — so the preview shows real flags and drops unsupported
+    /// efforts identically. The goal itself is deliberately elided so pasting a
+    /// paragraph into this line doesn't drown the flags.
+    static func renderCommand(
+        agent: AgentKind,
+        model: String?,
+        effort: AgentEffort?,
+        mode: SessionMode = .act,
+        extraArguments: [String] = []
+    ) -> String {
+        let plan = RustCoreAgents.launchPlan(
+            agent: agent,
+            goal: nil,
+            model: model,
+            effort: effort,
+            mode: mode,
+            resumeIntent: .none,
+            extraArguments: extraArguments
+        )
+        return ([plan.binaryName] + plan.arguments).joined(separator: " ")
     }
 
     // MARK: - Private
