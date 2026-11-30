@@ -5,16 +5,22 @@
 
 pub mod descriptor;
 pub mod effort;
+pub mod fetch;
 pub mod launch;
 pub mod models;
 
 pub use descriptor::{
     agent_descriptor, all_agent_descriptors, AgentDescriptor, AgentResumeStrategy, ArgumentPlacement,
     EffortFlagSpec, EffortFlagStyle, EffortLabelEntry, FlagSpec, FlagStyle, HostInstructionsStyle,
+    ModelCatalogFormat,
 };
 pub use effort::{
     clamp_effort, effort_invocation_hint, effort_label, effort_options, effort_static_options,
     effort_summary, effort_supported_levels, effort_supports, AgentEffortOption,
+};
+pub use fetch::{
+    fetch_model_families, fetch_model_families_with_runner, fetch_model_profiles,
+    fetch_model_profiles_with_runner, AgentCommandResult, AgentCommandRunner,
 };
 pub use launch::{
     augmented_path, host_awareness_instructions, host_awareness_launch_arguments, launch_plan,

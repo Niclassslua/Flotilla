@@ -1,7 +1,6 @@
 import Foundation
 import SwiftUI
 import SessionKit
-import AgentKit
 
 /// Coordinates the model and reasoning-effort controls for agents that bake
 /// effort into the model slug (Antigravity and Cursor Agent).
@@ -15,10 +14,10 @@ import AgentKit
 @Observable
 @MainActor
 final class AntigravityModelEffortCoordinator {
-    var groups: [AntigravityModelGroup]
+    var groups: [RustModelFamily]
     private var loadedAgent: AgentKind?
 
-    init(groups: [AntigravityModelGroup] = ModelCatalog.staticAntigravityGroups()) {
+    init(groups: [RustModelFamily] = RustCoreModelCatalog.staticAntigravityGroups()) {
         self.groups = groups
     }
 
@@ -29,14 +28,14 @@ final class AntigravityModelEffortCoordinator {
             return
         }
         loadedAgent = agent
-        groups = Self.staticGroups(for: agent)
-        let live = await Self.liveGroups(for: agent)
+        groups = RustCoreModelCatalog.staticFamilies(for: agent)
+        let live = await ModelCatalogCache.shared.families(for: agent)
         guard loadedAgent == agent, !live.isEmpty else { return }
         groups = live
     }
 
     func supportsEffort(for draft: SessionDraft) -> Bool {
-        guard draft.agent.supportsEffortSelection else { return false }
+        guard RustCoreAgents.descriptor(for: draft.agent).supportsEffort else { return false }
         guard draft.agent.bakesEffortIntoModelSlug else { return true }
         let trimmed = draft.model.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return true }
@@ -44,7 +43,7 @@ final class AntigravityModelEffortCoordinator {
         return !group.variants.isEmpty
     }
 
-    func group(for slug: String) -> AntigravityModelGroup? {
+    func group(for slug: String) -> RustModelFamily? {
         group(for: slug, agent: loadedAgent ?? .antigravity)
     }
 
@@ -80,34 +79,18 @@ final class AntigravityModelEffortCoordinator {
         )
     }
 
-    private func group(for slug: String, agent: AgentKind) -> AntigravityModelGroup? {
+    private func group(for slug: String, agent: AgentKind) -> RustModelFamily? {
         let trimmed = slug.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return nil }
         return catalog(for: agent).first { Self.matches($0, slug: trimmed) }
     }
 
-    private func catalog(for agent: AgentKind) -> [AntigravityModelGroup] {
+    private func catalog(for agent: AgentKind) -> [RustModelFamily] {
         if loadedAgent == agent { return groups }
-        return Self.staticGroups(for: agent)
+        return RustCoreModelCatalog.staticFamilies(for: agent)
     }
 
-    private static func matches(_ group: AntigravityModelGroup, slug: String) -> Bool {
+    private static func matches(_ group: RustModelFamily, slug: String) -> Bool {
         group.variants.values.contains(slug) || group.soleSlug == slug || group.baseSlug == slug
-    }
-
-    private static func staticGroups(for agent: AgentKind) -> [AntigravityModelGroup] {
-        switch agent {
-        case .antigravity: ModelCatalog.staticAntigravityGroups()
-        case .cursorAgent: ModelCatalog.staticCursorGroups()
-        case .claudeCode, .codexCLI, .openCode: []
-        }
-    }
-
-    private static func liveGroups(for agent: AgentKind) async -> [AntigravityModelGroup] {
-        switch agent {
-        case .antigravity: await ModelCatalogCache.shared.antigravityGroups()
-        case .cursorAgent: await ModelCatalogCache.shared.cursorGroups()
-        case .claudeCode, .codexCLI, .openCode: []
-        }
     }
 }

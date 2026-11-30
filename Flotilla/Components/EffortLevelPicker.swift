@@ -1,6 +1,5 @@
 import SwiftUI
 import SessionKit
-import AgentKit
 import DesignSystem
 
 /// A compact, self-labeled control for choosing reasoning effort.
@@ -34,7 +33,7 @@ struct EffortLevelPicker: View {
     /// NSView alive so it can close itself cleanly first.
     var isVisible: Bool = true
 
-    @State private var options: [AgentEffortOption]
+    @State private var options: [RustAgentEffortOption]
     @State private var isPresented = false
     @State private var isHovering = false
     @State private var hovered: AgentEffort?
@@ -53,26 +52,26 @@ struct EffortLevelPicker: View {
         self.isVisible = isVisible
         // Seeded synchronously from the offline catalog so the first frame
         // already shows a plausible set; the CLI query below refines it.
-        _options = State(initialValue: AgentEffortCatalog.options(
+        _options = State(initialValue: RustCoreEffortCatalog.options(
             for: agent,
             model: model,
-            profiles: ModelCatalog.staticFallbackProfiles(for: agent)
+            profiles: RustCoreModelCatalog.staticFallbackProfiles(for: agent)
         ))
     }
 
-    private var selected: AgentEffortOption? {
+    private var selected: RustAgentEffortOption? {
         options.first { $0.level == effort }
     }
 
     private var selectedLabel: String {
-        selected?.label ?? AgentEffortCatalog.label(for: effort, agent: agent)
+        selected?.label ?? RustCoreEffortCatalog.label(for: effort, agent: agent)
     }
 
-    /// Gated on the agent (not on `options`) so the control's presence never
-    /// depends on the CLI query having finished — and so the task below
-    /// always has a live view to attach to.
+    /// Gated on the agent's descriptor (not on `options`) so the control's
+    /// presence never depends on the CLI query having finished — and so the
+    /// task below always has a live view to attach to.
     private var isSupported: Bool {
-        agent.supportsEffortSelection && isVisible
+        RustCoreAgents.descriptor(for: agent).supportsEffort && isVisible
     }
 
     var body: some View {
@@ -106,20 +105,20 @@ struct EffortLevelPicker: View {
             // set. `.task(id:)` re-runs — cancelling any in-flight fetch —
             // whenever either half of the key changes.
             .task(id: CatalogKey(agent: agent, model: model)) {
-                apply(AgentEffortCatalog.options(
+                apply(RustCoreEffortCatalog.options(
                     for: agent,
                     model: model,
-                    profiles: ModelCatalog.staticFallbackProfiles(for: agent)
+                    profiles: RustCoreModelCatalog.staticFallbackProfiles(for: agent)
                 ))
                 let profiles = await ModelCatalogCache.shared.profiles(for: agent)
                 guard !Task.isCancelled else { return }
-                apply(AgentEffortCatalog.options(for: agent, model: model, profiles: profiles))
+                apply(RustCoreEffortCatalog.options(for: agent, model: model, profiles: profiles))
             }
     }
 
-    private func apply(_ newOptions: [AgentEffortOption]) {
+    private func apply(_ newOptions: [RustAgentEffortOption]) {
         options = newOptions
-        if let clamped = AgentEffortCatalog.clamp(effort, to: newOptions), clamped != effort {
+        if let clamped = RustCoreEffortCatalog.clamp(effort, to: newOptions), clamped != effort {
             effort = clamped
         }
     }
@@ -185,7 +184,7 @@ struct EffortLevelPicker: View {
                 card(option)
             }
 
-            if let hint = AgentEffortCatalog.invocationHint(for: effort, agent: agent) {
+            if let hint = RustCoreEffortCatalog.invocationHint(for: effort, agent: agent) {
                 Divider()
                     .padding(.horizontal, 10)
                     .padding(.top, 6)
@@ -208,7 +207,7 @@ struct EffortLevelPicker: View {
         return trimmed.isEmpty ? "\(agent.displayName) default model" : trimmed
     }
 
-    private func card(_ option: AgentEffortOption) -> some View {
+    private func card(_ option: RustAgentEffortOption) -> some View {
         let isSelected = option.level == effort
         return Button {
             withAnimation(.snappy(duration: 0.18)) { effort = option.level }

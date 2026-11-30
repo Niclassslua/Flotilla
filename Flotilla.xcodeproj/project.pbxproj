@@ -296,6 +296,7 @@
 		5562847C2E38B6CCB9DE8919 /* RemoteCompanionDataSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = 426159ED897D3ACC72D28DB4 /* RemoteCompanionDataSource.swift */; };
 		55A474BD5D2F564B403839CA /* rust.svg in Resources */ = {isa = PBXBuildFile; fileRef = 58CB61E75868DCFF5116217B /* rust.svg */; };
 		55AAD1951B5411C0C63CF6FE /* CommandPalettePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0096CD61C7E4CEF325288D65 /* CommandPalettePanel.swift */; };
+		55DF400002F40E603938C80B /* ModelCatalogCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DD997AF2370BFA9C4376B7 /* ModelCatalogCache.swift */; };
 		56CC73F1533BDEC0D01DFB48 /* typescript.svg in Resources */ = {isa = PBXBuildFile; fileRef = E4129D9B51A69DC7D9B98130 /* typescript.svg */; };
 		56EC7892F3B39162BFBD3136 /* TerminalHostView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94A5A3A97EA3DF9A5D933D80 /* TerminalHostView.swift */; };
 		573296CCC427A2BC1E51BC33 /* HooksUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 749D2FC6B87D43FD5AA8B80C /* HooksUITests.swift */; };
@@ -559,6 +560,7 @@
 		B13E73A483955D4592290656 /* ReviewDiffRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = 285659C6B370FB4BF3458084 /* ReviewDiffRow.swift */; };
 		B1CE6424B0AA4B88D0305673 /* HomePreviewFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EEC3877A940FA74B92114BD /* HomePreviewFixtures.swift */; };
 		B1DD8833E0B230636BB4D7B7 /* CodexTranscriptCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EF3700AF5B4EB6E32DE2A9 /* CodexTranscriptCodecTests.swift */; };
+		B2089B5672BDE084E275C505 /* ModelCatalogCache.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74DD997AF2370BFA9C4376B7 /* ModelCatalogCache.swift */; };
 		B2611563F5D4E20C095C8CB8 /* TranscriptSearchBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 281236F00DDC230B34EBB94F /* TranscriptSearchBar.swift */; };
 		B285C3B2503185F91CCBE041 /* SkillEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F403C1167C04264CF015F99 /* SkillEntry.swift */; };
 		B28B43FA19D996E532BAA240 /* GitGraphLayoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E9CA216025ED610FE445F0B8 /* GitGraphLayoutTests.swift */; };
@@ -1085,6 +1087,7 @@
 		740FDD2C6D955AC6EBFAE5C2 /* sass.svg */ = {isa = PBXFileReference; path = sass.svg; sourceTree = "<group>"; };
 		748E930383D36285416CD109 /* folder-components.svg */ = {isa = PBXFileReference; path = "folder-components.svg"; sourceTree = "<group>"; };
 		749D2FC6B87D43FD5AA8B80C /* HooksUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HooksUITests.swift; sourceTree = "<group>"; };
+		74DD997AF2370BFA9C4376B7 /* ModelCatalogCache.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ModelCatalogCache.swift; sourceTree = "<group>"; };
 		7508BD39FAA916569EF572C8 /* ReviewDiffPane.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReviewDiffPane.swift; sourceTree = "<group>"; };
 		760E38E54C8030EE82CEA041 /* ZoomableImageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomableImageView.swift; sourceTree = "<group>"; };
 		761DC27E7FA9F1BBA78CB09A /* ChildProcessEnvironmentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChildProcessEnvironmentTests.swift; sourceTree = "<group>"; };
@@ -1650,6 +1653,7 @@
 				ABF06BC9BDDD6937B87072D7 /* HandoffService.swift */,
 				E560D5E9A15E6BEFD4593C51 /* HookCoordinator.swift */,
 				E1C0D81806044CC209D1BBA1 /* HostAppAwareness.swift */,
+				74DD997AF2370BFA9C4376B7 /* ModelCatalogCache.swift */,
 				6415EC250034B6947E09FEE5 /* PermissionPattern.swift */,
 				2873B38CFD98A17CA55C5AC1 /* ProtectedFolderAccess.swift */,
 				A7B88C5DBAEBCCFEB9B68491 /* SessionActivityStore.swift */,
@@ -2936,6 +2940,7 @@
 				84609379CAFF9C04B4BF433D /* MarkdownView.swift in Sources */,
 				8C6E24D1CEC48AB288B3BD2B /* MaterialFileIcon.swift in Sources */,
 				83B64626A14EB05CD6410FF7 /* MissionControlGrid.swift in Sources */,
+				B2089B5672BDE084E275C505 /* ModelCatalogCache.swift in Sources */,
 				396FDC38C474C106397D0F76 /* ModelPickerView.swift in Sources */,
 				84AD4F1A1D121C061CB3B9BB /* MonacoHostView.swift in Sources */,
 				73DA0D03D147FF985995A746 /* OnboardingEngineRoom.swift in Sources */,
@@ -3300,6 +3305,7 @@
 				B4A38809E4CFB671B5376798 /* MarkdownView.swift in Sources */,
 				96BE1000E5DDE993140FA686 /* MaterialFileIcon.swift in Sources */,
 				FF2A5E1E8E8273105A55479D /* MissionControlGrid.swift in Sources */,
+				55DF400002F40E603938C80B /* ModelCatalogCache.swift in Sources */,
 				98A2E8E182BC535DDFCC5577 /* ModelPickerView.swift in Sources */,
 				35C2A7D5F5438BF9023DE5D2 /* MonacoHostView.swift in Sources */,
 				6E1C66D993E9FF040D762B1F /* OnboardingEngineRoom.swift in Sources */,
