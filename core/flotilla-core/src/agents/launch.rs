@@ -4,12 +4,13 @@
 //! initial PTY input used by process launching, the create-session preview
 //! (with the goal elided), and the startup environment check.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use super::descriptor::{
     agent_descriptor, AgentResumeStrategy, ArgumentPlacement, HostInstructionsStyle,
 };
 use crate::domain::{AgentEffort, AgentKind, SessionMode};
+use crate::runtime::path::augmented_path_with_home;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -45,75 +46,6 @@ pub struct LaunchPlan {
     pub arguments: Vec<String>,
     pub environment: HashMap<String, String>,
     pub initial_input: Option<Vec<u8>>,
-}
-
-/// PATH suitable for GUI-launched processes as well as Terminal.
-#[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn augmented_path(path_environment: String) -> String {
-    let home = std::env::var("HOME").unwrap_or_default();
-    augmented_path_with_home(&path_environment, &home)
-}
-
-pub fn augmented_path_with_home(path_environment: &str, home: &str) -> String {
-    let mut dirs: Vec<String> = Vec::new();
-    let mut seen: HashSet<String> = HashSet::new();
-
-    for segment in path_environment.split(':') {
-        if !segment.is_empty() && seen.insert(segment.to_string()) {
-            dirs.push(segment.to_string());
-        }
-    }
-
-    let mut conventional: Vec<String> = Vec::new();
-    if !home.is_empty() {
-        let base = home.trim_end_matches('/');
-        conventional.push(format!("{base}/.local/bin"));
-        conventional.push(format!("{base}/.cargo/bin"));
-        conventional.push(format!("{base}/bin"));
-        #[cfg(target_os = "linux")]
-        {
-            conventional.push(format!("{base}/.npm-global/bin"));
-        }
-    }
-    #[cfg(target_os = "macos")]
-    conventional.extend(
-        [
-            "/opt/homebrew/bin",
-            "/opt/homebrew/sbin",
-            "/usr/local/bin",
-            "/usr/local/sbin",
-            "/usr/bin",
-            "/bin",
-            "/usr/sbin",
-            "/sbin",
-        ]
-        .into_iter()
-        .map(String::from),
-    );
-    #[cfg(not(target_os = "macos"))]
-    conventional.extend(
-        [
-            "/home/linuxbrew/.linuxbrew/bin",
-            "/home/linuxbrew/.linuxbrew/sbin",
-            "/usr/local/bin",
-            "/usr/local/sbin",
-            "/usr/bin",
-            "/bin",
-            "/usr/sbin",
-            "/sbin",
-            "/snap/bin",
-        ]
-        .into_iter()
-        .map(String::from),
-    );
-
-    for segment in conventional {
-        if !segment.is_empty() && seen.insert(segment.clone()) {
-            dirs.push(segment);
-        }
-    }
-
-    dirs.join(":")
 }
 
 /// Text telling an agent that it runs inside Flotilla, so it never quits or

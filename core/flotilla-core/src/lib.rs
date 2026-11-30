@@ -5,6 +5,7 @@ pub mod core;
 pub mod domain;
 pub mod git;
 pub mod hooks;
+pub mod runtime;
 pub mod transcript;
 mod swift_compat;
 

@@ -279,6 +279,7 @@ targets:
       - package: SettingsKit
       - package: TranscriptKit
       - package: CompanionKit
+      - package: FlotillaCore
       - package: GRDB.swift
         product: GRDB
     settings:

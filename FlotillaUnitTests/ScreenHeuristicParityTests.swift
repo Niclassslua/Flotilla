@@ -25,8 +25,8 @@ final class ScreenHeuristicParityTests: XCTestCase {
 
     private static func fixtureScreens() throws -> [String] {
         let root = URL(fileURLWithPath: #filePath)
-            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-            .appendingPathComponent("../../FlotillaUnitTests/ProviderFixtures").standardizedFileURL
+            .deletingLastPathComponent()
+            .appendingPathComponent("ProviderFixtures", isDirectory: true)
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)!
             .compactMap { $0 as? URL }.filter { $0.path.contains("/screens/") && $0.pathExtension == "txt" }
         XCTAssertEqual(files.count, 10, "screen fixtures not found at \(root.path)")
