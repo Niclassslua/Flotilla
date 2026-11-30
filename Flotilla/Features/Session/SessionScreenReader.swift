@@ -51,32 +51,13 @@ protocol TmuxPaneCapturing: Sendable {
 }
 
 struct ProcessTmuxPaneCapture: TmuxPaneCapturing {
+    private let config: RustCoreTmuxConfig
+
+    init(config: RustCoreTmuxConfig = TmuxSessionWrapping.defaultConfiguration()) {
+        self.config = config
+    }
+
     func capturePane(sessionNamed name: String, tmuxExecutable: URL) -> String? {
-        guard FileManager.default.fileExists(atPath: ProcessTmuxServerProbe.defaultSocketPath()) else {
-            return nil
-        }
-        let process = ChildProcessEnvironment.makeProcess()
-        process.executableURL = tmuxExecutable
-        process.arguments = TmuxSessionWrapping.socketArguments()
-            + ["capture-pane", "-p", "-t", name]
-        let outputPipe = Pipe()
-        process.standardOutput = outputPipe
-        process.standardError = FileHandle.nullDevice
-        let exited: DispatchSemaphore
-        do {
-            exited = try process.runSignalingExit()
-        } catch {
-            return nil
-        }
-
-        guard exited.wait(timeout: .now() + 2) == .success else {
-            process.terminate()
-            return nil
-        }
-
-        guard process.terminationStatus == 0 else { return nil }
-        let data = outputPipe.fileHandleForReading.readDataToEndOfFile()
-        guard !data.isEmpty else { return nil }
-        return String(decoding: data, as: UTF8.self)
+        RustCoreTmux.capturePane(tmuxExecutable: tmuxExecutable, config: config, sessionName: name)
     }
 }

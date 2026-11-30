@@ -692,6 +692,7 @@ impl TmuxSupervisor {
     }
 }
 
+#[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn parent_pid(pid: i32) -> Option<i32> {
     #[cfg(target_os = "macos")]
     {

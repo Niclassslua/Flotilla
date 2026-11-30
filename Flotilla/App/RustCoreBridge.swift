@@ -31,6 +31,15 @@ typealias RustCoreModelCatalog = FlotillaCore.CoreModelCatalog
 typealias RustOpenCodeSubscription = FlotillaCore.CoreOpenCodeSubscription
 typealias RustAgentCommandResult = FlotillaCore.CoreAgentCommandResult
 typealias RustAgentCommandRunner = FlotillaCore.CoreAgentCommandRunner
+typealias RustCoreTmux = FlotillaCore.CoreTmux
+typealias RustCoreTmuxConfig = FlotillaCore.CoreTmuxConfig
+typealias RustCoreTmuxServerLifetime = FlotillaCore.CoreTmuxServerLifetime
+typealias RustCoreTmuxWrapPlan = FlotillaCore.CoreTmuxWrapPlan
+typealias RustCoreTmuxSize = FlotillaCore.CoreTmuxSize
+typealias RustCoreTmuxPaneExit = FlotillaCore.CoreTmuxPaneExit
+typealias RustCoreTmuxEnsureStatus = FlotillaCore.CoreTmuxEnsureStatus
+typealias RustCoreTmuxEnsureResult = FlotillaCore.CoreTmuxEnsureResult
+typealias RustCoreTmuxSupervisor = FlotillaCore.CoreTmuxSupervisor
 
 extension FlotillaCore.CoreOpenCodeSubscription {
     init(_ subscription: SettingsKit.OpenCodeSubscription) {

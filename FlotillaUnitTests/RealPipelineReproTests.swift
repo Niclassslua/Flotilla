@@ -105,7 +105,7 @@ final class RealPipelineReproTests: XCTestCase {
         XCTAssertEqual(Array(launch.arguments.prefix(2)), ["-L", TmuxSessionWrapping.socketName])
         XCTAssertTrue(launch.arguments.contains("new-session"))
         XCTAssertEqual(
-            ProcessTmuxServerProbe.defaultSocketPath(),
+            RustCoreTmux.socketPath(config: TmuxSessionWrapping.defaultConfiguration()),
             "/tmp/tmux-\(getuid())/\(TmuxSessionWrapping.socketName)"
         )
     }

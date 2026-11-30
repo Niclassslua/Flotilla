@@ -39,6 +39,7 @@ final class SessionProcessManager {
     private let resizeVerification: ResizeVerificationPolicy
     private var tmuxProbeCache: (usable: Bool, probedAt: Date)?
     private static let tmuxProbeCacheLifetime: TimeInterval = 5
+    private let tmuxConfig: RustCoreTmuxConfig
     private let tmuxSupervisor: TmuxServerSupervisor
     var eventHandler: ((SessionProcessEvent) -> Void)?
     /// Extends a launching agent's environment so its git records commit
@@ -106,7 +107,8 @@ final class SessionProcessManager {
         },
         gitService: any GitServiceProtocol = GitService(),
         resizeVerification: ResizeVerificationPolicy = .default,
-        tmuxSupervisor: TmuxServerSupervisor = TmuxServerSupervisor()
+        tmuxConfig: RustCoreTmuxConfig = TmuxSessionWrapping.defaultConfiguration(),
+        tmuxSupervisor: TmuxServerSupervisor? = nil
     ) {
         self.locator = locator
         self.gitService = gitService
@@ -123,7 +125,8 @@ final class SessionProcessManager {
         self.hookSupportDirectory = hookSupportDirectory
         self.antigravityWorkspaceTruster = antigravityWorkspaceTruster
         self.resizeVerification = resizeVerification
-        self.tmuxSupervisor = tmuxSupervisor
+        self.tmuxConfig = tmuxConfig
+        self.tmuxSupervisor = tmuxSupervisor ?? TmuxServerSupervisor(config: tmuxConfig)
     }
 
     /// How patiently a resize is verified against tmux before the client is
@@ -343,19 +346,7 @@ final class SessionProcessManager {
             tmuxConfigurationFile = TmuxSessionWrapping.writeConfigurationFile()
             if !hasConfiguredGlobalOptions {
                 hasConfiguredGlobalOptions = true
-                Task.detached(priority: .utility) {
-                    for option in TmuxSessionWrapping.globalOptions {
-                        let setOptionProcess = ChildProcessEnvironment.makeProcess()
-                        setOptionProcess.executableURL = tmuxExecutable
-                        setOptionProcess.arguments = TmuxSessionWrapping.socketArguments()
-                            + ["set-option", "-g"] + option
-                        setOptionProcess.standardOutput = FileHandle.nullDevice
-                        setOptionProcess.standardError = FileHandle.nullDevice
-                        if (try? setOptionProcess.run()) != nil {
-                            setOptionProcess.waitUntilExit()
-                        }
-                    }
-                }
+                RustCoreTmux.setGlobalOptionsAsync(tmuxExecutable: tmuxExecutable, config: tmuxConfig)
             }
         }
 
@@ -447,7 +438,7 @@ final class SessionProcessManager {
             let deliverer = tmuxGoalDeliverer
             let sessionName = TmuxSessionWrapping.sessionName(for: sessionID)
             goalDeliveryTasks[sessionID] = Task.detached(priority: .userInitiated) {
-                try deliverer.deliverGoal(text, toSessionNamed: sessionName, tmuxExecutable: tmuxExecutable)
+                try await deliverer.deliverGoalAsync(text, toSessionNamed: sessionName, tmuxExecutable: tmuxExecutable)
             }
         } else {
             process.send(input: initialInput)
@@ -496,7 +487,7 @@ final class SessionProcessManager {
         let deliverer = tmuxGoalDeliverer
         let sessionName = TmuxSessionWrapping.sessionName(for: sessionID)
         let delivery = Task.detached(priority: .userInitiated) {
-            try deliverer.deliverGoal(trimmed, toSessionNamed: sessionName, tmuxExecutable: tmuxExecutable)
+            try await deliverer.deliverGoalAsync(trimmed, toSessionNamed: sessionName, tmuxExecutable: tmuxExecutable)
         }
         goalDeliveryTasks[sessionID] = delivery
         try await delivery.value
