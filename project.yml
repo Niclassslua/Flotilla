@@ -267,6 +267,7 @@ targets:
           - "ProviderFixtures/**"
           - "AgentFixtures/**"
           - "RuntimeFixtures/**"
+          - "SessionFixtures/**"
     dependencies:
       - target: Flotilla
       - package: DesignSystem

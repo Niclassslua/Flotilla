@@ -1,0 +1,1021 @@
+{
+  "cases" : [
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreToolUse tool=run_command | run_command(CommandLine=<redacted>, Cwd=\/Users\/dev\/Projects\/Example, WaitMsBeforeAsync=10000, toolAction=Running unit tests, toolSummary=Run unit tests)",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PreToolUse\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\",\"conversationId\":\"00000000-0000-4000-8000-000000000023\",\"modelName\":\"gemini-3.8-flash-medium\",\"stepIdx\":92,\"toolCall\":{\"args\":{\"CommandLine\":\"<redacted>\",\"Cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"toolAction\":\"Running unit tests\",\"toolSummary\":\"Run unit tests\",\"WaitMsBeforeAsync\":10000},\"name\":\"run_command\"},\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:antigravity\/hooks\/pre-tool-use-run-command.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreToolUse ask_question | ask_question(questions=[1 items], toolAction=Asking user for approval on data cleanup, toolSummary=Ask approval for data cleanup)",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"PreToolUse\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000024\",\"conversationId\":\"00000000-0000-4000-8000-000000000024\",\"modelName\":\"gemini-3.8-flash-medium\",\"stepIdx\":172,\"toolCall\":{\"args\":{\"questions\":[{\"is_multi_select\":false,\"options\":[\"Option A\",\"Option A\"],\"question\":\"Which option should we use?\"}],\"toolAction\":\"Asking user for approval on data cleanup\",\"toolSummary\":\"Ask approval for data cleanup\"},\"name\":\"ask_question\"},\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000024\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:antigravity\/hooks\/pre-tool-use-ask-question.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PostToolUse tool=view_file | view_file(AbsolutePath=\/Users\/dev\/Projects\/Example\/Flotilla\/Features\/Shell\/DetailColumn.swift, ContentOffset=0, EndLine=688, StartLine=630, toolAction=Viewing end of DetailColumn.swift, toolSummary=Vi…",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PostToolUse\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\",\"conversationId\":\"00000000-0000-4000-8000-000000000023\",\"error\":\"\",\"modelName\":\"gemini-3.8-flash-medium\",\"stepIdx\":100,\"toolCall\":{\"args\":{\"AbsolutePath\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\\\/Flotilla\\\/Features\\\/Shell\\\/DetailColumn.swift\",\"ContentOffset\":0,\"EndLine\":688,\"StartLine\":630,\"toolAction\":\"Viewing end of DetailColumn.swift\",\"toolSummary\":\"View end of DetailColumn.swift\"},\"name\":\"view_file\"},\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:antigravity\/hooks\/post-tool-use-view-file.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PostToolUse tool=write_to_file | write_to_file(CodeContent=# Plan\n\nSteps., Description=Write a file, Overwrite=true, TargetFile=\/Users\/dev\/Library\/Application Support\/Flotilla\/self-report\/00000000-0000-4000-8000-000000000026.json, to…",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PostToolUse\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000025\",\"conversationId\":\"00000000-0000-4000-8000-000000000025\",\"error\":\"\",\"modelName\":\"gemini-3.8-flash-medium\",\"stepIdx\":2,\"toolCall\":{\"args\":{\"CodeContent\":\"# Plan\\n\\nSteps.\",\"Description\":\"Write a file\",\"Overwrite\":true,\"TargetFile\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/self-report\\\/00000000-0000-4000-8000-000000000026.json\",\"toolAction\":\"Writing file\",\"toolSummary\":\"Self-report metadata\"},\"name\":\"write_to_file\"},\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000025\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:antigravity\/hooks\/post-tool-use-write-to-file.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: Stop fullyIdle=true NO_TOOL_CALL | fullyIdle=true",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"Stop\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\",\"conversationId\":\"00000000-0000-4000-8000-000000000023\",\"error\":\"\",\"executionNum\":0,\"fullyIdle\":true,\"modelName\":\"gemini-3.8-flash-medium\",\"terminationReason\":\"NO_TOOL_CALL\",\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:antigravity\/hooks\/stop-fully-idle.json"
+    },
+    {
+      "agent" : "antigravity",
+      "line" : "{\"event\":\"Stop\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\",\"conversationId\":\"00000000-0000-4000-8000-000000000023\",\"error\":\"\",\"executionNum\":0,\"fullyIdle\":false,\"modelName\":\"gemini-3.8-flash-medium\",\"terminationReason\":\"NO_TOOL_CALL\",\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000023\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:antigravity\/hooks\/stop-not-fully-idle.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreInvocation 0",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PreInvocation\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000001\",\"conversationId\":\"00000000-0000-4000-8000-000000000001\",\"initialNumSteps\":1,\"invocationNum\":0,\"modelName\":\"gemini-3.8-flash-low\",\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000001\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:antigravity\/hooks\/pre-invocation.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreToolUse tool=run_command | run_command(CommandLine=<redacted>, Cwd=\/Users\/dev\/Projects\/Example, WaitMsBeforeAsync=5000, toolAction=Removing probe-d.txt, toolSummary=Remove probe-d.txt)",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PreToolUse\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000001\",\"conversationId\":\"00000000-0000-4000-8000-000000000001\",\"modelName\":\"gemini-3.8-flash-low\",\"stepIdx\":2,\"toolCall\":{\"args\":{\"CommandLine\":\"<redacted>\",\"Cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"toolAction\":\"Removing probe-d.txt\",\"toolSummary\":\"Remove probe-d.txt\",\"WaitMsBeforeAsync\":5000},\"name\":\"run_command\"},\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000001\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:antigravity\/hooks\/pre-tool-use-run-command-1-3-0.json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: Stop fullyIdle=true NO_TOOL_CALL | fullyIdle=true",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"Stop\",\"payload\":{\"artifactDirectoryPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000002\",\"conversationId\":\"00000000-0000-4000-8000-000000000002\",\"error\":\"\",\"executionNum\":0,\"fullyIdle\":true,\"modelName\":\"gemini-3.8-flash-medium\",\"terminationReason\":\"NO_TOOL_CALL\",\"transcriptPath\":\"\\\/Users\\\/dev\\\/.gemini\\\/antigravity-cli\\\/brain\\\/00000000-0000-4000-8000-000000000002\\\/.system_generated\\\/logs\\\/transcript_full.jsonl\",\"workspacePaths\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:antigravity\/hooks\/stop-no-tool-call-1-3-0.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/idle_prompt | idle_prompt: Claude is waiting for your input",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"Notification\",\"message\":\"Claude is waiting for your input\",\"notification_type\":\"idle_prompt\",\"prompt_id\":\"00000000-0000-4000-8000-000000000002\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000001\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/notification-idle-prompt.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/permission_prompt | permission_prompt: Claude needs your permission",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"Notification\",\"message\":\"Claude needs your permission\",\"notification_type\":\"permission_prompt\",\"prompt_id\":\"00000000-0000-4000-8000-000000000004\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/notification-permission-prompt.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreToolUse AskUserQuestion | questions=[2 items]",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000006\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000005\",\"tool_input\":{\"questions\":[{\"header\":\"Choice\",\"multiSelect\":true,\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"},{\"header\":\"Choice\",\"multiSelect\":false,\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"}]},\"tool_name\":\"AskUserQuestion\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000007\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/pre-tool-use-ask-user-question.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreToolUse ExitPlanMode | plan=# Plan\n\n1. Step one., planFilePath=\/Users\/dev\/.claude\/plans\/snazzy-petting-lark.md",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"permission_mode\":\"plan\",\"prompt_id\":\"00000000-0000-4000-8000-000000000004\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"tool_input\":{\"plan\":\"# Plan\\n\\n1. Step one.\",\"planFilePath\":\"\\\/Users\\\/dev\\\/.claude\\\/plans\\\/snazzy-petting-lark.md\"},\"tool_name\":\"ExitPlanMode\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000008\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/pre-tool-use-exit-plan-mode.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest tool=Bash | command=git status --short, description=Short description.",
+      "expectedPermission" : {
+        "primaryArgument" : "git status --short",
+        "toolName" : "Bash"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"high\"},\"hook_event_name\":\"PermissionRequest\",\"permission_mode\":\"default\",\"permission_suggestions\":[{\"behavior\":\"allow\",\"destination\":\"localSettings\",\"rules\":[{\"ruleContent\":\"git status --short\",\"toolName\":\"Bash\"},{\"ruleContent\":\"git status --short\",\"toolName\":\"Bash\"}],\"type\":\"addRules\"}],\"prompt_id\":\"00000000-0000-4000-8000-000000000010\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000009\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000009\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000009.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/permission-request-bash.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest AskUserQuestion | questions=[2 items]",
+      "expectedPermission" : {
+        "toolName" : "AskUserQuestion"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PermissionRequest\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000006\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000005\",\"tool_input\":{\"questions\":[{\"header\":\"Choice\",\"multiSelect\":true,\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"},{\"header\":\"Choice\",\"multiSelect\":false,\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"}]},\"tool_name\":\"AskUserQuestion\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/permission-request-ask-user-question.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest ExitPlanMode | plan=# Plan\n\n1. Step one., planFilePath=\/Users\/dev\/.claude\/plans\/snazzy-petting-lark.md",
+      "expectedPermission" : {
+        "toolName" : "ExitPlanMode"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PermissionRequest\",\"permission_mode\":\"plan\",\"prompt_id\":\"00000000-0000-4000-8000-000000000004\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000003\",\"tool_input\":{\"plan\":\"# Plan\\n\\n1. Step one.\",\"planFilePath\":\"\\\/Users\\\/dev\\\/.claude\\\/plans\\\/snazzy-petting-lark.md\"},\"tool_name\":\"ExitPlanMode\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000003.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/permission-request-exit-plan-mode.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostToolUse tool=Bash | command=git status --short, description=Short description.",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"duration_ms\":344,\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000006\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000005\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"tool_response\":{\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false,\"stderr\":\"<redacted>\",\"stdout\":\"<redacted>\"},\"tool_use_id\":\"00000000-0000-4000-8000-000000000011\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000005.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/post-tool-use-bash.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Stop",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"background_tasks\":[],\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"Done. Summary of the change.\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000002\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000001\\\/scratchpad\",\"session_crons\":[],\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"stop_hook_active\":false,\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/stop.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedIdentity" : {
+        "nativeSessionID" : "00000000-0000-4000-8000-000000000001",
+        "source" : "startup"
+      },
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"SessionStart\",\"model\":\"claude-opus-5-5\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"source\":\"startup\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/session-start-startup.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: UserPromptSubmit",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"UserPromptSubmit\",\"permission_mode\":\"auto\",\"prompt\":\"Summarise the open changes.\",\"prompt_id\":\"00000000-0000-4000-8000-000000000003\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/user-prompt-submit.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostToolUseFailure tool=Bash | command=git status --short, description=Short description.",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"duration_ms\":293,\"effort\":{\"level\":\"medium\"},\"error\":\"Exit code 1\\nls: \\\/definitely-missing-dir-xyz: No such file or directory\",\"hook_event_name\":\"PostToolUseFailure\",\"is_interrupt\":false,\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000003\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000004\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/post-tool-use-failure.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"delta\":\"Here is the plan:\\n\",\"final\":true,\"hook_event_name\":\"MessageDisplay\",\"index\":0,\"message_id\":\"00000000-0000-4000-8000-000000000006\",\"prompt_id\":\"00000000-0000-4000-8000-000000000003\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000005\"}",
+      "name" : "fixture:claude-code\/hooks\/message-display-final.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"agent_id\":\"<redacted>\",\"agent_transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001\\\/subagents\\\/agent-ac0224f286401d9e3.jsonl\",\"agent_type\":\"\",\"background_tasks\":[],\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"SubagentStop\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000003\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_crons\":[],\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"stop_hook_active\":false,\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/subagent-stop-background-helper.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: SubagentStart",
+      "expectedStatus" : "working",
+      "line" : "{\"agent_id\":\"<redacted>\",\"agent_type\":\"Explore\",\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"SubagentStart\",\"prompt_id\":\"00000000-0000-4000-8000-000000000007\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/subagent-start-explore.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostToolUse tool=Bash | command=git status --short, description=Short description.",
+      "expectedStatus" : "working",
+      "line" : "{\"agent_id\":\"<redacted>\",\"agent_type\":\"Explore\",\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"duration_ms\":113,\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PostToolUse\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000007\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"tool_response\":{\"interrupted\":false,\"isImage\":false,\"noOutputExpected\":false,\"stderr\":\"<redacted>\",\"stdout\":\"<redacted>\"},\"tool_use_id\":\"00000000-0000-4000-8000-000000000008\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/post-tool-use-from-subagent.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"agent_id\":\"<redacted>\",\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"effort\":{\"level\":\"medium\"},\"hook_event_name\":\"PreToolUse\",\"permission_mode\":\"auto\",\"prompt_id\":\"00000000-0000-4000-8000-000000000009\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"tool_input\":{},\"tool_name\":\"ReadNotifications\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000010\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000001.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/pre-tool-use-background-helper.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreCompact",
+      "expectedStatus" : "working",
+      "line" : "{\"custom_instructions\":null,\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"PreCompact\",\"prompt_id\":\"00000000-0000-4000-8000-000000000012\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000011\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000011.jsonl\",\"trigger\":\"manual\"}",
+      "name" : "fixture:claude-code\/hooks\/pre-compact-manual.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostCompact manual",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"compact_summary\":\"<redacted>\",\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"PostCompact\",\"prompt_id\":\"00000000-0000-4000-8000-000000000012\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000011\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000011.jsonl\",\"trigger\":\"manual\"}",
+      "name" : "fixture:claude-code\/hooks\/post-compact-manual.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedIdentity" : {
+        "nativeSessionID" : "00000000-0000-4000-8000-000000000013",
+        "source" : "clear"
+      },
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"SessionStart\",\"scratchpad_dir\":\"\\\/private\\\/tmp\\\/claude-501\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000002\\\/scratchpad\",\"session_id\":\"00000000-0000-4000-8000-000000000013\",\"source\":\"clear\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/00000000-0000-4000-8000-000000000013.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/session-start-clear.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: StopFailure rate_limit | rate_limit: 429 Too Many Requests",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"error\":\"rate_limit\",\"error_details\":\"429 Too Many Requests\",\"hook_event_name\":\"StopFailure\",\"last_assistant_message\":\"Done. Summary of the change.\",\"session_id\":\"00000000-0000-4000-8000-000000000014\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/abc123.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/stop-failure-rate-limit.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionDenied tool=Bash | command=git status --short, description=Short description.",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"PermissionDenied\",\"permission_mode\":\"auto\",\"reason\":\"[Irreversible Local Destruction]\",\"session_id\":\"00000000-0000-4000-8000-000000000014\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000015\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.claude\\\/projects\\\/-Users-dev-Projects-Example\\\/abc123.jsonl\"}",
+      "name" : "fixture:claude-code\/hooks\/permission-denied.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PreToolUse tool=bash | command=git status --short",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"PreToolUse\",\"model\":\"gpt-6-astra\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000012\",\"tool_input\":{\"command\":\"git status --short\"},\"tool_name\":\"Bash\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000014\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/11\\\/rollout-2026-09-11T21-12-00-00000000-0000-4000-8000-000000000012.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000013\"}",
+      "name" : "fixture:codex-cli\/hooks\/pre-tool-use-bash.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PreToolUse tool=request_user_input | questions=[2 items]",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Projects\\\/Example\",\"hook_event_name\":\"PreToolUse\",\"model\":\"gpt-6-astra\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000015\",\"tool_input\":{\"questions\":[{\"header\":\"Choice\",\"id\":\"<redacted>\",\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"},{\"header\":\"Choice\",\"id\":\"<redacted>\",\"options\":[{\"description\":\"Short description.\",\"label\":\"Option A\"},{\"description\":\"Short description.\",\"label\":\"Option A\"}],\"question\":\"Which option should we use?\"}]},\"tool_name\":\"request_user_input\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000017\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/11\\\/rollout-2026-09-11T14-23-21-00000000-0000-4000-8000-000000000015.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000016\"}",
+      "name" : "fixture:codex-cli\/hooks\/pre-tool-use-request-user-input.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PermissionRequest | command=git status --short, description=Short description.",
+      "expectedPermission" : {
+        "primaryArgument" : "git status --short",
+        "toolName" : "Bash"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"PermissionRequest\",\"model\":\"gpt-6-astra\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000012\",\"tool_input\":{\"command\":\"git status --short\",\"description\":\"Short description.\"},\"tool_name\":\"Bash\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/11\\\/rollout-2026-09-11T21-12-00-00000000-0000-4000-8000-000000000012.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000013\"}",
+      "name" : "fixture:codex-cli\/hooks\/permission-request-bash.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PermissionRequest | command=git status --short",
+      "expectedPermission" : {
+        "toolName" : "apply_patch"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"PermissionRequest\",\"model\":\"gpt-5.6-sol\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000018\",\"tool_input\":{\"command\":\"git status --short\"},\"tool_name\":\"apply_patch\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/08\\\/rollout-2026-09-08T18-28-57-00000000-0000-4000-8000-000000000018.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000019\"}",
+      "name" : "fixture:codex-cli\/hooks\/permission-request-apply-patch.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PostToolUse tool=apply_patch | command=git status --short",
+      "expectedStatus" : "working",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"PostToolUse\",\"model\":\"gpt-5.6-sol\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000020\",\"tool_input\":{\"command\":\"git status --short\"},\"tool_name\":\"apply_patch\",\"tool_response\":\"<redacted>\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000022\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/11\\\/rollout-2026-09-11T22-28-38-00000000-0000-4000-8000-000000000020.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000021\"}",
+      "name" : "fixture:codex-cli\/hooks\/post-tool-use-apply-patch.json"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: Stop | last_message: Done. Summary of the change.",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\",\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"Done. Summary of the change.\",\"model\":\"gpt-6-astra\",\"permission_mode\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000012\",\"stop_hook_active\":false,\"transcript_path\":\"\\\/Users\\\/dev\\\/.codex\\\/sessions\\\/2026\\\/09\\\/11\\\/rollout-2026-09-11T21-12-00-00000000-0000-4000-8000-000000000012.jsonl\",\"turn_id\":\"00000000-0000-4000-8000-000000000013\"}",
+      "name" : "fixture:codex-cli\/hooks\/stop.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: preToolUse tool=Shell | command=git status --short, cwd=, timeout=30000",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"preToolUse\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000027\",\"cursor_version\":\"2026.10.01-e373342\",\"cwd\":\"\",\"generation_id\":\"00000000-0000-4000-8000-000000000028\",\"hook_event_name\":\"preToolUse\",\"model\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000027\",\"tool_input\":{\"command\":\"git status --short\",\"cwd\":\"\",\"timeout\":30000},\"tool_name\":\"Shell\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000029\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000027\\\/00000000-0000-4000-8000-000000000027.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/pre-tool-use-shell.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: beforeShellExecution tool=unknown | command=git status --short",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"beforeShellExecution\",\"payload\":{\"command\":\"git status --short\",\"conversation_id\":\"00000000-0000-4000-8000-000000000027\",\"cursor_version\":\"2026.10.01-e373342\",\"cwd\":\"\",\"generation_id\":\"00000000-0000-4000-8000-000000000028\",\"hook_event_name\":\"beforeShellExecution\",\"model\":\"default\",\"sandbox\":false,\"session_id\":\"00000000-0000-4000-8000-000000000027\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000027\\\/00000000-0000-4000-8000-000000000027.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/before-shell-execution.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: postToolUse | content=<redacted>, file_path=\/Users\/dev\/Library\/Application Support\/Flotilla\/Worktrees\/flotilla\/example-session\/FlotillaUnitTests\/SessionNameGeneratorTests.swift",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"postToolUse\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000030\",\"cursor_version\":\"2026.10.01-e373342\",\"duration\":84.679000000000002,\"generation_id\":\"00000000-0000-4000-8000-000000000031\",\"hook_event_name\":\"postToolUse\",\"model\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000030\",\"tool_input\":{\"content\":\"<redacted>\",\"file_path\":\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\\\/FlotillaUnitTests\\\/SessionNameGeneratorTests.swift\"},\"tool_name\":\"Write\",\"tool_output\":\"<redacted>\",\"tool_use_id\":\"00000000-0000-4000-8000-000000000032\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000030\\\/00000000-0000-4000-8000-000000000030.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/post-tool-use-write.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterShellExecution | command=git status --short",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"afterShellExecution\",\"payload\":{\"command\":\"git status --short\",\"conversation_id\":\"00000000-0000-4000-8000-000000000027\",\"cursor_version\":\"2026.10.01-e373342\",\"duration\":745.91600000000005,\"generation_id\":\"00000000-0000-4000-8000-000000000028\",\"hook_event_name\":\"afterShellExecution\",\"model\":\"default\",\"output\":\"<redacted>\",\"sandbox\":false,\"session_id\":\"00000000-0000-4000-8000-000000000027\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000027\\\/00000000-0000-4000-8000-000000000027.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/after-shell-execution.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: stop | status=completed",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"stop\",\"payload\":{\"cache_read_tokens\":318528,\"cache_write_tokens\":0,\"conversation_id\":\"00000000-0000-4000-8000-000000000027\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000028\",\"hook_event_name\":\"stop\",\"input_tokens\":323948,\"loop_count\":0,\"model\":\"default\",\"output_tokens\":687,\"session_id\":\"00000000-0000-4000-8000-000000000027\",\"status\":\"completed\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000027\\\/00000000-0000-4000-8000-000000000027.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/stop-completed.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: beforeSubmitPrompt",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"beforeSubmitPrompt\",\"payload\":{\"attachments\":[],\"conversation_id\":\"00000000-0000-4000-8000-000000000027\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000028\",\"hook_event_name\":\"beforeSubmitPrompt\",\"model\":\"default\",\"prompt\":\"Summarise the open changes.\",\"session_id\":\"00000000-0000-4000-8000-000000000027\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000027\\\/00000000-0000-4000-8000-000000000027.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/before-submit-prompt.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterAgentResponse | text=Done. Summary of the change.",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"afterAgentResponse\",\"payload\":{\"cache_read_tokens\":318528,\"cache_write_tokens\":0,\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000002\",\"hook_event_name\":\"afterAgentResponse\",\"input_tokens\":323948,\"model\":\"default\",\"output_tokens\":687,\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"text\":\"Done. Summary of the change.\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Library\\\/Application Support\\\/Flotilla\\\/Worktrees\\\/flotilla\\\/example-session\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/after-agent-response.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterAgentThought | text=Done. Summary of the change.",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"afterAgentThought\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"duration_ms\":1,\"generation_id\":\"00000000-0000-4000-8000-000000000002\",\"hook_event_name\":\"afterAgentThought\",\"model\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"text\":\"Done. Summary of the change.\",\"transcript_path\":null,\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/after-agent-thought.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterShellExecution | command=git status --short",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"afterShellExecution\",\"payload\":{\"command\":\"git status --short\",\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"duration\":26049.022000000001,\"generation_id\":\"00000000-0000-4000-8000-000000000002\",\"hook_event_name\":\"afterShellExecution\",\"model\":\"default\",\"output\":\"<redacted>\",\"sandbox\":false,\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/private-tmp-claude-501-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/after-shell-execution-skipped.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: sessionEnd",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"sessionEnd\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"duration_ms\":239014,\"final_status\":\"<redacted>\",\"generation_id\":\"00000000-0000-4000-8000-000000000001\",\"hook_event_name\":\"sessionEnd\",\"is_background_agent\":false,\"model\":\"default\",\"reason\":\"completed\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/private-tmp-claude-501-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/session-end.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: stop | status=aborted",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"stop\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000002\",\"hook_event_name\":\"stop\",\"loop_count\":0,\"model\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"status\":\"aborted\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/private-tmp-claude-501-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/stop-aborted.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: stop | status=error",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"stop\",\"payload\":{\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000002\",\"hook_event_name\":\"stop\",\"loop_count\":0,\"model\":\"default\",\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"status\":\"error\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/private-tmp-claude-501-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/stop-error.json"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: stop | status=completed",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"stop\",\"payload\":{\"cache_read_tokens\":3840,\"cache_write_tokens\":0,\"conversation_id\":\"00000000-0000-4000-8000-000000000001\",\"cursor_version\":\"2026.10.01-e373342\",\"generation_id\":\"00000000-0000-4000-8000-000000000004\",\"hook_event_name\":\"stop\",\"input_tokens\":14522,\"loop_count\":1,\"model\":\"default\",\"output_tokens\":15,\"session_id\":\"00000000-0000-4000-8000-000000000001\",\"status\":\"completed\",\"transcript_path\":\"\\\/Users\\\/dev\\\/.cursor\\\/projects\\\/private-tmp-claude-501-Users-dev-Library-Application-Support-Flotilla-Worktrees-flotilla-example-session\\\/agent-transcripts\\\/00000000-0000-4000-8000-000000000001\\\/00000000-0000-4000-8000-000000000001.jsonl\",\"user_email\":\"user@example.com\",\"workspace_roots\":[\"\\\/Users\\\/dev\\\/Projects\\\/Example\"]}}",
+      "name" : "fixture:cursor-agent\/hooks\/stop-after-followup.json"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: tool.execute.after tool=unknown",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"tool.execute.after\"}",
+      "name" : "fixture:opencode\/hooks\/tool-execute-after.json"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: permission.asked",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"event\":\"permission.asked\"}",
+      "name" : "fixture:opencode\/hooks\/permission-asked.json"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.idle",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"session.idle\"}",
+      "name" : "fixture:opencode\/hooks\/session-idle.json"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: question.asked",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"question.asked\",\"sessionID\":\"ses_00000000000000000000000000\"}",
+      "name" : "fixture:opencode\/hooks\/question-asked.json"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.status retry attempt=2",
+      "expectedStatus" : "working",
+      "line" : "{\"attempt\":2,\"event\":\"session.status\",\"status\":\"retry\"}",
+      "name" : "fixture:opencode\/hooks\/session-status-retry.json"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"hook_event_name\":\"PostToolUse\",\"agent_id\":\"helper-1\",\"tool_name\":\"Read\"}",
+      "name" : "claude-background-helper-ignored"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"hook_event_name\":\"Stop\",\"agent_id\":\"helper-1\",\"agent_type\":\"\"}",
+      "name" : "claude-background-helper-empty-type-ignored"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreToolUse tool=Read",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"agent_id\":\"sub-1\",\"agent_type\":\"research\",\"tool_name\":\"Read\"}",
+      "name" : "claude-real-subagent-counted"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/idle_prompt | idle_prompt: Waiting for input",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"idle_prompt\",\"message\":\"Waiting for input\"}",
+      "name" : "claude-notification-idle-prompt"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/permission_prompt | permission_prompt: Claude Code needs your approval for the plan",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"permission_prompt\",\"message\":\"Claude Code needs your approval for the plan\"}",
+      "name" : "claude-notification-permission-plan"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/permission_prompt | permission_prompt: Claude needs your permission to use Bash",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"permission_prompt\",\"message\":\"Claude needs your permission to use Bash\"}",
+      "name" : "claude-notification-permission-tool"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/elicitation_dialog | elicitation_dialog: Need input",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"elicitation_dialog\",\"message\":\"Need input\"}",
+      "name" : "claude-notification-elicitation-dialog"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/elicitation_url_dialog | elicitation_url_dialog",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"elicitation_url_dialog\"}",
+      "name" : "claude-notification-elicitation-url"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/agent_needs_input | agent_needs_input",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"agent_needs_input\"}",
+      "name" : "claude-notification-agent-needs-input"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/elicitation_complete | elicitation_complete",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"elicitation_complete\"}",
+      "name" : "claude-notification-elicitation-complete"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/elicitation_response | elicitation_response",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"elicitation_response\"}",
+      "name" : "claude-notification-elicitation-response"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: Notification\/quota_auto_resume_fired | quota_auto_resume_fired",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"quota_auto_resume_fired\"}",
+      "name" : "claude-notification-quota-auto-resume"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"hook_event_name\":\"Notification\",\"notification_type\":\"auth_success\"}",
+      "name" : "claude-notification-auth-success-ignored"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: UserPromptSubmit",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"UserPromptSubmit\",\"session_id\":\"c-1\"}",
+      "name" : "claude-user-prompt-submit"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: StopFailure rate_limit | rate_limit: 429 too many requests",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"StopFailure\",\"error\":\"rate_limit\",\"error_details\":\"429 too many requests\"}",
+      "name" : "claude-stop-failure"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostToolUseFailure interrupted tool=Bash",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"PostToolUseFailure\",\"is_interrupt\":true,\"tool_name\":\"Bash\"}",
+      "name" : "claude-post-tool-use-failure-interrupt"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostToolUseFailure tool=Bash",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PostToolUseFailure\",\"is_interrupt\":false,\"tool_name\":\"Bash\"}",
+      "name" : "claude-post-tool-use-failure-non-interrupt"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionDenied tool=Write",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PermissionDenied\",\"tool_name\":\"Write\"}",
+      "name" : "claude-permission-denied"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreCompact",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PreCompact\"}",
+      "name" : "claude-pre-compact"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: SubagentStart",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"SubagentStart\"}",
+      "name" : "claude-subagent-start"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostCompact manual",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"PostCompact\",\"trigger\":\"manual\"}",
+      "name" : "claude-post-compact-manual"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PostCompact auto",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PostCompact\",\"trigger\":\"auto\"}",
+      "name" : "claude-post-compact-auto"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreToolUse tool=Read | file_path=\/tmp\/a.swift, limit=100, meta={1 keys}, recursive=true, tags=[2 items]",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Read\",\"tool_input\":{\"file_path\":\"\/tmp\/a.swift\",\"limit\":100,\"recursive\":true,\"tags\":[\"a\",\"b\"],\"meta\":{\"x\":1}}}",
+      "name" : "claude-pre-tool-use-read"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest tool=Edit | file_path=\/tmp\/a.swift, new_string=b, old_string=a",
+      "expectedPermission" : {
+        "primaryArgument" : "\/tmp\/a.swift",
+        "toolName" : "Edit"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"Edit\",\"tool_input\":{\"file_path\":\"\/tmp\/a.swift\",\"old_string\":\"a\",\"new_string\":\"b\"}}",
+      "name" : "claude-permission-request-edit"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest tool=Write | path=\/tmp\/b.swift",
+      "expectedPermission" : {
+        "primaryArgument" : "\/tmp\/b.swift",
+        "toolName" : "Write"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"Write\",\"tool_input\":{\"path\":\"\/tmp\/b.swift\"}}",
+      "name" : "claude-permission-request-write-path"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest tool=WebFetch | url=https:\/\/example.com",
+      "expectedPermission" : {
+        "primaryArgument" : "https:\/\/example.com",
+        "toolName" : "WebFetch"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"WebFetch\",\"tool_input\":{\"url\":\"https:\/\/example.com\"}}",
+      "name" : "claude-permission-request-webfetch"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest ExitPlanMode",
+      "expectedPermission" : {
+        "toolName" : "ExitPlanMode"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"ExitPlanMode\"}",
+      "name" : "claude-permission-request-exit-plan"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PermissionRequest AskUserQuestion",
+      "expectedPermission" : {
+        "toolName" : "AskUserQuestion"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"AskUserQuestion\"}",
+      "name" : "claude-permission-request-ask-question"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedIdentity" : {
+        "nativeSessionID" : "claude-sess-1",
+        "source" : "startup"
+      },
+      "line" : "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"claude-sess-1\",\"source\":\"startup\"}",
+      "name" : "claude-session-start-startup"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedIdentity" : {
+        "nativeSessionID" : "claude-sess-2",
+        "source" : "clear"
+      },
+      "line" : "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"claude-sess-2\",\"source\":\"clear\"}",
+      "name" : "claude-session-start-clear"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"hook_event_name\":\"SessionStart\",\"session_id\":\"\",\"source\":\"startup\"}",
+      "name" : "claude-session-start-empty-id"
+    },
+    {
+      "agent" : "claudeCode",
+      "expectedCause" : "hook: PreToolUse tool=Bash | command=xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_input\":{\"command\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\"}}",
+      "name" : "claude-long-summary-truncation"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "{\"hook_event_name\":\"FutureEvent\"}",
+      "name" : "claude-unknown-event"
+    },
+    {
+      "agent" : "claudeCode",
+      "line" : "not json at all",
+      "name" : "claude-malformed-json"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreToolUse ask_question | ask_question(questions=[1 items])",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"PreToolUse\",\"payload\":{\"toolCall\":{\"name\":\"ask_question\",\"args\":{\"questions\":[{\"question\":\"Proceed?\"}]}}}}",
+      "name" : "agy-pre-tool-use-ask-question"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreToolUse tool=run_command | run_command(CommandLine=ls -la)",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PreToolUse\",\"payload\":{\"toolCall\":{\"name\":\"run_command\",\"args\":{\"CommandLine\":\"ls -la\"}}}}",
+      "name" : "agy-pre-tool-use-run-command"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PostToolUse write_to_file with RequestFeedback | write_to_file(ArtifactMetadata={1 keys}, TargetFile=\/tmp\/plan.md)",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"event\":\"PostToolUse\",\"payload\":{\"toolCall\":{\"name\":\"write_to_file\",\"args\":{\"ArtifactMetadata\":{\"RequestFeedback\":true},\"TargetFile\":\"\/tmp\/plan.md\"}}}}",
+      "name" : "agy-post-tool-use-plan-feedback"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PostToolUse tool=write_to_file | write_to_file(ArtifactMetadata={1 keys})",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PostToolUse\",\"payload\":{\"toolCall\":{\"name\":\"write_to_file\",\"args\":{\"ArtifactMetadata\":{\"RequestFeedback\":false}}}}}",
+      "name" : "agy-post-tool-use-plan-no-feedback"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: PreInvocation 3",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"PreInvocation\",\"payload\":{\"invocationNum\":3}}",
+      "name" : "agy-pre-invocation"
+    },
+    {
+      "agent" : "antigravity",
+      "line" : "{\"event\":\"Stop\",\"payload\":{\"fullyIdle\":false,\"error\":\"\"}}",
+      "name" : "agy-stop-not-idle"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedCause" : "hook: Stop fullyIdle=true ERROR | fullyIdle=true, error=timeout",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"Stop\",\"payload\":{\"fullyIdle\":true,\"terminationReason\":\"ERROR\",\"error\":\"timeout\"}}",
+      "name" : "agy-stop-fully-idle-with-error"
+    },
+    {
+      "agent" : "antigravity",
+      "line" : "{\"event\":\"FutureEvent\",\"payload\":{}}",
+      "name" : "agy-unknown-event"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: UserPromptSubmit",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"UserPromptSubmit\"}",
+      "name" : "codex-user-prompt-submit"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: Interrupt",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"Interrupt\"}",
+      "name" : "codex-interrupt"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PreToolUse tool=request_user_input",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"request_user_input\"}",
+      "name" : "codex-pre-tool-use-request-input"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PreToolUse tool=askuserquestion",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"AskUserQuestion\"}",
+      "name" : "codex-pre-tool-use-ask-question"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PreToolUse tool=shell | command=ls",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"shell\",\"tool_input\":{\"command\":\"ls\"}}",
+      "name" : "codex-pre-tool-use-shell"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PostToolUse tool=shell",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"PostToolUse\",\"tool_name\":\"shell\"}",
+      "name" : "codex-post-tool-use"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: PermissionRequest | command=rm -rf build",
+      "expectedPermission" : {
+        "primaryArgument" : "rm -rf build",
+        "toolName" : "local_shell"
+      },
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"hook_event_name\":\"PermissionRequest\",\"tool_name\":\"local_shell\",\"tool_input\":{\"command\":\"rm -rf build\"}}",
+      "name" : "codex-permission-request-bash"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: Stop with last_assistant_message=null (plan mode)",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "planApproval",
+      "line" : "{\"hook_event_name\":\"Stop\",\"last_assistant_message\":null}",
+      "name" : "codex-stop-plan-null"
+    },
+    {
+      "agent" : "codexCLI",
+      "expectedCause" : "hook: Stop | last_message: Done",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"Stop\",\"last_assistant_message\":\"Done\"}",
+      "name" : "codex-stop-message"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: tool.execute.before tool=bash | tool=bash",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"tool.execute.before\",\"tool\":\"bash\"}",
+      "name" : "opencode-tool-before"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: tool.execute.after tool=edit | tool=edit",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"tool.execute.after\",\"tool\":\"edit\"}",
+      "name" : "opencode-tool-after"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.status busy",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"session.status\",\"status\":\"busy\"}",
+      "name" : "opencode-session-status-busy"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.status retry attempt=2",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"session.status\",\"status\":\"retry\",\"attempt\":2}",
+      "name" : "opencode-session-status-retry"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.status idle",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"session.status\",\"status\":\"idle\"}",
+      "name" : "opencode-session-status-idle"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.idle",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"session.idle\"}",
+      "name" : "opencode-session-idle"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: permission.asked | bash: git status",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"event\":\"permission.asked\",\"permission\":\"bash\",\"patterns\":[\"git status\"]}",
+      "name" : "opencode-permission-asked"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: permission.v2.asked | edit",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "permission",
+      "line" : "{\"event\":\"permission.v2.asked\",\"permission\":\"edit\"}",
+      "name" : "opencode-permission-v2-asked"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: question.asked",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"question.asked\"}",
+      "name" : "opencode-question-asked"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: question.v2.asked",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"question.v2.asked\"}",
+      "name" : "opencode-question-v2-asked"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: permission.replied",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"permission.replied\"}",
+      "name" : "opencode-permission-replied"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: question.replied",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"question.replied\"}",
+      "name" : "opencode-question-replied"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: question.v2.rejected",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"question.v2.rejected\"}",
+      "name" : "opencode-question-rejected"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.error | error: Rate limit",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"session.error\",\"message\":\"Rate limit\"}",
+      "name" : "opencode-session-error"
+    },
+    {
+      "agent" : "openCode",
+      "expectedCause" : "hook: session.compacted",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"session.compacted\"}",
+      "name" : "opencode-session-compacted"
+    },
+    {
+      "agent" : "openCode",
+      "expectedIdentity" : {
+        "nativeSessionID" : "ses_abc123",
+        "source" : "created"
+      },
+      "line" : "{\"event\":\"session.created\",\"sessionID\":\"ses_abc123\"}",
+      "name" : "opencode-session-created"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: beforeSubmitPrompt",
+      "expectedStatus" : "working",
+      "line" : "{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"beforeSubmitPrompt\",\"payload\":{\"prompt\":\"hi\"}}",
+      "name" : "cursor-before-submit-prompt"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: preToolUse tool=AskQuestion | tool=AskQuestion",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"hook_event_name\":\"preToolUse\",\"payload\":{\"tool_name\":\"AskQuestion\"}}",
+      "name" : "cursor-pre-tool-use-ask-question"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: beforeShellExecution tool=unknown | command=echo hi",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"beforeShellExecution\",\"payload\":{\"command\":\"echo hi\"}}",
+      "name" : "cursor-before-shell-execution"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: beforeMCPExecution tool=mcp_search",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"beforeMCPExecution\",\"payload\":{\"toolName\":\"mcp_search\"}}",
+      "name" : "cursor-before-mcp-execution"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: postToolUse | tool=Read",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"postToolUse\",\"tool_name\":\"Read\"}",
+      "name" : "cursor-post-tool-use-flat"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: postToolUseFailure interrupted",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"postToolUseFailure\",\"payload\":{\"is_interrupt\":true}}",
+      "name" : "cursor-post-tool-use-failure-interrupt"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: postToolUseFailure",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"postToolUseFailure\",\"payload\":{\"is_interrupt\":false}}",
+      "name" : "cursor-post-tool-use-failure-non-interrupt"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterShellExecution | command=echo hi",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"afterShellExecution\",\"payload\":{\"command\":\"echo hi\"}}",
+      "name" : "cursor-after-shell-execution"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterFileEdit",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"afterFileEdit\"}",
+      "name" : "cursor-after-file-edit"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: subagentStart",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"subagentStart\"}",
+      "name" : "cursor-subagent-start"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: preCompact",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"preCompact\"}",
+      "name" : "cursor-pre-compact"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterAgentThought | text=thinking",
+      "expectedStatus" : "working",
+      "line" : "{\"hook_event_name\":\"afterAgentThought\",\"payload\":{\"text\":\"thinking\"}}",
+      "name" : "cursor-after-agent-thought"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: afterAgentResponse | text=done",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"afterAgentResponse\",\"payload\":{\"text\":\"done\"}}",
+      "name" : "cursor-after-agent-response"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: sessionEnd",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"sessionEnd\"}",
+      "name" : "cursor-session-end"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedCause" : "hook: stop | status=completed",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"hook_event_name\":\"stop\",\"request\":{\"status\":\"completed\"}}",
+      "name" : "cursor-stop-request-summary"
+    }
+  ]
+}
