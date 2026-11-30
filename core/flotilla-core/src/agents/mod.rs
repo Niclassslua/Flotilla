@@ -1,6 +1,7 @@
 //! Agent descriptors, launch planning, effort levels, model catalogs, and helpers.
 //!
-//! Mirrors (and replaces) Swift's `AgentKit` plus app-side launch/awareness logic.
+//! Consolidated single source of truth for agent CLI behavior (launch plans,
+//! model catalogs, effort levels, session discovery, workspace trust, titles).
 //! See `docs/rust-core-agents.md` and `docs/providers/`.
 
 pub mod descriptor;
@@ -18,7 +19,8 @@ pub use descriptor::{
     ModelCatalogFormat, SessionDiscoveryFormat,
 };
 pub use discovery::{
-    discover_session_metadata, session_title_for_id, DiscoveredSessionMeta, SessionTitleLookup,
+    discover_session_metadata, discover_session_metadata_in_home, session_title_for_id,
+    session_title_for_id_in_home, DiscoveredSessionMeta, SessionTitleLookup,
 };
 pub use effort::{
     clamp_effort, effort_invocation_hint, effort_label, effort_options, effort_static_options,

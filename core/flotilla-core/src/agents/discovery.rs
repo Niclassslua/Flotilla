@@ -78,6 +78,46 @@ pub fn session_title_for_id(
     session_title_for_id_with_home(agent, session_id, working_directory, default_home(), None, true)
 }
 
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn discover_session_metadata_in_home(
+    agent: AgentKind,
+    known_session_id: Option<String>,
+    working_directory: String,
+    since_unix_seconds: f64,
+    home: String,
+    antigravity_brain_override: Option<String>,
+    allow_cli: bool,
+) -> Option<DiscoveredSessionMeta> {
+    discover_session_metadata_with_home(
+        agent,
+        known_session_id,
+        working_directory,
+        since_unix_seconds,
+        home,
+        antigravity_brain_override.map(PathBuf::from),
+        allow_cli,
+    )
+}
+
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn session_title_for_id_in_home(
+    agent: AgentKind,
+    session_id: String,
+    working_directory: String,
+    home: String,
+    antigravity_brain_override: Option<String>,
+    allow_cli: bool,
+) -> Option<SessionTitleLookup> {
+    session_title_for_id_with_home(
+        agent,
+        session_id,
+        working_directory,
+        home,
+        antigravity_brain_override.map(PathBuf::from),
+        allow_cli,
+    )
+}
+
 pub fn discover_session_metadata_with_home(
     agent: AgentKind,
     known_session_id: Option<String>,

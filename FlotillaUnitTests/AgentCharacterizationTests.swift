@@ -1,5 +1,5 @@
 import XCTest
-import AgentKit
+import CryptoKit
 import HooksKit
 import ProcessKit
 import SessionKit
@@ -87,7 +87,7 @@ final class AgentCharacterizationTests: XCTestCase {
         func appendCase(
             agent: AgentKind,
             mode: SessionMode = .act,
-            resumeIntent: ResumeIntent = .none,
+            resumeIntent: RustResumeIntent = .none,
             model: String? = nil,
             effort: AgentEffort? = nil,
             goal: String? = nil,
@@ -127,7 +127,7 @@ final class AgentCharacterizationTests: XCTestCase {
             ))
         }
 
-        let resumeOptions: [ResumeIntent] = [
+        let resumeOptions: [RustResumeIntent] = [
             .none,
             .freshWithAssignedIdentity("assigned-1111"),
             .resume("native-2222"),
@@ -198,29 +198,22 @@ final class AgentCharacterizationTests: XCTestCase {
             let agent = AgentKind(rawValue: input.agent)!
             let mode = SessionMode(rawValue: input.mode)!
             let effort = input.effort.flatMap(AgentEffort.init(rawValue:))
-            let resumeIntent: ResumeIntent = switch input.resumeKind {
+            let resumeIntent: RustResumeIntent = switch input.resumeKind {
             case "none": .none
             case "freshWithAssignedIdentity": .freshWithAssignedIdentity(input.resumeID!)
             case "resume": .resume(input.resumeID!)
             default: fatalError("unexpected resumeKind \(input.resumeKind)")
             }
 
-            var settings = AppSettings()
-            let key = AgentCatalog.descriptor(for: agent).settingsKey
-            if !input.extraArguments.isEmpty {
-                settings.agentOverrides.arguments[key] = input.extraArguments
-            }
-            if !input.configuredPath.isEmpty {
-                settings.agentOverrides.paths[key] = input.configuredPath
-            }
-
-            let plan = CLIAgentProvider(kind: agent).launchPlan(
+            let plan = RustCoreAgents.launchPlan(
+                agent: agent,
                 goal: input.goal,
                 model: input.model,
                 effort: effort,
                 mode: mode,
                 resumeIntent: resumeIntent,
-                settings: settings,
+                extraArguments: input.extraArguments,
+                configuredPath: input.configuredPath,
                 baseEnvironment: input.baseEnvironment
             )
             let path = plan.environment["PATH"] ?? ""
@@ -422,12 +415,11 @@ final class AgentCharacterizationTests: XCTestCase {
 
     // MARK: - Item 3: Two sessions in one worktree characterization
 
-    /// Characterizes the P0 discovery discrepancy (`docs/rust-core-agents.md`, item 3):
-    /// when two sessions share one worktree (e.g. a newly launched session B and an
-    /// older session A that receives new output), AgentKit's providers pick the
-    /// most recently modified session (and Claude's also matches folder names by
-    /// loose substring `contains`), whereas TranscriptKit's `discoverSession`
-    /// picks the earliest session created after launch with exact cwd.
+    /// Verifies that the Rust discovery layer resolves the owning session when two
+    /// sessions share one worktree or live in sibling directories:
+    /// - Claude looks up by known assigned `sessionID` + exact directory slug (never picks a sibling worktree).
+    /// - Codex and Cursor pick the earliest session created `>= since` in the exact worktree.
+    /// - Antigravity picks the newly created conversation after `since` rather than an older modified one.
     func testTwoSessionsInOneWorktreeCharacterization() async throws {
         let tempRoot = FileManager.default.temporaryDirectory
             .appendingPathComponent("flotilla-p0-two-sessions-\(UUID().uuidString)", isDirectory: true)
@@ -442,20 +434,18 @@ final class AgentCharacterizationTests: XCTestCase {
         let launchTime = Date(timeIntervalSince1970: 1_780_000_000)
 
         // 1. Claude: older session in `my-app-2` modified more recently than the real session in `app`.
-        // Because ClaudeSessionProvider uses `name.contains(workingDirectory.lastPathComponent)`
-        // and sorts by mtime, `ClaudeSessionProvider` picks the unrelated `my-app-2` session.
-        let claudeBase = tempRoot.appendingPathComponent(".claude", isDirectory: true)
-        let appSlug = claudeBase.appendingPathComponent("projects/-tmp-app", isDirectory: true)
-        let siblingSlug = claudeBase.appendingPathComponent("projects/-tmp-my-app-2", isDirectory: true)
-        try FileManager.default.createDirectory(at: appSlug, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: siblingSlug, withIntermediateDirectories: true)
+        // Rust looks up by assigned sessionID in the exact project folder, rejecting sibling paths.
+        let realSlug = worktree.path.replacingOccurrences(of: "/", with: "-")
+        let siblingSlug = siblingWorktree.path.replacingOccurrences(of: "/", with: "-")
+        let realClaudeFile = tempRoot.appendingPathComponent(".claude/projects/\(realSlug)/real-app-session.jsonl")
+        let siblingClaudeFile = tempRoot.appendingPathComponent(".claude/projects/\(siblingSlug)/sibling-session.jsonl")
+        try FileManager.default.createDirectory(at: realClaudeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: siblingClaudeFile.deletingLastPathComponent(), withIntermediateDirectories: true)
 
-        let realClaudeFile = appSlug.appendingPathComponent("real-app-session.jsonl")
-        try #"{"type":"user","cwd":"\#(worktree.path)","message":{"role":"user","content":"Fix app"}}"#
+        try #"{"type":"ai-title","aiTitle":"Fix app","sessionId":"real-app-session"}"#
             .appending("\n")
             .write(to: realClaudeFile, atomically: true, encoding: .utf8)
-        let siblingClaudeFile = siblingSlug.appendingPathComponent("sibling-session.jsonl")
-        try #"{"type":"user","cwd":"\#(siblingWorktree.path)","message":{"role":"user","content":"Sibling"}}"#
+        try #"{"type":"ai-title","aiTitle":"Sibling","sessionId":"sibling-session"}"#
             .appending("\n")
             .write(to: siblingClaudeFile, atomically: true, encoding: .utf8)
 
@@ -468,13 +458,18 @@ final class AgentCharacterizationTests: XCTestCase {
             ofItemAtPath: siblingClaudeFile.path
         )
 
-        let claudeProvider = ClaudeSessionProvider(claudeBaseURL: claudeBase)
-        let claudeFound = try await claudeProvider.fetchLatestSession(for: worktree, since: launchTime)
-        XCTAssertEqual(claudeFound?.id, "sibling-session", "Documents current ClaudeSessionProvider substring+mtime bug")
+        let claudeFound = RustCoreAgents.discoverSessionMetadataInHome(
+            agent: .claudeCode,
+            knownSessionID: "real-app-session",
+            workingDirectory: worktree,
+            since: launchTime,
+            home: tempRoot
+        )
+        XCTAssertEqual(claudeFound?.id, "real-app-session")
+        XCTAssertEqual(claudeFound?.title, "Fix app")
 
-        // 2. Codex: two rollout files in the same worktree; older thread gets touched after launch,
-        // newer thread created after launch. CodexSessionProvider uses createdAt >= since (earliest),
-        // matching CodexTranscriptCodec.discoverSession.
+        // 2. Codex: two rollout files in the same worktree; older thread touched after launch,
+        // newer thread created after launch. Rust picks the earliest thread created >= since.
         let codexHome = tempRoot.appendingPathComponent(".codex", isDirectory: true)
         let codexSessionsDir = codexHome.appendingPathComponent("sessions/2026/11/30", isDirectory: true)
         try FileManager.default.createDirectory(at: codexSessionsDir, withIntermediateDirectories: true)
@@ -488,21 +483,23 @@ final class AgentCharacterizationTests: XCTestCase {
             .appending("\n")
             .write(to: newerRollout, atomically: true, encoding: .utf8)
 
-        let rolloutLaunch = Date(timeIntervalSince1970: 1_796_033_000) // 2026-11-30T10:03:20Z (approx)
-        let codexCodec = CodexTranscriptCodec(homeDirectory: tempRoot)
-        let codexDiscovered = try codexCodec.discoverSession(
+        let codexFound = RustCoreAgents.discoverSessionMetadataInHome(
+            agent: .codexCLI,
+            knownSessionID: nil,
             workingDirectory: worktree,
-            since: ISO8601DateFormatter().date(from: "2026-11-30T10:02:00Z")!
+            since: ISO8601DateFormatter().date(from: "2026-11-30T10:02:00Z")!,
+            home: tempRoot
         )
-        XCTAssertEqual(codexDiscovered?.sessionID, "22222222-2222-2222-2222-222222222222")
-        _ = rolloutLaunch
+        XCTAssertEqual(codexFound?.id, "22222222-2222-2222-2222-222222222222")
 
         // 3. Cursor: two chats in the same worktree bucket; older chat updated after launch,
-        // newer chat created after launch. CursorSessionProvider picks newest mtime (older chat!),
-        // while CursorTranscriptCodec.discoverSession picks earliest created >= since (newer chat).
+        // newer chat created after launch. Rust picks the chat created >= since.
         let cursorHome = tempRoot.appendingPathComponent(".cursor", isDirectory: true)
         let realWorktreePath = worktree.resolvingSymlinksInPath().path
-        let bucket = cursorHome.appendingPathComponent("chats/\(CursorSessionProvider.chatBucketHash(for: realWorktreePath))", isDirectory: true)
+        let bucketHash = Insecure.MD5.hash(data: Data(realWorktreePath.utf8))
+            .map { String(format: "%02x", $0) }
+            .joined()
+        let bucket = cursorHome.appendingPathComponent("chats/\(bucketHash)", isDirectory: true)
         let oldChatDir = bucket.appendingPathComponent("chat-old", isDirectory: true)
         let newChatDir = bucket.appendingPathComponent("chat-new", isDirectory: true)
         try FileManager.default.createDirectory(at: oldChatDir, withIntermediateDirectories: true)
@@ -516,17 +513,31 @@ final class AgentCharacterizationTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(20)], ofItemAtPath: oldChatDir.path)
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(3)], ofItemAtPath: newChatDir.path)
 
-        let cursorProvider = CursorSessionProvider(cursorHomeURL: cursorHome)
-        let cursorProviderFound = try await cursorProvider.fetchLatestSession(for: worktree, since: launchTime)
-        XCTAssertEqual(cursorProviderFound?.id, "chat-old", "Documents CursorSessionProvider picking older updated chat")
+        let cursorFound = RustCoreAgents.discoverSessionMetadataInHome(
+            agent: .cursorAgent,
+            knownSessionID: nil,
+            workingDirectory: worktree,
+            since: launchTime,
+            home: tempRoot
+        )
+        XCTAssertEqual(cursorFound?.id, "chat-new")
+        XCTAssertEqual(cursorFound?.title, "New chat")
 
-        let cursorCodec = CursorTranscriptCodec(homeDirectory: tempRoot)
-        let cursorCodecFound = try cursorCodec.discoverSession(workingDirectory: worktree, since: launchTime)
-        XCTAssertEqual(cursorCodecFound?.sessionID, "chat-new", "Transcript codec picks the session created after launch")
-
-        // 4. Antigravity: two sessions in the same worktree; older session has transcript modified later,
-        // newer session has folder created after launch.
-        let agyBrain = tempRoot.appendingPathComponent(".gemini/antigravity-cli/brain", isDirectory: true)
+        // 4. Antigravity: two sessions in the same brain; older session has transcript modified later,
+        // newer session has folder created after launch. Rust picks the newer session.
+        let agyRoot = tempRoot.appendingPathComponent(".gemini/antigravity-cli", isDirectory: true)
+        let agyBrain = agyRoot.appendingPathComponent("brain", isDirectory: true)
+        let agyCodec = AntigravityTranscriptCodec(brainDirectory: agyBrain)
+        _ = try await agyCodec.writeNative(
+            [.userMessage(text: "Old session", timestamp: launchTime)],
+            workingDirectory: worktree,
+            sessionID: "conv-old"
+        )
+        _ = try await agyCodec.writeNative(
+            [.userMessage(text: "New session", timestamp: launchTime)],
+            workingDirectory: worktree,
+            sessionID: "conv-new"
+        )
         let oldConv = agyBrain.appendingPathComponent("conv-old/.system_generated/logs", isDirectory: true)
         try FileManager.default.createDirectory(at: oldConv, withIntermediateDirectories: true)
         try FileManager.default.setAttributes([.creationDate: launchTime.addingTimeInterval(-60)], ofItemAtPath: agyBrain.appendingPathComponent("conv-old").path)
@@ -547,8 +558,15 @@ final class AgentCharacterizationTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(30)], ofItemAtPath: agyBrain.appendingPathComponent("conv-old").path)
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(5)], ofItemAtPath: newLog.path)
 
-        let agyProvider = ExperimentalAntigravitySessionProvider(brainURL: agyBrain)
-        let agyFound = try await agyProvider.fetchLatestSession(for: worktree, since: launchTime)
-        XCTAssertEqual(agyFound?.id, "conv-old", "Documents ExperimentalAntigravitySessionProvider picking older modified session")
+        let agyFound = RustCoreAgents.discoverSessionMetadataInHome(
+            agent: .antigravity,
+            knownSessionID: nil,
+            workingDirectory: worktree,
+            since: launchTime,
+            home: tempRoot,
+            antigravityBrainOverride: agyBrain
+        )
+        XCTAssertEqual(agyFound?.id, "conv-new")
+        XCTAssertEqual(agyFound?.title, "New Antigravity Session")
     }
 }

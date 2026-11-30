@@ -1,5 +1,4 @@
 import XCTest
-import AgentKit
 import SessionKit
 @testable import Flotilla
 
@@ -23,7 +22,7 @@ final class AntigravityWorkspaceTrustTests: XCTestCase {
         let workspace = tempDirectory.appendingPathComponent("my-workspace", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
 
-        let modified = try AntigravityWorkspaceTrust.ensureTrusted(
+        let modified = try RustCoreAgents.ensureAntigravityWorkspaceTrusted(
             workspace: workspace,
             settingsURL: settingsURL
         )
@@ -43,13 +42,13 @@ final class AntigravityWorkspaceTrustTests: XCTestCase {
         let workspace = tempDirectory.appendingPathComponent("my-workspace", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
 
-        let first = try AntigravityWorkspaceTrust.ensureTrusted(
+        let first = try RustCoreAgents.ensureAntigravityWorkspaceTrusted(
             workspace: workspace,
             settingsURL: settingsURL
         )
         XCTAssertTrue(first)
 
-        let second = try AntigravityWorkspaceTrust.ensureTrusted(
+        let second = try RustCoreAgents.ensureAntigravityWorkspaceTrusted(
             workspace: workspace,
             settingsURL: settingsURL
         )
@@ -77,7 +76,7 @@ final class AntigravityWorkspaceTrustTests: XCTestCase {
         try initialData.write(to: settingsURL)
 
         let workspace = tempDirectory.appendingPathComponent("new-project", isDirectory: true)
-        let modified = try AntigravityWorkspaceTrust.ensureTrusted(
+        let modified = try RustCoreAgents.ensureAntigravityWorkspaceTrusted(
             workspace: workspace,
             settingsURL: settingsURL
         )
@@ -108,7 +107,7 @@ final class AntigravityWorkspaceTrustTests: XCTestCase {
 
         let workspace = tempDirectory.appendingPathComponent("new-project", isDirectory: true)
         XCTAssertThrowsError(
-            try AntigravityWorkspaceTrust.ensureTrusted(
+            try RustCoreAgents.ensureAntigravityWorkspaceTrusted(
                 workspace: workspace,
                 settingsURL: settingsURL
             )
@@ -118,7 +117,7 @@ final class AntigravityWorkspaceTrustTests: XCTestCase {
 
     func testCandidatePathsNormalizesTrailingSlashes() {
         let urlWithSlash = URL(fileURLWithPath: "/path/to/project/")
-        let candidates = AntigravityWorkspaceTrust.candidatePaths(for: urlWithSlash)
+        let candidates = RustCoreAgents.antigravityCandidatePaths(for: urlWithSlash)
         for candidate in candidates {
             XCTAssertFalse(candidate.hasSuffix("/"), "Candidate paths should not have trailing slashes")
         }

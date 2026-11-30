@@ -113,7 +113,7 @@ public enum AppearanceMode: String, Codable, CaseIterable, Sendable {
 }
 
 /// The OpenCode plan the user subscribes to. Determines which provider's
-/// models are listed when creating a session: AgentKit enumerates them with
+/// models are listed when creating a session: `flotilla-core` enumerates them with
 /// `opencode models <providerID>`. `.none` keeps the built-in static list.
 public enum OpenCodeSubscription: String, Codable, CaseIterable, Sendable, Identifiable {
     case none

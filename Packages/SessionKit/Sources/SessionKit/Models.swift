@@ -47,8 +47,8 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
 /// `max` and has no `minimal`/`ultra`, while Codex's `model_reasoning_effort`
 /// accepts the full set but restricts it further *per model*. `AgentEffort` is
 /// therefore only the vocabulary — availability comes from
-/// `AgentKit.AgentEffortCatalog`, and the human-facing name for a level is
-/// agent-specific (`AgentEffortCatalog.label(for:agent:)`); `displayName` is
+/// `FlotillaCore.CoreEffortCatalog`, and the human-facing name for a level is
+/// agent-specific (`CoreEffortCatalog.label(for:agent:)`); `displayName` is
 /// the neutral fallback used for persisted values and accessibility.
 public enum AgentEffort: String, Codable, CaseIterable, Sendable, Identifiable {
     case minimal

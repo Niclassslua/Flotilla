@@ -1,7 +1,8 @@
 import XCTest
 import ProcessKit
-import AgentKit
+import SessionKit
 import SettingsKit
+@testable import Flotilla
 
 final class SystemPTYProcessTests: XCTestCase {
     /// Smoke test against the real PTY implementation: spawns /bin/echo and
@@ -57,13 +58,13 @@ final class SystemPTYProcessTests: XCTestCase {
     /// apps (Finder, Xcode's debugger) inherit `TERM=dumb` from launchd, and
     /// left untouched that reaches the agent CLI's real environment, whose
     /// color-support detection sees `dumb` and disables all color output.
-    /// This exercises the full pipeline `CLIAgentProvider.launchPlan` feeds
+    /// This exercises the full pipeline `RustCoreAgents.launchPlan` feeds
     /// `SessionProcessManager.start` with — a real PTY spawning a real
-    /// subprocess — rather than asserting on `AgentLaunchPlan` in isolation.
+    /// subprocess — rather than asserting on `RustLaunchPlan` in isolation.
     func testAgentLaunchPlanEnvironmentReachesRealSubprocessWithUsableTerm() async throws {
-        let plan = CLIAgentProvider(kind: .claudeCode, binaryName: "claude").launchPlan(
+        let plan = RustCoreAgents.launchPlan(
+            agent: .claudeCode,
             goal: nil,
-            settings: AppSettings(),
             baseEnvironment: ["TERM": "dumb", "PATH": ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"]
         )
 

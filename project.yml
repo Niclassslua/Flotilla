@@ -20,8 +20,6 @@ packages:
     path: Packages/ProcessKit
   GitKit:
     path: Packages/GitKit
-  AgentKit:
-    path: Packages/AgentKit
   HooksKit:
     path: Packages/HooksKit
   TerminalKit:
@@ -102,7 +100,6 @@ targets:
       - package: SessionKit
       - package: ProcessKit
       - package: GitKit
-      - package: AgentKit
       - package: HooksKit
       - package: TerminalKit
       - package: PersistenceKit
@@ -145,7 +142,6 @@ targets:
       - package: SessionKit
       - package: ProcessKit
       - package: GitKit
-      - package: AgentKit
       - package: HooksKit
       - package: TerminalKit
       - package: PersistenceKit
@@ -276,7 +272,6 @@ targets:
       - package: SessionKit
       - package: ProcessKit
       - package: GitKit
-      - package: AgentKit
       - package: HooksKit
       - package: TerminalKit
       - package: PersistenceKit

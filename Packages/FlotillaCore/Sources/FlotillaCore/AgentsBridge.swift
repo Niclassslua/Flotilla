@@ -201,6 +201,54 @@ public enum CoreAgents {
         }
         return (found.title, found.isCustomTitle)
     }
+
+    public static func discoverSessionMetadataInHome(
+        agent: SessionKit.AgentKind,
+        knownSessionID: String?,
+        workingDirectory: URL,
+        since: Date?,
+        home: URL,
+        antigravityBrainOverride: URL? = nil,
+        allowCLI: Bool = false
+    ) -> CoreDiscoveredSessionMeta? {
+        guard let found = FlotillaCore.discoverSessionMetadataInHome(
+            agent: FlotillaCore.AgentKind(agent),
+            knownSessionId: knownSessionID,
+            workingDirectory: workingDirectory.path,
+            sinceUnixSeconds: since?.timeIntervalSince1970 ?? 0,
+            home: home.path,
+            antigravityBrainOverride: antigravityBrainOverride?.path,
+            allowCli: allowCLI
+        ) else {
+            return nil
+        }
+        return CoreDiscoveredSessionMeta(
+            id: found.id,
+            title: found.title,
+            isCustomTitle: found.isCustomTitle
+        )
+    }
+
+    public static func sessionTitleInHome(
+        for agent: SessionKit.AgentKind,
+        sessionID: String,
+        workingDirectory: URL,
+        home: URL,
+        antigravityBrainOverride: URL? = nil,
+        allowCLI: Bool = false
+    ) -> (title: String, isCustomTitle: Bool)? {
+        guard let found = FlotillaCore.sessionTitleForIdInHome(
+            agent: FlotillaCore.AgentKind(agent),
+            sessionId: sessionID,
+            workingDirectory: workingDirectory.path,
+            home: home.path,
+            antigravityBrainOverride: antigravityBrainOverride?.path,
+            allowCli: allowCLI
+        ) else {
+            return nil
+        }
+        return (found.title, found.isCustomTitle)
+    }
 }
 
 public struct CoreDiscoveredSessionMeta: Sendable, Equatable {
@@ -499,6 +547,79 @@ public enum CoreModelCatalog {
             openCodeSubscription: openCodeSubscription.toCore(),
             timeoutMs: timeoutMilliseconds
         ).map(CoreModelFamily.fromCore)
+    }
+
+    public static func fetchProfiles(
+        for agent: SessionKit.AgentKind,
+        openCodeSubscription: CoreOpenCodeSubscription = .none,
+        timeoutMilliseconds: UInt64 = 6_000,
+        runner: CoreAgentCommandRunner
+    ) -> [CoreAgentModelProfile] {
+        FlotillaCore.fetchModelProfilesWithRunner(
+            agent: FlotillaCore.AgentKind(agent),
+            openCodeSubscription: openCodeSubscription.toCore(),
+            timeoutMs: timeoutMilliseconds,
+            runner: RunnerAdapter(runner: runner)
+        ).map(CoreAgentModelProfile.fromCore)
+    }
+
+    public static func fetchFamilies(
+        for agent: SessionKit.AgentKind,
+        openCodeSubscription: CoreOpenCodeSubscription = .none,
+        timeoutMilliseconds: UInt64 = 6_000,
+        runner: CoreAgentCommandRunner
+    ) -> [CoreModelFamily] {
+        FlotillaCore.fetchModelFamiliesWithRunner(
+            agent: FlotillaCore.AgentKind(agent),
+            openCodeSubscription: openCodeSubscription.toCore(),
+            timeoutMs: timeoutMilliseconds,
+            runner: RunnerAdapter(runner: runner)
+        ).map(CoreModelFamily.fromCore)
+    }
+}
+
+public struct CoreAgentCommandResult: Sendable, Equatable {
+    public let exitCode: Int32
+    public let stdout: String
+    public let stderr: String
+
+    public init(exitCode: Int32, stdout: String, stderr: String) {
+        self.exitCode = exitCode
+        self.stdout = stdout
+        self.stderr = stderr
+    }
+}
+
+public protocol CoreAgentCommandRunner: AnyObject, Sendable {
+    func locate(binary: String) -> String?
+    func run(executable: String, arguments: [String], input: Data?, timeoutMilliseconds: UInt64) -> CoreAgentCommandResult?
+}
+
+private final class RunnerAdapter: FlotillaCore.AgentCommandRunner {
+    private let runner: CoreAgentCommandRunner
+
+    init(runner: CoreAgentCommandRunner) {
+        self.runner = runner
+    }
+
+    func locate(binary: String) -> String? {
+        runner.locate(binary: binary)
+    }
+
+    func run(executable: String, arguments: [String], input: Data?, timeoutMs: UInt64) -> FlotillaCore.AgentCommandResult? {
+        guard let result = runner.run(
+            executable: executable,
+            arguments: arguments,
+            input: input,
+            timeoutMilliseconds: timeoutMs
+        ) else {
+            return nil
+        }
+        return FlotillaCore.AgentCommandResult(
+            exitCode: result.exitCode,
+            stdout: result.stdout,
+            stderr: result.stderr
+        )
     }
 }
 
