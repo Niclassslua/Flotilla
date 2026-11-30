@@ -54,9 +54,9 @@ impl AgentKind {
         }
     }
 
-    /// Whether the CLI accepts a reasoning-effort setting at all.
+    /// Whether the CLI accepts a reasoning-effort setting at all, derived from the descriptor.
     pub fn supports_effort_selection(self) -> bool {
-        !matches!(self, AgentKind::OpenCode)
+        crate::agents::agent_descriptor(self).supports_effort()
     }
 
     /// Effort is written into the model slug rather than passed as a flag.
