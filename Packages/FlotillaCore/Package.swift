@@ -12,11 +12,13 @@ let package = Package(
         .library(name: "FlotillaCore", targets: ["FlotillaCore"])
     ],
     dependencies: [
-        .package(path: "../SessionKit")
+        .package(path: "../SessionKit"),
+        // Test-only: parity tests compare the Rust ports against the Swift originals.
+        .package(path: "../HooksKit"),
     ],
     targets: [
         .binaryTarget(name: "FlotillaCoreFFI", path: "FlotillaCoreFFI.xcframework"),
         .target(name: "FlotillaCore", dependencies: ["FlotillaCoreFFI", "SessionKit"]),
-        .testTarget(name: "FlotillaCoreTests", dependencies: ["FlotillaCore", "SessionKit"]),
+        .testTarget(name: "FlotillaCoreTests", dependencies: ["FlotillaCore", "SessionKit", "HooksKit"]),
     ]
 )
