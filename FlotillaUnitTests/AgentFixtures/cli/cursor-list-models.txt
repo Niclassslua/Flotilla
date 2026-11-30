@@ -1,0 +1,19 @@
+Available models
+
+auto - Auto (default)
+grok-4.7-low - Grok 4.7  Low
+grok-4.7-medium - Grok 4.7  Medium
+grok-4.7-high - Grok 4.7  High
+grok-4.7-high-fast - Grok 4.7  High Fast
+grok-4.7-xhigh - Grok 4.7  Extra High
+composer-2.5 - Composer 2.5
+composer-2.5-fast - Composer 2.5 Fast
+claude-opus-5-thinking-high - Claude Opus 5 1M Thinking
+claude-opus-5-high - Claude Opus 5 1M
+gpt-5.3-codex-low - Codex 5.3 Low
+gpt-5.3-codex-low-fast - Codex 5.3 Low Fast
+gpt-5.3-codex - Codex 5.3
+gpt-5.3-codex-high - Codex 5.3 High
+gpt-5.5-none - GPT-5.5 1M None
+gpt-5.5-medium - GPT-5.5 1M
+gpt-5.5-extra-high - GPT-5.5 1M Extra High

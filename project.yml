@@ -269,6 +269,7 @@ targets:
         # resources the repeated names (manifest.json, stop.json) collide.
         excludes:
           - "ProviderFixtures/**"
+          - "AgentFixtures/**"
     dependencies:
       - target: Flotilla
       - package: DesignSystem
