@@ -3,6 +3,7 @@
 //! see their doc comments for why each marker exists.
 
 use crate::domain::{AgentKind, SessionStatus, SessionWaitingReason};
+use crate::swift_compat::{lines, non_empty_lines, trim_ws};
 
 /// Twin of `SessionStatusObservation` (screen-produced fields only).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,18 +145,9 @@ fn quoted(marker: &str) -> String {
     format!("\"{marker}\"")
 }
 
-/// Swift's `CharacterSet.whitespaces`: tab plus Unicode space separators (Zs).
-fn is_swift_whitespace(c: char) -> bool {
-    matches!(c, '\t' | ' ' | '\u{A0}' | '\u{1680}' | '\u{2000}'..='\u{200A}' | '\u{202F}' | '\u{205F}' | '\u{3000}')
-}
-
-fn trim_ws(s: &str) -> &str {
-    s.trim_matches(is_swift_whitespace)
-}
-
 /// The bottom `max` non-empty (trimmed) lines.
 fn tail_of(screen: &str, max: usize) -> String {
-    let lines: Vec<&str> = screen.split('\n').map(trim_ws).filter(|l| !l.is_empty()).collect();
+    let lines: Vec<&str> = lines(screen).into_iter().map(trim_ws).filter(|l| !l.is_empty()).collect();
     lines[lines.len().saturating_sub(max)..].join("\n")
 }
 
@@ -164,14 +156,14 @@ fn tail(screen: &str, max: usize) -> String {
 }
 
 fn shows_claude_thinking_spinner(tail: &str) -> bool {
-    tail.split('\n').filter(|l| !l.is_empty()).any(|line| {
+    non_empty_lines(tail).into_iter().any(|line| {
         let lowered = line.to_lowercase();
         lowered.contains("thought for") && (line.contains('✻') || line.contains('…') || lowered.contains("..."))
     })
 }
 
 fn has_composer_with_transcript(tail: &str) -> bool {
-    let lines: Vec<&str> = tail.split('\n').filter(|l| !l.is_empty()).map(trim_ws).collect();
+    let lines: Vec<&str> = non_empty_lines(tail).into_iter().map(trim_ws).collect();
     if lines.len() < 2 {
         return false;
     }
@@ -196,7 +188,7 @@ fn is_transcript_line(line: &str) -> bool {
 fn shows_choice_list(tail: &str) -> bool {
     let mut options = 0;
     let mut selected = false;
-    for line in tail.split('\n').filter(|l| !l.is_empty()) {
+    for line in non_empty_lines(tail) {
         if let Some(is_selected) = numbered_option_is_selected(line) {
             options += 1;
             selected |= is_selected;
