@@ -142,7 +142,7 @@ See [`AGENTS.md`](AGENTS.md) for the full architecture reference, package layout
 
 ## Project structure
 
-Flotilla is a SwiftUI app backed by 11 local Swift packages (`Packages/`) split along protocol boundaries — `SessionKit`, `GitKit`, `PersistenceKit`, `TerminalKit`, `AgentKit`, `HooksKit`, `TranscriptKit`, `CompanionKit`, `DesignSystem`, `SettingsKit`, and `ProcessKit`. The iOS companion (`FlotillaCompanion`) shares several of these with the Mac app. See [`AGENTS.md`](AGENTS.md#project-structure) for the full breakdown.
+Flotilla is a SwiftUI app backed by a Rust core (`core/flotilla-core`) and 11 local Swift packages (`Packages/`) split along protocol boundaries — `FlotillaCore`, `SessionKit`, `GitKit`, `PersistenceKit`, `TerminalKit`, `HooksKit`, `TranscriptKit`, `CompanionKit`, `DesignSystem`, `SettingsKit`, and `ProcessKit`. The iOS companion (`FlotillaCompanion`) shares several of these with the Mac app. See [`AGENTS.md`](AGENTS.md#project-structure) for the full breakdown.
 
 ## Documentation
 

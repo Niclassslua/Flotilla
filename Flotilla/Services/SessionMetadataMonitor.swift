@@ -81,14 +81,15 @@ final class SessionMetadataMonitor {
             let knownID = session.agentSessionID
             let workingDirectory = session.workingDirectory
             let since = session.createdAt
-            guard let found = await Task.detached(priority: .utility) {
+            let found = await Task.detached(priority: .utility) {
                 RustCoreAgents.discoverSessionMetadata(
                     agent: agent,
                     knownSessionID: knownID,
                     workingDirectory: workingDirectory,
                     since: since
                 )
-            }.value else {
+            }.value
+            guard let found else {
                 discoveryLogger.debug("discovery path=none agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public)")
                 return nil
             }

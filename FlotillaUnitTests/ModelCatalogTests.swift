@@ -1,33 +1,38 @@
 import XCTest
 import SessionKit
-import AgentKit
-import ProcessKit
+@testable import Flotilla
 
-private struct FixedLocator: ExecutableLocating {
-    let url: URL?
-    func locate(_ name: String) -> URL? { url }
-}
-
-private struct MockRunnerError: Error, Sendable {}
-
-private struct MockCommandRunner: CommandRunning {
+private final class MockCoreRunner: RustAgentCommandRunner, @unchecked Sendable {
     enum Outcome: Sendable {
-        case success(CommandResult)
+        case success(RustAgentCommandResult)
         case failure
     }
 
-    let outcome: Outcome
+    let locatedPath: String?
+    let handler: @Sendable ([String]) -> Outcome
 
-    func run(_ arguments: [String], executable: URL, workingDirectory: URL) async throws -> CommandResult {
-        switch outcome {
+    init(locatedPath: String? = nil, outcome: Outcome) {
+        self.locatedPath = locatedPath
+        self.handler = { _ in outcome }
+    }
+
+    init(locatedPath: String?, handler: @escaping @Sendable ([String]) -> Outcome) {
+        self.locatedPath = locatedPath
+        self.handler = handler
+    }
+
+    func locate(binary: String) -> String? { locatedPath }
+
+    func run(executable: String, arguments: [String], input: Data?, timeoutMilliseconds: UInt64) -> RustAgentCommandResult? {
+        switch handler(arguments) {
         case .success(let result): return result
-        case .failure: throw MockRunnerError()
+        case .failure: return nil
         }
     }
 }
 
 final class ModelCatalogTests: XCTestCase {
-    func testFetchModelsParsesCodexCatalogFilteringHiddenAndSortingByPriority() async {
+    func testFetchModelsParsesCodexCatalogFilteringHiddenAndSortingByPriority() {
         let json = """
         {"models":[
           {"slug":"gpt-5.4","visibility":"list","priority":16},
@@ -35,45 +40,45 @@ final class ModelCatalogTests: XCTestCase {
           {"slug":"gpt-5.6-sol","visibility":"list","priority":1}
         ]}
         """
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/codex")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 0, stdout: json, stderr: "")))
+        let runner = MockCoreRunner(
+            locatedPath: "/usr/local/bin/codex",
+            outcome: .success(RustAgentCommandResult(exitCode: 0, stdout: json, stderr: ""))
         )
 
-        let models = await fetcher.fetchModels(for: .codexCLI)
+        let models = RustCoreModelCatalog.fetchProfiles(for: .codexCLI, runner: runner).map(\.slug)
 
         XCTAssertEqual(models, ["gpt-5.6-sol", "gpt-5.4"])
     }
 
-    func testFetchModelsFallsBackOnAllFailureModes() async {
+    func testFetchModelsFallsBackOnAllFailureModes() {
         // Mode 1: CLI binary not found
-        let notFoundFetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: nil),
-            runner: MockCommandRunner(outcome: .failure)
+        let notFound = MockCoreRunner(locatedPath: nil, outcome: .failure)
+        XCTAssertEqual(
+            RustCoreModelCatalog.fetchProfiles(for: .claudeCode, runner: notFound).map(\.slug),
+            RustCoreModelCatalog.staticFallback(for: .claudeCode)
         )
-        let fallbackNotFound = await notFoundFetcher.fetchModels(for: .claudeCode)
-        XCTAssertEqual(fallbackNotFound, ModelCatalog.staticFallback(for: .claudeCode))
 
-        // Mode 2: Command runner throws
-        let throwingFetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/claude")),
-            runner: MockCommandRunner(outcome: .failure)
+        // Mode 2: Command runner fails/returns nil
+        let failing = MockCoreRunner(locatedPath: "/usr/local/bin/claude", outcome: .failure)
+        XCTAssertEqual(
+            RustCoreModelCatalog.fetchProfiles(for: .claudeCode, runner: failing).map(\.slug),
+            RustCoreModelCatalog.staticFallback(for: .claudeCode)
         )
-        let fallbackThrowing = await throwingFetcher.fetchModels(for: .claudeCode)
-        XCTAssertEqual(fallbackThrowing, ModelCatalog.staticFallback(for: .claudeCode))
 
         // Mode 3: Non-zero exit code
-        let nonZeroFetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/codex")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 1, stdout: "", stderr: "boom")))
+        let nonZero = MockCoreRunner(
+            locatedPath: "/usr/local/bin/codex",
+            outcome: .success(RustAgentCommandResult(exitCode: 1, stdout: "", stderr: "boom"))
         )
-        let fallbackNonZero = await nonZeroFetcher.fetchModels(for: .codexCLI)
-        XCTAssertEqual(fallbackNonZero, ModelCatalog.staticFallback(for: .codexCLI))
+        XCTAssertEqual(
+            RustCoreModelCatalog.fetchProfiles(for: .codexCLI, runner: nonZero).map(\.slug),
+            RustCoreModelCatalog.staticFallback(for: .codexCLI)
+        )
     }
 
     // MARK: - Per-agent / per-model effort levels
 
-    func testCodexProfilesCarryPerModelReasoningLevelsAndDefault() async {
+    func testCodexProfilesCarryPerModelReasoningLevelsAndDefault() {
         let json = """
         {"models":[
           {"slug":"gpt-5.6-sol","visibility":"list","priority":1,"default_reasoning_level":"low",
@@ -91,12 +96,12 @@ final class ModelCatalogTests: XCTestCase {
            ]}
         ]}
         """
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/codex")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 0, stdout: json, stderr: "")))
+        let runner = MockCoreRunner(
+            locatedPath: "/usr/local/bin/codex",
+            outcome: .success(RustAgentCommandResult(exitCode: 0, stdout: json, stderr: ""))
         )
 
-        let profiles = await fetcher.fetchProfiles(for: .codexCLI)
+        let profiles = RustCoreModelCatalog.fetchProfiles(for: .codexCLI, runner: runner)
 
         XCTAssertEqual(profiles.map(\.slug), ["gpt-5.6-sol", "gpt-5.4"])
         // The unknown "sideways" level is dropped rather than guessed at.
@@ -117,13 +122,13 @@ final class ModelCatalogTests: XCTestCase {
     {"type":"control_response","response":{"subtype":"success","request_id":"r1","response":{"models":[{"value":"default","displayName":"Default (recommended)","description":"Sonnet 5.5","supportsEffort":true,"supportedEffortLevels":["low","medium","high"]},{"value":"opus","displayName":"Opus 5.5","description":"For complex work","supportsEffort":true,"supportedEffortLevels":["max","low","turbo","medium","high","xhigh"]},{"value":"claude-haiku-4-5-20251001","displayName":"Haiku 4.5","description":"Fastest for quick answers"},{"value":"claude-opus-4-6","displayName":"Opus 4.6","description":"Best for everyday, complex tasks","supportsEffort":true,"supportedEffortLevels":["low","medium","high","max"]}]}}}
     """
 
-    func testClaudeProfilesComeFromTheInitializeControlResponse() async {
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/claude")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 0, stdout: Self.claudeInitializeOutput, stderr: "")))
+    func testClaudeProfilesComeFromTheInitializeControlResponse() {
+        let runner = MockCoreRunner(
+            locatedPath: "/usr/local/bin/claude",
+            outcome: .success(RustAgentCommandResult(exitCode: 0, stdout: Self.claudeInitializeOutput, stderr: ""))
         )
 
-        let profiles = await fetcher.fetchProfiles(for: .claudeCode)
+        let profiles = RustCoreModelCatalog.fetchProfiles(for: .claudeCode, runner: runner)
 
         // `default` is dropped: the picker's empty slug already means "let Claude choose".
         XCTAssertEqual(profiles.map(\.slug), ["opus", "claude-haiku-4-5-20251001", "claude-opus-4-6"])
@@ -137,33 +142,33 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertEqual(profiles[2].effortOptions.map(\.level), [.low, .medium, .high, .max])
     }
 
-    func testClaudeFallsBackToStaticProfilesWhenInitializeYieldsNoModels() async {
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/claude")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 0, stdout: "{\"type\":\"system\"}", stderr: "")))
+    func testClaudeFallsBackToStaticProfilesWhenInitializeYieldsNoModels() {
+        let runner = MockCoreRunner(
+            locatedPath: "/usr/local/bin/claude",
+            outcome: .success(RustAgentCommandResult(exitCode: 0, stdout: "{\"type\":\"system\"}", stderr: ""))
         )
 
-        let models = await fetcher.fetchModels(for: .claudeCode)
+        let models = RustCoreModelCatalog.fetchProfiles(for: .claudeCode, runner: runner).map(\.slug)
 
-        XCTAssertEqual(models, ModelCatalog.staticFallback(for: .claudeCode))
+        XCTAssertEqual(models, RustCoreModelCatalog.staticFallback(for: .claudeCode))
     }
 
     func testEffortOptionsForAnUnpinnedModelOfferOnlyWhatEveryModelAccepts() {
         let profiles = [
-            AgentModelProfile(slug: "deep", effortOptions: [
-                AgentEffortOption(level: .low, label: "Low", summary: "fast"),
-                AgentEffortOption(level: .high, label: "High", summary: "deep"),
-                AgentEffortOption(level: .ultra, label: "Ultra", summary: "deepest", isModelDefault: true),
+            RustAgentModelProfile(slug: "deep", effortOptions: [
+                RustAgentEffortOption(level: .low, label: "Low", summary: "fast"),
+                RustAgentEffortOption(level: .high, label: "High", summary: "deep"),
+                RustAgentEffortOption(level: .ultra, label: "Ultra", summary: "deepest", isModelDefault: true),
             ]),
-            AgentModelProfile(slug: "shallow", effortOptions: [
-                AgentEffortOption(level: .low, label: "Low", summary: "fast"),
-                AgentEffortOption(level: .high, label: "High", summary: "deep"),
+            RustAgentModelProfile(slug: "shallow", effortOptions: [
+                RustAgentEffortOption(level: .low, label: "Low", summary: "fast"),
+                RustAgentEffortOption(level: .high, label: "High", summary: "deep"),
             ]),
         ]
 
-        let pinned = AgentEffortCatalog.options(for: .codexCLI, model: "deep", profiles: profiles)
-        let unpinned = AgentEffortCatalog.options(for: .codexCLI, model: "", profiles: profiles)
-        let custom = AgentEffortCatalog.options(for: .codexCLI, model: "some-private-slug", profiles: profiles)
+        let pinned = RustCoreEffortCatalog.options(for: .codexCLI, model: "deep", profiles: profiles)
+        let unpinned = RustCoreEffortCatalog.options(for: .codexCLI, model: "", profiles: profiles)
+        let custom = RustCoreEffortCatalog.options(for: .codexCLI, model: "some-private-slug", profiles: profiles)
 
         XCTAssertEqual(pinned.map(\.level), [.low, .high, .ultra])
         XCTAssertEqual(pinned.last?.isModelDefault, true)
@@ -175,22 +180,22 @@ final class ModelCatalogTests: XCTestCase {
     }
 
     func testEffortOptionsClampAndAgentSupport() {
-        let options = AgentEffortCatalog.options(for: .claudeCode, model: "opus", profiles: [])
-        XCTAssertEqual(options.map(\.level), AgentEffortCatalog.supportedLevels(for: .claudeCode))
+        let options = RustCoreEffortCatalog.options(for: .claudeCode, model: "opus", profiles: [])
+        XCTAssertEqual(options.map(\.level), RustCoreEffortCatalog.supportedLevels(for: .claudeCode))
 
-        XCTAssertFalse(AgentEffortCatalog.supports(.ultra, agent: .claudeCode))
-        XCTAssertFalse(AgentEffortCatalog.supports(.minimal, agent: .claudeCode))
-        XCTAssertTrue(AgentEffortCatalog.supports(.max, agent: .claudeCode))
-        XCTAssertTrue(AgentEffortCatalog.supports(.ultra, agent: .codexCLI))
+        XCTAssertFalse(RustCoreEffortCatalog.supports(.ultra, agent: .claudeCode))
+        XCTAssertFalse(RustCoreEffortCatalog.supports(.minimal, agent: .claudeCode))
+        XCTAssertTrue(RustCoreEffortCatalog.supports(.max, agent: .claudeCode))
+        XCTAssertTrue(RustCoreEffortCatalog.supports(.ultra, agent: .codexCLI))
 
-        let staticOptions = AgentEffortCatalog.staticOptions(for: .claudeCode)
-        XCTAssertEqual(AgentEffortCatalog.clamp(.ultra, to: staticOptions), .max)
-        XCTAssertEqual(AgentEffortCatalog.clamp(.high, to: staticOptions), .high)
-        XCTAssertNil(AgentEffortCatalog.clamp(.high, to: []))
+        let staticOptions = RustCoreEffortCatalog.staticOptions(for: .claudeCode)
+        XCTAssertEqual(RustCoreEffortCatalog.clamp(.ultra, to: staticOptions), .max)
+        XCTAssertEqual(RustCoreEffortCatalog.clamp(.high, to: staticOptions), .high)
+        XCTAssertNil(RustCoreEffortCatalog.clamp(.high, to: []))
     }
 
     func testStaticFallbackProfilesNarrowKnownCodexModels() {
-        let profiles = ModelCatalog.staticFallbackProfiles(for: .codexCLI)
+        let profiles = RustCoreModelCatalog.staticFallbackProfiles(for: .codexCLI)
 
         let sol = profiles.first { $0.slug == "gpt-5.6-sol" }
         let legacy = profiles.first { $0.slug == "gpt-5.4" }
@@ -198,41 +203,33 @@ final class ModelCatalogTests: XCTestCase {
         XCTAssertEqual(legacy?.effortOptions.map(\.level), [.low, .medium, .high, .xhigh])
     }
 
-    func testOpenCodeAlwaysUsesStaticFallbackSinceThereIsNoEnumerationCommand() async {
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/opencode")),
-            runner: MockCommandRunner(outcome: .failure)
-        )
+    func testOpenCodeFallsBackToStaticProfilesWhenListingFails() {
+        let runner = MockCoreRunner(locatedPath: "/usr/local/bin/opencode", outcome: .failure)
 
-        let models = await fetcher.fetchModels(for: .openCode)
+        let models = RustCoreModelCatalog.fetchProfiles(for: .openCode, runner: runner).map(\.slug)
 
-        XCTAssertEqual(models, ModelCatalog.staticFallback(for: .openCode))
+        XCTAssertEqual(models, RustCoreModelCatalog.staticFallback(for: .openCode))
     }
-    func testOpenCodePlainSlugListingAlsoGetsDisplayNamesFromTheStaticTable() async {
-        struct PlainListingRunner: CommandRunning {
-            func run(_ arguments: [String], executable: URL, workingDirectory: URL) async throws -> CommandResult {
-                guard !arguments.contains("--verbose") else { throw MockRunnerError() }
-                return CommandResult(exitCode: 0, stdout: "opencode/big-pickle\n", stderr: "")
-            }
+
+    func testOpenCodePlainSlugListingAlsoGetsDisplayNamesFromTheStaticTable() {
+        let runner = MockCoreRunner(locatedPath: "/usr/local/bin/opencode") { arguments in
+            guard !arguments.contains("--verbose") else { return .failure }
+            return .success(RustAgentCommandResult(exitCode: 0, stdout: "opencode/big-pickle\n", stderr: ""))
         }
 
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/opencode")),
-            runner: PlainListingRunner()
-        )
-
-        let profiles = await fetcher.fetchProfiles(for: .openCode, openCodeSubscription: .go)
+        let profiles = RustCoreModelCatalog.fetchProfiles(for: .openCode, openCodeSubscription: .go, runner: runner)
 
         XCTAssertEqual(profiles.map(\.slug), ["opencode/big-pickle"])
         XCTAssertEqual(profiles.map(\.displayName), ["Big Pickle"])
     }
-   func testAntigravityEffortParsingFromHelpOutput() {
+
+    func testAntigravityEffortParsingFromHelpOutput() {
         let helpOutput = """
         Usage of agy:
           --effort                        Reasoning effort for the current CLI session (low|medium|high)
           --model                         Model for the current CLI session
         """
-        let levels = ModelCatalogFetcher.parseAntigravityEffortLevels(helpOutput)
+        let levels = RustCoreModelCatalog.parseAntigravityEffortLevels(helpOutput)
         XCTAssertEqual(levels, [.low, .medium, .high])
     }
 
@@ -247,14 +244,14 @@ final class ModelCatalogTests: XCTestCase {
           claude-opus-4-6-thinking  Claude Opus 4.6 (Thinking)
           gpt-oss-120b-medium       GPT-OSS 120B (Medium)
         """
-        let entries = ModelCatalogFetcher.parseAntigravityModelEntries(output)
+        let entries = RustCoreModelCatalog.parseAntigravityModelEntries(output)
         XCTAssertEqual(entries.count, 7)
         XCTAssertEqual(entries[0].slug, "gemini-3.7-flash-high")
         XCTAssertEqual(entries[0].displayName, "Gemini 3.7 Flash (High)")
         XCTAssertEqual(entries[4].slug, "claude-sonnet-4-6")
         XCTAssertEqual(entries[4].displayName, "Claude Sonnet 4.6 (Thinking)")
 
-        let slugs = ModelCatalogFetcher.parseAntigravityModelList(output)
+        let slugs = entries.map(\.slug)
         XCTAssertEqual(slugs, [
             "gemini-3.7-flash-high",
             "gemini-3.7-flash-medium",
@@ -271,7 +268,7 @@ final class ModelCatalogTests: XCTestCase {
     func testAntigravityGroupingCollapsesVariantsAndStripsDisplayEffort() {
         // Effort-suffixed slugs collapse into one group.
         do {
-            let groups = ModelCatalog.groupAntigravityModels([
+            let groups = RustCoreModelCatalog.groupAntigravityModels([
                 ("gemini-3.7-flash-high", "Gemini 3.7 Flash (High)"),
                 ("gemini-3.7-flash-medium", "Gemini 3.7 Flash (Medium)"),
                 ("gemini-3.7-flash-low", "Gemini 3.7 Flash (Low)"),
@@ -290,7 +287,7 @@ final class ModelCatalogTests: XCTestCase {
 
         // Unsuffixed sole slug vs single-key medium variant.
         do {
-            let groups = ModelCatalog.groupAntigravityModels([
+            let groups = RustCoreModelCatalog.groupAntigravityModels([
                 ("claude-sonnet-4-6", "Claude Sonnet 4.6 (Thinking)"),
                 ("gpt-oss-120b-medium", "GPT-OSS 120B (Medium)"),
             ])
@@ -306,7 +303,7 @@ final class ModelCatalogTests: XCTestCase {
 
         // Display-name effort stripped even without a slug suffix.
         do {
-            let groups = ModelCatalog.groupAntigravityModels([
+            let groups = RustCoreModelCatalog.groupAntigravityModels([
                 ("gemini-3-flash-native", "Gemini 3 Flash Native (high)"),
             ])
             let group = groups.first { $0.baseSlug == "gemini-3-flash-native" }
@@ -317,7 +314,7 @@ final class ModelCatalogTests: XCTestCase {
 
         // Case-insensitive display effort stripping.
         do {
-            let groups = ModelCatalog.groupAntigravityModels([
+            let groups = RustCoreModelCatalog.groupAntigravityModels([
                 ("gemini-3.7-flash-high", "Gemini 3.7 Flash (high)"),
                 ("gemini-3.7-flash-medium", "Gemini 3.7 Flash (MEDIUM)"),
             ])
@@ -346,8 +343,8 @@ final class ModelCatalogTests: XCTestCase {
         gpt-5.5-medium - GPT-5.5 1M
         gpt-5.5-extra-high - GPT-5.5 1M Extra High
         """
-        let entries = ModelCatalogFetcher.parseCursorModelList(output)
-        let groups = ModelCatalog.groupCursorModels(entries)
+        let entries = RustCoreModelCatalog.parseCursorModelList(output)
+        let groups = RustCoreModelCatalog.groupCursorModels(entries)
 
         XCTAssertEqual(groups.map(\.displayName), [
             "Auto",
@@ -382,24 +379,24 @@ final class ModelCatalogTests: XCTestCase {
     }
 
     func testCursorStaticGroupsNarrowEffort() {
-        let names = ModelCatalog.staticCursorGroups().map(\.displayName)
+        let names = RustCoreModelCatalog.staticCursorGroups().map(\.displayName)
         let sonnetIndex = names.firstIndex(of: "Claude Sonnet 4.6")
         let codexIndex = names.firstIndex(of: "Codex 5.3")
         XCTAssertNotNil(sonnetIndex)
         XCTAssertNotNil(codexIndex)
         XCTAssertLessThan(sonnetIndex ?? 0, codexIndex ?? 0)
 
-        let profiles = ModelCatalog.staticFallbackProfiles(for: .cursorAgent)
-        let grok = AgentEffortCatalog.options(for: .cursorAgent, model: "grok-4.7-high", profiles: profiles)
+        let profiles = RustCoreModelCatalog.staticFallbackProfiles(for: .cursorAgent)
+        let grok = RustCoreEffortCatalog.options(for: .cursorAgent, model: "grok-4.7-high", profiles: profiles)
         XCTAssertEqual(grok.map(\.level), [.low, .medium, .high, .xhigh])
-        let auto = AgentEffortCatalog.options(for: .cursorAgent, model: "auto", profiles: profiles)
+        let auto = RustCoreEffortCatalog.options(for: .cursorAgent, model: "auto", profiles: profiles)
         XCTAssertTrue(auto.isEmpty)
-        let composer = AgentEffortCatalog.options(for: .cursorAgent, model: "composer-2.5", profiles: profiles)
+        let composer = RustCoreEffortCatalog.options(for: .cursorAgent, model: "composer-2.5", profiles: profiles)
         XCTAssertTrue(composer.isEmpty)
     }
 
     func testAntigravityStaticGroupsResolveEveryVariant() {
-        let groups = ModelCatalog.staticAntigravityGroups()
+        let groups = RustCoreModelCatalog.staticAntigravityGroups()
 
         let flash = groups.first { $0.baseSlug == "gemini-3.7-flash" }
         XCTAssertEqual(flash?.resolvedSlug(for: .high), "gemini-3.7-flash-high")
@@ -414,46 +411,47 @@ final class ModelCatalogTests: XCTestCase {
     }
 
     func testAntigravityFallbackProfilesNarrowEffortOptionsToVariantSet() {
-        let profiles = ModelCatalog.staticFallbackProfiles(for: .antigravity)
+        let profiles = RustCoreModelCatalog.staticFallbackProfiles(for: .antigravity)
 
-        let flashOptions = AgentEffortCatalog.options(for: .antigravity, model: "gemini-3.7-flash-high", profiles: profiles)
+        let flashOptions = RustCoreEffortCatalog.options(for: .antigravity, model: "gemini-3.7-flash-high", profiles: profiles)
         XCTAssertEqual(flashOptions.map(\.level), [.low, .medium, .high])
 
-        let gptOssOptions = AgentEffortCatalog.options(for: .antigravity, model: "gpt-oss-120b-medium", profiles: profiles)
+        let gptOssOptions = RustCoreEffortCatalog.options(for: .antigravity, model: "gpt-oss-120b-medium", profiles: profiles)
         XCTAssertEqual(gptOssOptions.map(\.level), [.medium])
 
-        let sonnetOptions = AgentEffortCatalog.options(for: .antigravity, model: "claude-sonnet-4-6", profiles: profiles)
+        let sonnetOptions = RustCoreEffortCatalog.options(for: .antigravity, model: "claude-sonnet-4-6", profiles: profiles)
         XCTAssertTrue(sonnetOptions.isEmpty)
     }
+
     func testKnownModelWithNoEffortOptionsDoesNotInheritOtherModelsLevels() {
         let profiles = [
-            AgentModelProfile(slug: "has-levels", effortOptions: [
-                AgentEffortOption(level: .low, label: "Low", summary: "fast"),
-                AgentEffortOption(level: .high, label: "High", summary: "deep"),
+            RustAgentModelProfile(slug: "has-levels", effortOptions: [
+                RustAgentEffortOption(level: .low, label: "Low", summary: "fast"),
+                RustAgentEffortOption(level: .high, label: "High", summary: "deep"),
             ]),
-            AgentModelProfile(slug: "no-levels", effortOptions: []),
+            RustAgentModelProfile(slug: "no-levels", effortOptions: []),
         ]
 
-        let options = AgentEffortCatalog.options(for: .antigravity, model: "no-levels", profiles: profiles)
+        let options = RustCoreEffortCatalog.options(for: .antigravity, model: "no-levels", profiles: profiles)
 
         XCTAssertTrue(options.isEmpty)
     }
 
     // MARK: - Codex per-model description
 
-    func testCodexProfileCarriesItsOwnDescription() async {
+    func testCodexProfileCarriesItsOwnDescription() {
         let json = """
         {"models":[
           {"slug":"gpt-5.6-sol","visibility":"list","priority":1,
            "description":"Latest frontier agentic coding model."}
         ]}
         """
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/codex")),
-            runner: MockCommandRunner(outcome: .success(CommandResult(exitCode: 0, stdout: json, stderr: "")))
+        let runner = MockCoreRunner(
+            locatedPath: "/usr/local/bin/codex",
+            outcome: .success(RustAgentCommandResult(exitCode: 0, stdout: json, stderr: ""))
         )
 
-        let profiles = await fetcher.fetchProfiles(for: .codexCLI)
+        let profiles = RustCoreModelCatalog.fetchProfiles(for: .codexCLI, runner: runner)
 
         XCTAssertEqual(profiles.first?.description, "Latest frontier agentic coding model.")
     }
@@ -477,32 +475,25 @@ final class ModelCatalogTests: XCTestCase {
         }
         """
 
-        let profiles = ModelCatalogFetcher.parseOpenCodeVerboseModelList(output)
+        let profiles = RustCoreModelCatalog.parseOpenCodeVerboseModelList(output)
 
         XCTAssertEqual(profiles.map(\.slug), ["opencode/big-pickle", "opencode/ling-3.0-flash-fin-free"])
         XCTAssertEqual(profiles.map(\.displayName), ["Big Pickle", "Ling 3.0 Flash Fin Free"])
     }
 
-    func testFetchModelsUsesVerboseOpenCodeProfilesWhenAvailable() async {
-        struct VerboseAwareRunner: CommandRunning {
-            func run(_ arguments: [String], executable: URL, workingDirectory: URL) async throws -> CommandResult {
-                guard arguments.contains("--verbose") else { throw MockRunnerError() }
-                let json = """
-                opencode-go/kimi-k3
-                { "id": "kimi-k3", "providerID": "opencode-go", "name": "Kimi K3" }
-                """
-                return CommandResult(exitCode: 0, stdout: json, stderr: "")
-            }
-        }
-
+    func testFetchModelsUsesVerboseOpenCodeProfilesWhenAvailable() {
         // OpenCode's `providerID` only participates once a subscription is
         // configured — reuse the plain-list test's provider via a subscription.
-        let fetcher = ModelCatalogFetcher(
-            locator: FixedLocator(url: URL(fileURLWithPath: "/usr/local/bin/opencode")),
-            runner: VerboseAwareRunner()
-        )
+        let runner = MockCoreRunner(locatedPath: "/usr/local/bin/opencode") { arguments in
+            guard arguments.contains("--verbose") else { return .failure }
+            let json = """
+            opencode-go/kimi-k3
+            { "id": "kimi-k3", "providerID": "opencode-go", "name": "Kimi K3" }
+            """
+            return .success(RustAgentCommandResult(exitCode: 0, stdout: json, stderr: ""))
+        }
 
-        let profiles = await fetcher.fetchProfiles(for: .openCode, openCodeSubscription: .go)
+        let profiles = RustCoreModelCatalog.fetchProfiles(for: .openCode, openCodeSubscription: .go, runner: runner)
 
         XCTAssertEqual(profiles.map(\.slug), ["opencode-go/kimi-k3"])
         XCTAssertEqual(profiles.map(\.displayName), ["Kimi K3"])

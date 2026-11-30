@@ -1,6 +1,5 @@
 import XCTest
 import SessionKit
-import AgentKit
 @testable import Flotilla
 
 final class AgentSelfReportCoordinatorTests: XCTestCase {

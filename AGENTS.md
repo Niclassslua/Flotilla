@@ -175,7 +175,6 @@ Every service boundary uses protocols for testability:
 | `PTYProcessCreating` | `SystemPTYProcessFactory` | `MockPTYProcessFactory` |
 | `CommandRunning` | `ProcessCommandRunner` | `RecordingCommandRunner` |
 | `ExecutableLocating` | `PATHExecutableLocator` | `FixedExecutableLocator` |
-| `AgentProviding` | `CLIAgentProvider` | — |
 | `SettingsStoring` | `UserDefaultsSettingsStore` | — |
 
 ### Data Flow
@@ -187,7 +186,7 @@ AppStore.createSession() / deleteSession() / restartSession()
     ↓
 SessionProcessManager.start() → PTYProcessProtocol.start()
     ↓
-AgentProviderRegistry.launchPlan() → executable + args + env
+RustCoreAgents.launchPlan() → executable + args + env
     ↓
 WorktreePlanner.plan() → main-checkout or new-worktree decision
     ↓
@@ -226,13 +225,13 @@ SettingsKit (leaf)
 ProcessKit (leaf)
 DesignSystem   → SessionKit
 
-AgentKit       → SessionKit, SettingsKit, ProcessKit
 GitKit         → ProcessKit
 PersistenceKit → SessionKit, GRDB.swift (external)
 TerminalKit    → ProcessKit, SwiftTerm (external)
 HooksKit       → SessionKit, ProcessKit
 TranscriptKit  → SessionKit
 CompanionKit   → SessionKit, TranscriptKit
+FlotillaCore   → FlotillaCoreFFI, SessionKit, TranscriptKit
 
 Flotilla (app)          → all packages
 FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKit, Textual (external)
@@ -247,7 +246,6 @@ FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKi
 | **GitKit** | GitServiceProtocol, GitService (real), MockGitService, WorktreePlanner, diff parsing | ProcessKit |
 | **DesignSystem** | FlotillaColors, spacing/radius tokens, FlotillaPanel modifier, `StatusPresentation`, `ProviderLogo` and the provider logo assets. macOS + iOS | None |
 | **SettingsKit** | AppSettings (Codable), SettingsStoring, UserDefaultsSettingsStore | None |
-| **AgentKit** | AgentProviding, CLIAgentProvider, AgentLaunchPlan, ModelCatalogFetcher | None |
 | **PersistenceKit** | GRDBSessionRepository (SQLite), versioned migrations (v1–v18) | GRDB.swift 6.29+ |
 | **TerminalKit** | TerminalController, SwiftUI/AppKit bridge to SwiftTerm | SwiftTerm 1.2+ |
 | **HooksKit** | SessionStatusObserver, WaitingNotificationGate, TerminalOutputDigest | None |

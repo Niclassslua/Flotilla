@@ -29,6 +29,8 @@ typealias RustModelFamily = FlotillaCore.CoreModelFamily
 typealias RustCoreEffortCatalog = FlotillaCore.CoreEffortCatalog
 typealias RustCoreModelCatalog = FlotillaCore.CoreModelCatalog
 typealias RustOpenCodeSubscription = FlotillaCore.CoreOpenCodeSubscription
+typealias RustAgentCommandResult = FlotillaCore.CoreAgentCommandResult
+typealias RustAgentCommandRunner = FlotillaCore.CoreAgentCommandRunner
 
 extension FlotillaCore.CoreOpenCodeSubscription {
     init(_ subscription: SettingsKit.OpenCodeSubscription) {

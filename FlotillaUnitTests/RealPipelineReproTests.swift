@@ -1,7 +1,6 @@
 import XCTest
 import SessionKit
 import ProcessKit
-import AgentKit
 import SettingsKit
 import PersistenceKit
 import GitKit
@@ -401,7 +400,7 @@ final class RealPipelineReproTests: XCTestCase {
 
     /// Regression for "large prompt instantly crashes the new session": the
     /// goal is delivered as a bare argv element to the agent CLI
-    /// (`CLIAgentProvider.launchPlan`), which used to land inline inside
+    /// (`RustCoreAgents.launchPlan`), which used to land inline inside
     /// tmux's own `new-session -- <agent> <goal>` command. tmux has a hard
     /// internal ceiling (~16KB) on that command's total serialized length,
     /// far below the OS's own ARG_MAX — a goal past that ceiling made
