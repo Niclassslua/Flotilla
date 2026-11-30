@@ -60,3 +60,8 @@ skills-lock.json
 # Kept explicit even though .claude/ and .agents/ are ignored above.
 .claude/settings.json
 .agents/hooks.json
+
+# Rust core build outputs (make core)
+core/target/
+Packages/FlotillaCore/FlotillaCoreFFI.xcframework/
+Packages/FlotillaCore/Sources/FlotillaCore/Generated/

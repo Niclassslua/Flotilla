@@ -19,6 +19,7 @@ An iOS companion (`FlotillaCompanion`) lives in the same project: a remote contr
 
 | Command | Purpose |
 |---------|---------|
+| `make core` | Build the Rust core (`core/`) into `Packages/FlotillaCore` (xcframework + UniFFI bindings). Every xcodebuild target runs it first; needs `rustup` |
 | `make build` | Debug build via xcodebuild |
 | `make build-release` | Release build |
 | `make build-ephemeral` | Full app build with launch-scoped preferences |
@@ -251,6 +252,7 @@ FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKi
 | **TerminalKit** | TerminalController, SwiftUI/AppKit bridge to SwiftTerm | SwiftTerm 1.2+ |
 | **HooksKit** | SessionStatusObserver, WaitingNotificationGate, TerminalOutputDigest | None |
 | **CompanionKit** | iPhone companion wire protocol: Codable models and messages, pairing link, Ed25519/X25519/ChaChaPoly handshake and sealed channel, Network.framework server/client, interface classification. macOS + iOS | None |
+| **FlotillaCore** | Swift wrapper around the Rust core (`core/`, see `docs/rust-core.md`): generated UniFFI bindings, `CoreEventStream`, mapping into `SessionKit` types. macOS only — never link it into the companion | Rust core (built by `make core`) |
 | **TranscriptKit** | CanonicalEntry, TranscriptReading/TranscriptWriting codecs, ToolCallPairing, TranscriptCodecRegistry — reads and writes agents' native transcripts so a session can move between agents | None |
 
 ### Package Structure Convention

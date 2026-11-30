@@ -121,22 +121,35 @@ Swift. Windows support for each provider and hook transport is unverified.
 ```
 core/                       Cargo workspace
   flotilla-core/            one crate, modules: domain, transcript, git, agents, hooks, store, runtime
-                            (split into crates only if compile times demand it)
-  flotilla-ffi/             UniFFI surface → FlotillaCore.xcframework
+                            (split into crates only if compile times demand it).
+                            UniFFI attributes sit behind the `ffi` feature, so the
+                            Linux UI links the same crate without any FFI code.
+Packages/FlotillaCore/      Swift package: FlotillaCoreFFI.xcframework + generated
+                            bindings (both `make core` outputs, gitignored) + Bridge.swift
 apps/flotilla-gpui/         Linux (then Windows) UI
 ```
+
+Platform: the Mac core is built for **Apple Silicon only** (`aarch64-apple-darwin`);
+Intel Macs are not a target.
 
 ## Milestones
 
 ### M0 — Foundation and spikes
 
-- `core/` workspace; prototype a reproducible build of a macOS universal static library packaged as an xcframework, plus generated UniFFI Swift bindings, wired through `project.yml`. Decide whether generated artifacts are checked in or built locally and in CI.
+- `core/` workspace; build an arm64 static library packaged as an xcframework, plus generated UniFFI Swift bindings, wired through `project.yml`. Generated artifacts are built locally and in CI (`make core`, a prerequisite of every xcodebuild target), never checked in.
 - CI: `cargo test` on macOS and Linux.
 - **Spike A — UniFFI under Swift 6:** Swift calls into Rust; Rust events land on the main actor without strict-concurrency workarounds leaking into app code.
 - **Spike B — Linux UI:** render a candidate terminal grid with input, resize, scrollback and a real CLI; verify clipboard, IME, accessibility, packaging, supported display systems and dependency licenses. A scripted process provides repeatable tests; a real provider is a separate manual check.
-- Establish reproducible Rust toolchain and dependency pins, macOS arm64/x86_64 build and archive integration, CI caching, generated-binding ownership and license/SBOM checks. Verify Debug, Ephemeral, Release and iOS targets; iOS must not link the Mac core accidentally.
+- Establish reproducible Rust toolchain and dependency pins, macOS arm64 build and archive integration, CI caching, generated-binding ownership and license/SBOM checks. Verify Debug, Ephemeral, Release and iOS targets; iOS must not link the Mac core accidentally.
 
 Exit: go/no-go on UniFFI and on GPUI (else pick Iced/Slint, with evidence).
+
+Progress (2026-11-30):
+
+- Done: `core/` workspace with the pinned toolchain (`core/rust-toolchain.toml`), `make core`, the `FlotillaCore` package wired into the Flotilla and Flotilla Ephemeral targets. Debug, Ephemeral, Release and the iOS companion build; the companion does not link the core. CI installs Rust on every macOS job, and a `core-linux` job runs `cargo test`.
+- **Spike A: go.** UniFFI 0.33 generates Swift 6-clean bindings (no warnings in a clean build). `Core` has the commands-in/events-out shape: one worker thread owns the state; `CoreEventStream` turns its callbacks into an `AsyncStream` read on the main actor. Tests: the Rust status machine matches `SessionStatusMachine` on every pair, the `SessionStatus` mapping round-trips, and 2,000 events arrive on the main actor complete and in order. The app does not call the core yet, so the linker only meets Rust symbols in M1.
+- Linux test machine: `Scripts/linux-dev-vm.sh` provisions an OrbStack Ubuntu 24.04 (arm64) machine with an Xfce/X11 desktop and a Sway/Wayland desktop over VNC, software Vulkan (llvmpipe), and the GPUI build dependencies.
+- Open: Spike B; CI caching of `core/target`; license/SBOM checks.
 
 ### M1 — Pure logic
 
@@ -172,7 +185,7 @@ Exit: a clean-machine install and dogfood covers create, terminal input/output a
 - The bridge maps Rust types into `SessionKit` types; `CompanionHost` keeps working on core events.
 - Remove superseded Mac implementations once their slice passes parity and rollback gates; retain any Swift implementation still needed by iOS or tests until its callers are migrated.
 
-Exit: documented ownership inventory resolved, Mac feature and data parity verified, companion integration and targeted lifecycle/UI tests green, and release/archive builds validated on both Mac architectures.
+Exit: documented ownership inventory resolved, Mac feature and data parity verified, companion integration and targeted lifecycle/UI tests green, and release/archive builds validated on Apple Silicon.
 
 ### M5 — Breadth
 

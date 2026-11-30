@@ -1,0 +1,4 @@
+# Pinned so every machine and CI runner builds the core with the same compiler.
+[toolchain]
+channel = "1.100.1"
+profile = "minimal"

@@ -1,4 +1,4 @@
-.PHONY: install build build-release build-ephemeral build-companion test test-packages test-companion clean run run-ephemeral run-board-demo run-companion run-companion-demo run-companion-device xcodegen provider-check
+.PHONY: core install build build-release build-ephemeral build-companion test test-packages test-companion clean run run-ephemeral run-board-demo run-companion run-companion-demo run-companion-device xcodegen provider-check
 
 SCHEME := Flotilla
 EPHEMERAL_SCHEME := Flotilla Ephemeral
@@ -36,7 +36,27 @@ EPHEMERAL_SIGNING_OVERRIDE ?= $(if $(EPHEMERAL_DEVELOPMENT_TEAM),CODE_SIGN_IDENT
 # Shipping universals/dSYMs still go through `make archive`.
 RELEASE_BUILD_FLAGS ?= ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO SWIFT_COMPILATION_MODE=incremental DEBUG_INFORMATION_FORMAT=dwarf
 
-xcodegen:
+# Rust core (docs/rust-core.md) → Packages/FlotillaCore: the xcframework plus
+# UniFFI's Swift bindings. Both are build outputs; every xcodebuild target runs
+# this first because project.yml references the package. Apple Silicon only.
+# Outputs are only replaced when their content changed, so Xcode stays incremental.
+CORE_PKG := Packages/FlotillaCore
+CORE_OUT := core/target/swift
+core:
+	cd core && cargo build --release --features ffi
+	cd core && cargo run -q --release --features ffi,uniffi/cli --bin uniffi-bindgen -- \
+		generate --library target/release/libflotilla_core.dylib --language swift --out-dir target/swift
+	rm -rf $(CORE_OUT)/headers $(CORE_OUT)/FlotillaCoreFFI.xcframework
+	mkdir -p $(CORE_OUT)/headers $(CORE_PKG)/Sources/FlotillaCore/Generated
+	cp $(CORE_OUT)/FlotillaCoreFFI.h $(CORE_OUT)/headers/
+	cp $(CORE_OUT)/FlotillaCoreFFI.modulemap $(CORE_OUT)/headers/module.modulemap
+	xcodebuild -create-xcframework -library core/target/release/libflotilla_core.a \
+		-headers $(CORE_OUT)/headers -output $(CORE_OUT)/FlotillaCoreFFI.xcframework >/dev/null
+	rsync -a --checksum --delete $(CORE_OUT)/FlotillaCoreFFI.xcframework/ $(CORE_PKG)/FlotillaCoreFFI.xcframework/
+	cmp -s $(CORE_OUT)/FlotillaCore.swift $(CORE_PKG)/Sources/FlotillaCore/Generated/FlotillaCore.swift || \
+		cp $(CORE_OUT)/FlotillaCore.swift $(CORE_PKG)/Sources/FlotillaCore/Generated/FlotillaCore.swift
+
+xcodegen: core
 	@if [ ! -f "$(PROJECT)/project.pbxproj" ] || [ "project.yml" -nt "$(PROJECT)/project.pbxproj" ]; then \
 		xcodegen generate; \
 	fi
@@ -96,7 +116,9 @@ test: xcodegen
 
 # The two local packages with standalone SwiftPM test targets. Unlike the app
 # test bundle, these do not require Xcode UI-test infrastructure or an app host.
-test-packages:
+test-packages: core
+	cd core && cargo test
+	cd $(CORE_PKG) && swift test
 	cd Packages/CompanionKit && swift test
 	cd Packages/TerminalKit && swift test
 

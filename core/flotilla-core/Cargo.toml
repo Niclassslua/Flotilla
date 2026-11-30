@@ -1,0 +1,23 @@
+[package]
+name = "flotilla-core"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+[lib]
+# lib: the Linux UI links it directly. staticlib: the Mac app's xcframework.
+# cdylib: only so uniffi-bindgen can read the interface metadata.
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[features]
+# UniFFI bindings for the Swift app. Off for the Linux UI, which needs no FFI.
+ffi = ["dep:uniffi"]
+
+[dependencies]
+uniffi = { version = "=0.33.0", optional = true }
+
+[dev-dependencies]
+
+[[bin]]
+name = "uniffi-bindgen"
+required-features = ["ffi", "uniffi/cli"]
