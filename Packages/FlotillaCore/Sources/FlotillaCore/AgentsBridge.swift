@@ -146,6 +146,67 @@ public enum CoreAgents {
     public static func augmentedPATH(_ pathEnvironment: String) -> String {
         FlotillaCore.augmentedPath(pathEnvironment: pathEnvironment)
     }
+
+    public static func synthesizeTitle(_ rawText: String, maxLength: Int = 48) -> String? {
+        FlotillaCore.synthesizeTitle(rawText: rawText, maxLength: UInt32(max(0, maxLength)))
+    }
+
+    public static func antigravityCandidatePaths(for workspace: URL) -> [String] {
+        FlotillaCore.antigravityCandidatePaths(workspace: workspace.path)
+    }
+
+    @discardableResult
+    public static func ensureAntigravityWorkspaceTrusted(
+        workspace: URL,
+        settingsURL: URL? = nil
+    ) throws -> Bool {
+        try FlotillaCore.ensureAntigravityWorkspaceTrusted(
+            workspace: workspace.path,
+            settingsPath: settingsURL?.path
+        )
+    }
+
+    public static func discoverSessionMetadata(
+        agent: SessionKit.AgentKind,
+        knownSessionID: String?,
+        workingDirectory: URL,
+        since: Date?
+    ) -> CoreDiscoveredSessionMeta? {
+        guard let found = FlotillaCore.discoverSessionMetadata(
+            agent: FlotillaCore.AgentKind(agent),
+            knownSessionId: knownSessionID,
+            workingDirectory: workingDirectory.path,
+            sinceUnixSeconds: since?.timeIntervalSince1970 ?? 0
+        ) else {
+            return nil
+        }
+        return CoreDiscoveredSessionMeta(
+            id: found.id,
+            title: found.title,
+            isCustomTitle: found.isCustomTitle
+        )
+    }
+
+    public static func sessionTitle(
+        for agent: SessionKit.AgentKind,
+        sessionID: String,
+        workingDirectory: URL
+    ) -> (title: String, isCustomTitle: Bool)? {
+        guard let found = FlotillaCore.sessionTitleForId(
+            agent: FlotillaCore.AgentKind(agent),
+            sessionId: sessionID,
+            workingDirectory: workingDirectory.path
+        ) else {
+            return nil
+        }
+        return (found.title, found.isCustomTitle)
+    }
+}
+
+public struct CoreDiscoveredSessionMeta: Sendable, Equatable {
+    public let id: String
+    public let title: String?
+    public let isCustomTitle: Bool
 }
 
 public struct CoreAgentEffortOption: Sendable, Equatable, Identifiable {

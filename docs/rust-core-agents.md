@@ -198,6 +198,8 @@ Filled in as the fixes land: what changed, why, and the test that pins it.
 | Change | Reason | Test |
 |---|---|---|
 | `SessionLaunchPreview.renderCommand` uses Rust `launch_plan` (goal elided) | Drops unsupported efforts (e.g. `minimal` on Claude) and includes plan-mode flags, `--trust`, and extra args so preview matches launch (item 1) | `SessionLaunchPreviewTests.testCommandIncludesModelAndOmitsUnsupportedEffort` |
+| Consolidated discovery uses transcript IDs + title lookup by ID | Eliminates mtime / loose folder-basename misfires when multiple sessions share a worktree (item 3, item 4) | `discovery::tests::two_sessions_in_one_worktree_picks_correct_session_and_title` |
+| `TitleSynthesizer` leaves literal `\n` / `\r` text intact | Prevents prompts mentioning `\n` (code, regex) from being truncated at that escape (item 7) | `title::tests::preserves_literal_backslash_n_in_code_prompts` |
 
 ## Open questions
 

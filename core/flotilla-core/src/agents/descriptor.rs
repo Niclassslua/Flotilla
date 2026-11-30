@@ -108,6 +108,16 @@ pub enum ModelCatalogFormat {
     CursorListModels,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
+pub enum SessionDiscoveryFormat {
+    ClaudeJsonl,
+    CodexSqliteAndIndex,
+    OpenCodeCliAndDb,
+    AntigravityTranscriptAndDb,
+    CursorMetaJson,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct EffortLabelEntry {
@@ -131,6 +141,7 @@ pub struct AgentDescriptor {
     pub name_flag: Option<String>,
     pub host_instructions_style: HostInstructionsStyle,
     pub model_catalog_format: ModelCatalogFormat,
+    pub session_discovery_format: SessionDiscoveryFormat,
     pub effort_levels: Vec<AgentEffort>,
     pub effort_labels: Vec<EffortLabelEntry>,
     pub fallback_models: Vec<String>,
@@ -226,6 +237,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
             name_flag: Some("--name".into()),
             host_instructions_style: HostInstructionsStyle::AppendSystemPromptFlag,
             model_catalog_format: ModelCatalogFormat::ClaudeInitialize,
+            session_discovery_format: SessionDiscoveryFormat::ClaudeJsonl,
             effort_levels: vec![
                 AgentEffort::Low,
                 AgentEffort::Medium,
@@ -271,6 +283,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
             name_flag: None,
             host_instructions_style: HostInstructionsStyle::CodexDeveloperInstructions,
             model_catalog_format: ModelCatalogFormat::CodexDebugModels,
+            session_discovery_format: SessionDiscoveryFormat::CodexSqliteAndIndex,
             effort_levels: vec![
                 AgentEffort::Minimal,
                 AgentEffort::Low,
@@ -315,6 +328,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
             name_flag: None,
             host_instructions_style: HostInstructionsStyle::None,
             model_catalog_format: ModelCatalogFormat::OpenCodeModels,
+            session_discovery_format: SessionDiscoveryFormat::OpenCodeCliAndDb,
             effort_levels: vec![],
             effort_labels: vec![],
             fallback_models: vec![
@@ -401,6 +415,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
             name_flag: None,
             host_instructions_style: HostInstructionsStyle::None,
             model_catalog_format: ModelCatalogFormat::AntigravityModels,
+            session_discovery_format: SessionDiscoveryFormat::AntigravityTranscriptAndDb,
             effort_levels: vec![AgentEffort::Low, AgentEffort::Medium, AgentEffort::High],
             effort_labels: vec![],
             fallback_models: vec![
@@ -447,6 +462,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
             name_flag: None,
             host_instructions_style: HostInstructionsStyle::None,
             model_catalog_format: ModelCatalogFormat::CursorListModels,
+            session_discovery_format: SessionDiscoveryFormat::CursorMetaJson,
             effort_levels: vec![
                 AgentEffort::Minimal,
                 AgentEffort::Low,

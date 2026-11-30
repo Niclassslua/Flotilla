@@ -1,10 +1,36 @@
 import Foundation
 import os
-import AgentKit
 import SessionKit
-import TranscriptKit
 
 private let discoveryLogger = Logger(subsystem: "com.niclassslua.flotilla", category: "SessionDiscovery")
+
+struct DiscoveredAgentSession: Identifiable, Sendable, Equatable {
+    let id: String
+    let title: String
+    let workingDirectory: URL?
+    let createdAt: Date?
+    let lastActiveAt: Date?
+    let agent: AgentKind
+    let isCustomTitle: Bool
+
+    init(
+        id: String,
+        title: String,
+        workingDirectory: URL? = nil,
+        createdAt: Date? = nil,
+        lastActiveAt: Date? = nil,
+        agent: AgentKind,
+        isCustomTitle: Bool = false
+    ) {
+        self.id = id
+        self.title = title
+        self.workingDirectory = workingDirectory
+        self.createdAt = createdAt
+        self.lastActiveAt = lastActiveAt
+        self.agent = agent
+        self.isCustomTitle = isCustomTitle
+    }
+}
 
 /// Owns background work for a session run; metadata is applied by AppStore.
 @MainActor
@@ -47,42 +73,34 @@ final class SessionMetadataMonitor {
                 discoveryLogger.debug("discovery path=codex_app_server agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
                 return found
             }
-            if let found = await AgentSessionProviderRegistry.default.fetchLatestSession(
-                for: session.agent,
-                workingDirectory: session.workingDirectory,
-                since: session.createdAt
-            ) {
-                discoveryLogger.debug("discovery path=provider agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
-                return found
-            }
 
-            // The providers answer from each agent's own catalog, which can lag
-            // the conversation or omit it entirely — Antigravity registers one
-            // only once it has titled it, and records no working directory at
-            // all, so a session that has plainly been used stays undiscovered.
-            //
-            // The transcript on disk is the earlier and more reliable evidence.
-            // It yields only an id (no title, no cwd), which is exactly what is
-            // needed: without it the session cannot be resumed after a relaunch
-            // and cannot be handed off. `AppStore` already declines to apply an
-            // empty title.
-            guard let reader = TranscriptCodecRegistry.flotilla().reader(for: session.agent),
-                  let discovered = try? reader.discoverSession(
-                      workingDirectory: session.workingDirectory,
-                      since: session.createdAt
-                  )
-            else {
+            // Consolidated discovery (docs/rust-core-agents.md, P4):
+            // IDs come from transcript discovery (creation time >= launch +
+            // exact cwd); titles are looked up by that exact ID.
+            let agent = session.agent
+            let knownID = session.agentSessionID
+            let workingDirectory = session.workingDirectory
+            let since = session.createdAt
+            guard let found = await Task.detached(priority: .utility) {
+                RustCoreAgents.discoverSessionMetadata(
+                    agent: agent,
+                    knownSessionID: knownID,
+                    workingDirectory: workingDirectory,
+                    since: since
+                )
+            }.value else {
                 discoveryLogger.debug("discovery path=none agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public)")
                 return nil
             }
 
-            discoveryLogger.debug("discovery path=transcript agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(discovered.sessionID, privacy: .public)")
+            discoveryLogger.debug("discovery path=core agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
             return DiscoveredAgentSession(
-                id: discovered.sessionID,
-                title: "",
+                id: found.id,
+                title: found.title ?? "",
                 workingDirectory: session.workingDirectory,
                 lastActiveAt: nil,
-                agent: session.agent
+                agent: session.agent,
+                isCustomTitle: found.isCustomTitle
             )
         }
         var readDescriptor: @MainActor (URL, Duration) async -> AgentSelfReportDescriptor? = { path, timeout in
