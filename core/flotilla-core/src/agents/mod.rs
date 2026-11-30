@@ -4,15 +4,21 @@
 //! See `docs/rust-core-agents.md` and `docs/providers/`.
 
 pub mod descriptor;
+pub mod discovery;
 pub mod effort;
 pub mod fetch;
 pub mod launch;
 pub mod models;
+pub mod title;
+pub mod trust;
 
 pub use descriptor::{
     agent_descriptor, all_agent_descriptors, AgentDescriptor, AgentResumeStrategy, ArgumentPlacement,
     EffortFlagSpec, EffortFlagStyle, EffortLabelEntry, FlagSpec, FlagStyle, HostInstructionsStyle,
-    ModelCatalogFormat,
+    ModelCatalogFormat, SessionDiscoveryFormat,
+};
+pub use discovery::{
+    discover_session_metadata, session_title_for_id, DiscoveredSessionMeta, SessionTitleLookup,
 };
 pub use effort::{
     clamp_effort, effort_invocation_hint, effort_label, effort_options, effort_static_options,
@@ -33,4 +39,9 @@ pub use models::{
     parse_opencode_model_list, parse_opencode_verbose_model_list, static_antigravity_groups,
     static_cursor_groups, static_fallback_models, static_fallback_profiles, AgentModelProfile,
     ModelFamily, ModelFamilyVariant, ModelSlugEntry,
+};
+pub use title::synthesize_title;
+pub use trust::{
+    antigravity_candidate_paths, antigravity_default_settings_path,
+    ensure_antigravity_workspace_trusted, TrustError,
 };

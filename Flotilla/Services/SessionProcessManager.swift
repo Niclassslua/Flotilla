@@ -1,6 +1,5 @@
 import Foundation
 import os
-import AgentKit
 import SessionKit
 import ProcessKit
 import SettingsKit
@@ -103,7 +102,7 @@ final class SessionProcessManager {
         hookConfigurationWriter: HookConfigurationWriter = HookConfigurationWriter(),
         hookSupportDirectory: URL = TmuxSessionWrapping.defaultSupportDirectory(),
         antigravityWorkspaceTruster: (@Sendable (URL) throws -> Void)? = {
-            try AntigravityWorkspaceTrust.ensureTrusted(workspace: $0)
+            try RustCoreAgents.ensureAntigravityWorkspaceTrusted(workspace: $0)
         },
         gitService: any GitServiceProtocol = GitService(),
         resizeVerification: ResizeVerificationPolicy = .default,

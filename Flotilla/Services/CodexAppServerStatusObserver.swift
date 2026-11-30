@@ -1,5 +1,4 @@
 import Foundation
-import AgentKit
 import HooksKit
 import SessionKit
 
@@ -53,7 +52,7 @@ enum CodexAppServerAccess {
                 let usableName = rawName.flatMap { !$0.isEmpty && !$0.contains("\n") && $0.count <= 100 ? $0 : nil }
                 let isCustom = usableName != nil
                 let title = usableName
-                    ?? TitleSynthesizer.synthesize(from: thread["preview"] as? String ?? "")
+                    ?? RustCoreAgents.synthesizeTitle(thread["preview"] as? String ?? "")
                     ?? ""
                 let updatedAt = (thread["updatedAt"] as? NSNumber).map {
                     Date(timeIntervalSince1970: $0.doubleValue)

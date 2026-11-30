@@ -70,7 +70,12 @@ pub fn augmented_path_with_home(path_environment: &str, home: &str) -> String {
         conventional.push(format!("{base}/.local/bin"));
         conventional.push(format!("{base}/.cargo/bin"));
         conventional.push(format!("{base}/bin"));
+        #[cfg(target_os = "linux")]
+        {
+            conventional.push(format!("{base}/.npm-global/bin"));
+        }
     }
+    #[cfg(target_os = "macos")]
     conventional.extend(
         [
             "/opt/homebrew/bin",
@@ -81,6 +86,22 @@ pub fn augmented_path_with_home(path_environment: &str, home: &str) -> String {
             "/bin",
             "/usr/sbin",
             "/sbin",
+        ]
+        .into_iter()
+        .map(String::from),
+    );
+    #[cfg(not(target_os = "macos"))]
+    conventional.extend(
+        [
+            "/home/linuxbrew/.linuxbrew/bin",
+            "/home/linuxbrew/.linuxbrew/sbin",
+            "/usr/local/bin",
+            "/usr/local/sbin",
+            "/usr/bin",
+            "/bin",
+            "/usr/sbin",
+            "/sbin",
+            "/snap/bin",
         ]
         .into_iter()
         .map(String::from),
