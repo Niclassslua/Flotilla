@@ -1,7 +1,8 @@
+import FlotillaCore
 import Foundation
 
 /// Pure decision logic for the session-creation flow's "main checkout vs.
-/// new worktree" choice — no git calls, fully unit-testable.
+/// new worktree" choice, backed by Rust `git::worktree::plan_checkout`.
 public enum CheckoutDecision: Equatable, Sendable {
     case useExistingCheckout(path: URL)
     case createWorktree(basePath: URL, branch: String, destination: URL)
@@ -16,10 +17,20 @@ public struct WorktreePlanner {
         worktreeBaseDirectory: URL,
         branchName: String
     ) -> CheckoutDecision {
-        guard useNewWorktree else {
-            return .useExistingCheckout(path: projectRoot)
+        switch FlotillaCore.planCheckout(
+            useNewWorktree: useNewWorktree,
+            projectRoot: projectRoot.path,
+            worktreeBaseDirectory: worktreeBaseDirectory.path,
+            branchName: branchName
+        ) {
+        case let .useExistingCheckout(path):
+            return .useExistingCheckout(path: URL(fileURLWithPath: path, isDirectory: true))
+        case let .createWorktree(basePath, branch, destination):
+            return .createWorktree(
+                basePath: URL(fileURLWithPath: basePath, isDirectory: true),
+                branch: branch,
+                destination: URL(fileURLWithPath: destination, isDirectory: true)
+            )
         }
-        let destination = worktreeBaseDirectory.appendingPathComponent(branchName, isDirectory: true)
-        return .createWorktree(basePath: projectRoot, branch: branchName, destination: destination)
     }
 }

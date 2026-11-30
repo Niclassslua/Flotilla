@@ -27,6 +27,21 @@ public enum CoreCommandRunner {
         attributes: .concurrent
     )
 
+    public static func runBlocking<T: Sendable>(
+        _ work: @escaping @Sendable () throws -> T
+    ) async throws -> T {
+        try Task.checkCancellation()
+        return try await withCheckedThrowingContinuation { continuation in
+            queue.async {
+                do {
+                    continuation.resume(returning: try work())
+                } catch {
+                    continuation.resume(throwing: error)
+                }
+            }
+        }
+    }
+
     public static func run(
         executable: String,
         arguments: [String],

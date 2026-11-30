@@ -49,6 +49,9 @@ final class AppEnvironment {
 
         gitService = GitService(gitExecutable: PATHExecutableLocator().locate("git"))
         ghService = PATHExecutableLocator().locate("gh").map { GhService(ghExecutable: $0) }
+        if !isUITesting && !isBoardDemo {
+            GitService.sweepWorktreeTrash(in: worktreeBaseDirectory)
+        }
 
         if isBoardDemo {
             // In-memory on purpose: the demo fleet must never reach the

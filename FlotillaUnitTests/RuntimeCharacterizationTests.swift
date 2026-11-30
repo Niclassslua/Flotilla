@@ -363,9 +363,10 @@ final class RuntimeCharacterizationTests: XCTestCase {
         XCTAssertNotEqual(kill(orphanPID, 0), 0, "B1 fix: grandchild must be terminated with its process group")
     }
 
-    /// B3: Under a German locale, `GitService.createWorktree` fails to recognize
-    /// `"existiert bereits"` and force-deletes the pre-existing branch.
-    func testReproB3_GermanLocaleDeletesPreexistingBranch() async throws {
+    /// B3 & B8 fix: `GitService.createWorktree` checks branch existence before
+    /// `worktree add` and pins git's locale, so a German locale neither
+    /// force-deletes a pre-existing branch nor reports exit code -1.
+    func testB3AndB8Fix_GermanLocaleDoesNotDeletePreexistingBranchAndKeepsExitCode() async throws {
         let homebrewGit = URL(fileURLWithPath: "/opt/homebrew/bin/git")
         guard FileManager.default.isExecutableFile(atPath: homebrewGit.path) else {
             throw XCTSkip("Requires localized git at /opt/homebrew/bin/git")
@@ -401,17 +402,13 @@ final class RuntimeCharacterizationTests: XCTestCase {
 
         do {
             _ = try await service.createWorktree(basePath: repo, branch: "existing", destination: wt)
-            XCTFail("expected error")
-        } catch let GitServiceError.commandFailed(exitCode, _) {
-            // B8: exitCode is -1; B3: error is not .branchAlreadyExists
-            XCTAssertEqual(exitCode, -1)
+            XCTFail("expected branchAlreadyExists")
+        } catch GitServiceError.branchAlreadyExists(let branch) {
+            XCTAssertEqual(branch, "existing")
         }
 
         let check = try await runner.run(["branch", "--list", "existing"], executable: homebrewGit, workingDirectory: repo)
-        XCTAssertTrue(
-            check.stdout.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-            "B3 repro: pre-existing branch was force-deleted under German locale"
-        )
+        XCTAssertEqual(check.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "existing")
     }
 
     /// B6: `ProcessTmuxPaneProbe` and `ProcessTmuxClientProbe` call `waitUntilExit()`
