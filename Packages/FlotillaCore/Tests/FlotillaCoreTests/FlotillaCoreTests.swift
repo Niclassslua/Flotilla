@@ -19,10 +19,45 @@ final class FlotillaCoreTests: XCTestCase {
         }
     }
 
-    /// Mapping must round-trip every case, or a status silently changes crossing the bridge.
-    func testStatusMappingRoundTrips() {
-        for status in SessionKit.SessionStatus.allCases {
-            XCTAssertEqual(SessionKit.SessionStatus(FlotillaCore.SessionStatus(status)), status)
+    /// Mapping must round-trip every case, or a value silently changes crossing the bridge.
+    /// The Rust → Swift direction is exhaustive by construction (a `switch` over Rust cases).
+    func testEnumMappingsRoundTrip() {
+        for v in SessionKit.SessionStatus.allCases { XCTAssertEqual(SessionKit.SessionStatus(FlotillaCore.SessionStatus(v)), v) }
+        for v in SessionKit.SessionWaitingReason.allCases { XCTAssertEqual(SessionKit.SessionWaitingReason(FlotillaCore.SessionWaitingReason(v)), v) }
+        for v in SessionKit.AgentKind.allCases { XCTAssertEqual(SessionKit.AgentKind(FlotillaCore.AgentKind(v)), v) }
+        for v in SessionKit.AgentEffort.allCases { XCTAssertEqual(SessionKit.AgentEffort(FlotillaCore.AgentEffort(v)), v) }
+        for v in SessionKit.SessionMode.allCases { XCTAssertEqual(SessionKit.SessionMode(FlotillaCore.SessionMode(v)), v) }
+        for v in SessionKit.CheckoutMode.allCases { XCTAssertEqual(SessionKit.CheckoutMode(FlotillaCore.CheckoutMode(v)), v) }
+    }
+
+    /// Both apps must name a session's branch identically, or a session created on
+    /// one would not be recognised (or displayed) the same on the other.
+    func testBranchNamingMatchesSessionKit() {
+        let uuid = UUID(uuidString: "ABCDEF12-3456-7890-ABCD-EF1234567890")!
+        let titles = [
+            "Fix the Login Bug!", "", "   ", "¿¿", "Ünïcödé Straße 漢字", "İstanbul",
+            "refactor the session process manager into pieces",
+            "abcdefghijklmnopqrstuvwxyz0123456789", "a-b--c---d", "--leading and trailing--",
+            "word word word word word word-word", "x".padding(toLength: 31, withPad: "y", startingAt: 0),
+        ]
+        for title in titles {
+            XCTAssertEqual(FlotillaCore.generateBranchName(title: title, uuid: uuid.uuidString),
+                           BranchNaming.generate(from: title, uuid: uuid), "title: \(title)")
+        }
+        let branches = [
+            "flotilla/fix-login-abcdef12", "flotilla/fix-login-ABCDEF12", "flotilla/fix-login-xyz12345",
+            "flotilla/fix-login-abc", "flotilla/-abcdef12", "flotilla/abcdef12", "main", "feature/x-abcdef12",
+            "flotilla/漢字-abcdef12", "flotilla/x-１２３４５６７８", "flotilla/",
+        ]
+        for branch in branches {
+            XCTAssertEqual(FlotillaCore.branchDisplayName(branch: branch), BranchNaming.displayName(for: branch), "branch: \(branch)")
+        }
+    }
+
+    func testPlanCommandMatchesSessionKit() {
+        for goal in ["/plan", " /plan\n", "/plan add tests", "  /plan  spaced ", "/planning", "add /plan", ""] {
+            XCTAssertEqual(FlotillaCore.suggestsPlanCommand(goal: goal), SessionMode.suggestsPlanCommand(in: goal), goal)
+            XCTAssertEqual(FlotillaCore.planCommandGoal(goal: goal), SessionMode.planCommandGoal(in: goal), goal)
         }
     }
 

@@ -45,3 +45,111 @@ extension FlotillaCore.SessionStatus {
         }
     }
 }
+
+extension SessionKit.SessionWaitingReason {
+    public init(_ reason: FlotillaCore.SessionWaitingReason) {
+        switch reason {
+        case .permission: self = .permission
+        case .question: self = .question
+        case .planApproval: self = .planApproval
+        }
+    }
+}
+
+extension FlotillaCore.SessionWaitingReason {
+    public init(_ reason: SessionKit.SessionWaitingReason) {
+        switch reason {
+        case .permission: self = .permission
+        case .question: self = .question
+        case .planApproval: self = .planApproval
+        }
+    }
+}
+
+extension SessionKit.AgentKind {
+    public init(_ agent: FlotillaCore.AgentKind) {
+        switch agent {
+        case .claudeCode: self = .claudeCode
+        case .codexCli: self = .codexCLI
+        case .openCode: self = .openCode
+        case .antigravity: self = .antigravity
+        case .cursorAgent: self = .cursorAgent
+        }
+    }
+}
+
+extension FlotillaCore.AgentKind {
+    public init(_ agent: SessionKit.AgentKind) {
+        switch agent {
+        case .claudeCode: self = .claudeCode
+        case .codexCLI: self = .codexCli
+        case .openCode: self = .openCode
+        case .antigravity: self = .antigravity
+        case .cursorAgent: self = .cursorAgent
+        }
+    }
+}
+
+extension SessionKit.AgentEffort {
+    public init(_ effort: FlotillaCore.AgentEffort) {
+        switch effort {
+        case .minimal: self = .minimal
+        case .low: self = .low
+        case .medium: self = .medium
+        case .high: self = .high
+        case .xhigh: self = .xhigh
+        case .max: self = .max
+        case .ultra: self = .ultra
+        }
+    }
+}
+
+extension FlotillaCore.AgentEffort {
+    public init(_ effort: SessionKit.AgentEffort) {
+        switch effort {
+        case .minimal: self = .minimal
+        case .low: self = .low
+        case .medium: self = .medium
+        case .high: self = .high
+        case .xhigh: self = .xhigh
+        case .max: self = .max
+        case .ultra: self = .ultra
+        }
+    }
+}
+
+extension SessionKit.SessionMode {
+    public init(_ mode: FlotillaCore.SessionMode) {
+        switch mode {
+        case .act: self = .act
+        case .plan: self = .plan
+        }
+    }
+}
+
+extension FlotillaCore.SessionMode {
+    public init(_ mode: SessionKit.SessionMode) {
+        switch mode {
+        case .act: self = .act
+        case .plan: self = .plan
+        }
+    }
+}
+
+extension SessionKit.CheckoutMode {
+    public init(_ mode: FlotillaCore.CheckoutMode) {
+        switch mode {
+        case .mainCheckout: self = .mainCheckout
+        case .newWorktree: self = .newWorktree
+        }
+    }
+}
+
+extension FlotillaCore.CheckoutMode {
+    public init(_ mode: SessionKit.CheckoutMode) {
+        switch mode {
+        case .mainCheckout: self = .mainCheckout
+        case .newWorktree: self = .newWorktree
+        }
+    }
+}
