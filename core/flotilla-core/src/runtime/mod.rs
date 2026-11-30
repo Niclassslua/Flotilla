@@ -3,6 +3,10 @@
 
 pub mod command;
 pub mod path;
+pub mod tmux;
+#[cfg(test)]
+mod tmux_tests;
 
 pub use command::{run_command, CommandCancelToken, CommandError, CommandOutput, CommandSpec};
 pub use path::{augmented_path, augmented_path_with_home, locate_executable};
+pub use tmux::*;

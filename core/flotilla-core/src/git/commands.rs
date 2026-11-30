@@ -562,6 +562,7 @@ impl Git {
                 arguments: args,
                 working_directory: Some(repo_path.to_string()),
                 environment_overrides: env,
+                removed_environment_keys: Vec::new(),
                 stdin,
                 timeout_ms: Some(self.timeout_ms),
             },

@@ -58,6 +58,7 @@ public enum CoreCommandRunner {
             arguments: arguments,
             workingDirectory: workingDirectory,
             environmentOverrides: environmentOverrides,
+            removedEnvironmentKeys: [],
             stdin: stdin,
             timeoutMs: timeoutMs
         )
