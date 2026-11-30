@@ -153,9 +153,10 @@ Progress (2026-11-30):
 - **Spike B: go, with caveats.** `core/flotilla-gpui` (gpui 0.2.2 + alacritty_terminal 0.26, run with `cargo run -p flotilla-gpui -- [program]` inside the VM) was exercised on X11 (Xfce) and Wayland (Sway):
   - Works: rendering (16/256/true color, bold, underline, inverse, backgrounds), wide CJK characters and color emoji on the column grid, keyboard input including Ctrl/Alt chords and application cursor mode, resize with reflow, scrollback, alternate screen (vim), paste with bracketed-paste mode, OSC 52 copy, terminal queries answered back to the PTY, and IME (ibus Pinyin over XIM: preedit at the cursor, candidate window positioned at the cursor, commit).
   - GPUI 0.2.2 needed two local dependency patches (`core/patches/`, wired via `[patch.crates-io]`): `xattr` 0.2.3 no longer compiles on Linux against current libc, and `xim-ctext` 0.3.0 rejected GB 2312 and decoded multi-charset compound text with one charset, so Chinese IME input on X11 crashed the app (zed-xim panics) or came out garbled. Both are candidates for upstream fixes; drop the patches once gpui moves on.
-  - **Gap: GPUI has no accessibility support** (no AccessKit or AT-SPI integration), so the Linux UI won't work with screen readers. Iced and Slint both integrate AccessKit; if accessibility is a requirement for the Linux release, this is the deciding factor.
+  - Real provider: Claude Code 2.1.332 runs in the window — the animated onboarding (block characters, true-color diff preview), arrow-key navigation with live preview, resize while running, and a clean exit on Ctrl+C with no leftover process.
+  - **Gap: GPUI has no accessibility support** (no AccessKit or AT-SPI integration), so the Linux UI won't work with screen readers. **Decision (2026-11-30): accepted — screen-reader support is not essential; GPUI stays.**
   - Licenses: all 550 crates in the app's tree are permissive. The only ones to note are `option-ext` (MPL-2.0, file-level copyleft) and `self_cell` (Apache-2.0 OR GPL-2.0, used under Apache-2.0).
-  - Not yet verified: a real provider CLI inside the UI (manual check), IME on Wayland (needs a session with an input method, e.g. GNOME), packaging (AppImage/deb/Flatpak), and performance on real GPUs (the VM renders with llvmpipe).
+  - Not yet verified: IME on Wayland (needs a session with an input method, e.g. GNOME), packaging (AppImage/deb/Flatpak), and performance on real GPUs (the VM renders with llvmpipe).
 - Open: CI caching of `core/target`; a license check in CI.
 
 ### M1 — Pure logic
