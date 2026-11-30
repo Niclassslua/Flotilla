@@ -124,9 +124,10 @@ core/                       Cargo workspace
                             (split into crates only if compile times demand it).
                             UniFFI attributes sit behind the `ffi` feature, so the
                             Linux UI links the same crate without any FFI code.
+  flotilla-gpui/            Linux UI (M0 spike: one terminal window); not a default member
+  patches/                  vendored dependency fixes, see M0 progress
 Packages/FlotillaCore/      Swift package: FlotillaCoreFFI.xcframework + generated
                             bindings (both `make core` outputs, gitignored) + Bridge.swift
-apps/flotilla-gpui/         Linux (then Windows) UI
 ```
 
 Platform: the Mac core is built for **Apple Silicon only** (`aarch64-apple-darwin`);
@@ -149,7 +150,13 @@ Progress (2026-11-30):
 - Done: `core/` workspace with the pinned toolchain (`core/rust-toolchain.toml`), `make core`, the `FlotillaCore` package wired into the Flotilla and Flotilla Ephemeral targets. Debug, Ephemeral, Release and the iOS companion build; the companion does not link the core. CI installs Rust on every macOS job, and a `core-linux` job runs `cargo test`.
 - **Spike A: go.** UniFFI 0.33 generates Swift 6-clean bindings (no warnings in a clean build). `Core` has the commands-in/events-out shape: one worker thread owns the state; `CoreEventStream` turns its callbacks into an `AsyncStream` read on the main actor. Tests: the Rust status machine matches `SessionStatusMachine` on every pair, the `SessionStatus` mapping round-trips, and 2,000 events arrive on the main actor complete and in order. The app does not call the core yet, so the linker only meets Rust symbols in M1.
 - Linux test machine: `Scripts/linux-dev-vm.sh` provisions an OrbStack Ubuntu 24.04 (arm64) machine with an Xfce/X11 desktop and a Sway/Wayland desktop over VNC, software Vulkan (llvmpipe), and the GPUI build dependencies.
-- Open: Spike B; CI caching of `core/target`; license/SBOM checks.
+- **Spike B: go, with caveats.** `core/flotilla-gpui` (gpui 0.2.2 + alacritty_terminal 0.26, run with `cargo run -p flotilla-gpui -- [program]` inside the VM) was exercised on X11 (Xfce) and Wayland (Sway):
+  - Works: rendering (16/256/true color, bold, underline, inverse, backgrounds), wide CJK characters and color emoji on the column grid, keyboard input including Ctrl/Alt chords and application cursor mode, resize with reflow, scrollback, alternate screen (vim), paste with bracketed-paste mode, OSC 52 copy, terminal queries answered back to the PTY, and IME (ibus Pinyin over XIM: preedit at the cursor, candidate window positioned at the cursor, commit).
+  - GPUI 0.2.2 needed two local dependency patches (`core/patches/`, wired via `[patch.crates-io]`): `xattr` 0.2.3 no longer compiles on Linux against current libc, and `xim-ctext` 0.3.0 rejected GB 2312 and decoded multi-charset compound text with one charset, so Chinese IME input on X11 crashed the app (zed-xim panics) or came out garbled. Both are candidates for upstream fixes; drop the patches once gpui moves on.
+  - **Gap: GPUI has no accessibility support** (no AccessKit or AT-SPI integration), so the Linux UI won't work with screen readers. Iced and Slint both integrate AccessKit; if accessibility is a requirement for the Linux release, this is the deciding factor.
+  - Licenses: all 550 crates in the app's tree are permissive. The only ones to note are `option-ext` (MPL-2.0, file-level copyleft) and `self_cell` (Apache-2.0 OR GPL-2.0, used under Apache-2.0).
+  - Not yet verified: a real provider CLI inside the UI (manual check), IME on Wayland (needs a session with an input method, e.g. GNOME), packaging (AppImage/deb/Flatpak), and performance on real GPUs (the VM renders with llvmpipe).
+- Open: CI caching of `core/target`; a license check in CI.
 
 ### M1 — Pure logic
 
