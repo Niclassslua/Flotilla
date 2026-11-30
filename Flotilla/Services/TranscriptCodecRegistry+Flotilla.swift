@@ -21,7 +21,8 @@ extension TranscriptCodecRegistry {
         }
     }
 
-    /// The codecs Flotilla actually ships.
+    /// The codecs Flotilla actually ships, implemented in the Rust core
+    /// (`RustTranscriptCodecs`, docs/rust-core.md).
     ///
     /// Assembled here rather than inside `TranscriptKit` because one
     /// destination is written by running a CLI, and shelling out belongs to
@@ -42,7 +43,7 @@ extension TranscriptCodecRegistry {
         commandRunner: any CommandRunning = ProcessCommandRunner(),
         locator: any ExecutableLocating = PATHExecutableLocator()
     ) -> TranscriptCodecRegistry {
-        let openCode = OpenCodeTranscriptCodec(
+        let openCode = RustTranscriptCodecs.openCode(
             exportSession: { sessionID, workingDirectory, destination in
                 guard let executable = locator.locate("opencode") else { throw CodecSetupError.openCodeNotInstalled }
                 let result = try Self.runOpenCode(executable: executable, arguments: ["export", sessionID], workingDirectory: workingDirectory)
@@ -72,7 +73,7 @@ extension TranscriptCodecRegistry {
             }
         })
 
-        let cursor = CursorTranscriptCodec(seedStore: { sessionID, workingDirectory, entries in
+        let cursor = RustTranscriptCodecs.cursor(seedStore: { sessionID, workingDirectory, entries in
             guard let executable = locator.locate("agent") ?? locator.locate("cursor-agent") else {
                 throw CodecSetupError.cursorAgentNotInstalled
             }
@@ -119,16 +120,16 @@ extension TranscriptCodecRegistry {
 
         return TranscriptCodecRegistry(
             readers: [
-                ClaudeTranscriptCodec(),
-                CodexTranscriptCodec(),
-                AntigravityTranscriptCodec(),
-                CursorTranscriptCodec(),
+                RustTranscriptCodecs.claude(),
+                RustTranscriptCodecs.codex(),
+                RustTranscriptCodecs.antigravity(),
+                RustTranscriptCodecs.cursor(),
                 openCode
             ],
             writers: [
-                ClaudeTranscriptCodec(),
-                CodexTranscriptCodec(),
-                AntigravityTranscriptCodec(),
+                RustTranscriptCodecs.claude(),
+                RustTranscriptCodecs.codex(),
+                RustTranscriptCodecs.antigravity(),
                 cursor,
                 openCode
             ]

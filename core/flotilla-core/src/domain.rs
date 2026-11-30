@@ -32,6 +32,28 @@ pub enum AgentKind {
 }
 
 impl AgentKind {
+    /// `SessionKit.AgentKind.displayName`.
+    pub fn display_name(self) -> &'static str {
+        match self {
+            AgentKind::ClaudeCode => "Claude Code",
+            AgentKind::CodexCli => "Codex CLI",
+            AgentKind::OpenCode => "OpenCode",
+            AgentKind::Antigravity => "Antigravity",
+            AgentKind::CursorAgent => "Cursor Agent",
+        }
+    }
+
+    /// The Swift case name, which is what `"\(agent)"` prints.
+    pub fn case_name(self) -> &'static str {
+        match self {
+            AgentKind::ClaudeCode => "claudeCode",
+            AgentKind::CodexCli => "codexCLI",
+            AgentKind::OpenCode => "openCode",
+            AgentKind::Antigravity => "antigravity",
+            AgentKind::CursorAgent => "cursorAgent",
+        }
+    }
+
     /// Whether the CLI accepts a reasoning-effort setting at all.
     pub fn supports_effort_selection(self) -> bool {
         !matches!(self, AgentKind::OpenCode)
