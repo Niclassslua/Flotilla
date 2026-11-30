@@ -1,0 +1,51 @@
+{
+  "documentedAt": "2026-12-01",
+  "purpose": "Records how each provider CLI behaves when given a nonexistent or malformed resume session ID (open question for S3 B12 fix).",
+  "providers": [
+    {
+      "agent": "claudeCode",
+      "invocation": ["claude", "--resume", "00000000-0000-4000-8000-000000000001"],
+      "cliVersion": "2.1.x",
+      "exitCode": 1,
+      "exitsImmediately": true,
+      "output": "No conversation found with session ID: 00000000-0000-4000-8000-000000000001",
+      "notes": "Exits 1 with stderr/pty message 'No conversation found with session ID: <uuid>' when the ID is a valid UUID that does not exist. Non-UUID strings open an interactive search screen ('No sessions match \"...\"') instead of exiting."
+    },
+    {
+      "agent": "codexCLI",
+      "invocation": ["codex", "resume", "00000000-0000-4000-8000-000000000001"],
+      "cliVersion": "0.160.1",
+      "exitCode": 1,
+      "exitsImmediately": true,
+      "output": "ERROR: No saved session found with ID 00000000-0000-4000-8000-000000000001. Run `codex resume` without an ID to choose from existing sessions.",
+      "notes": "Exits 1 with 'ERROR: No saved session found with ID <id>. Run `codex resume` without an ID to choose from existing sessions.'"
+    },
+    {
+      "agent": "openCode",
+      "invocation": ["opencode", "--session", "ses_00000000000000000000000000"],
+      "cliVersion": "1.18.34",
+      "exitCode": 1,
+      "exitsImmediately": true,
+      "output": "Error: Session not found: ses_00000000000000000000000000",
+      "notes": "For a well-formed ses_* ID that does not exist, exits 1 with 'Error: Session not found: <id>'. For a non-ses_ ID (such as a UUID), exits 1 with 'Error: Invalid session ID: unknown error'."
+    },
+    {
+      "agent": "antigravity",
+      "invocation": ["agy", "--conversation", "00000000-0000-4000-8000-000000000001"],
+      "cliVersion": "1.3.0",
+      "exitCode": null,
+      "exitsImmediately": false,
+      "output": "warning: conversation \"00000000-0000-4000-8000-000000000001\" not found",
+      "notes": "Prints the warning and stays alive in a new interactive session; does not exit non-zero."
+    },
+    {
+      "agent": "cursorAgent",
+      "invocation": ["agent", "--resume", "00000000-0000-4000-8000-000000000001"],
+      "cliVersion": "2026.10.01",
+      "exitCode": null,
+      "exitsImmediately": false,
+      "output": null,
+      "notes": "Treats an unknown UUID as a new chat (docs/providers/cursor-agent.md); does not exit with a missing-session error."
+    }
+  ]
+}

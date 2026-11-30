@@ -1,0 +1,178 @@
+{
+  "launchArguments" : [
+    {
+      "agent" : "claudeCode",
+      "arguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/SUPPORT\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/SUPPORT\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "parsedClaudeSettings" : "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/SUPPORT\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/SUPPORT\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+    },
+    {
+      "agent" : "codexCLI",
+      "arguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/SUPPORT\/hooks\/flotilla-codex.sh'\"}]}]"
+      ]
+    },
+    {
+      "agent" : "openCode",
+      "arguments" : [
+
+      ]
+    },
+    {
+      "agent" : "antigravity",
+      "arguments" : [
+
+      ]
+    },
+    {
+      "agent" : "cursorAgent",
+      "arguments" : [
+
+      ]
+    }
+  ],
+  "legacyCleanups" : [
+    {
+      "expectedChanged" : true,
+      "expectedRemainingFiles" : {
+        ".claude\/settings.json" : "{\n  \"hooks\" : {\n    \"PreToolUse\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"cat >> \\\"$FLOTILLA_HOOK_EVENT_FILE\\\"\",\n            \"type\" : \"command\"\n          }\n        ]\n      }\n    ],\n    \"Stop\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"echo user-hook\",\n            \"type\" : \"command\"\n          }\n        ]\n      }\n    ]\n  },\n  \"permissions\" : {\n    \"allow\" : [\n      \"Bash(git status)\"\n    ]\n  }\n}"
+      },
+      "initialFiles" : {
+        ".claude\/settings.json" : "{\n  \"permissions\": {\"allow\": [\"Bash(git status)\"]},\n  \"hooks\": {\n    \"Stop\": [\n      {\"hooks\": [{\"type\": \"command\", \"command\": \"cat >> '\/tmp\/hooks\/11111111-2222-3333-4444-555555555555.jsonl'\"}]},\n      {\"hooks\": [{\"type\": \"command\", \"command\": \"echo user-hook\"}]}\n    ],\n    \"PreToolUse\": [\n      {\"hooks\": [{\"type\": \"command\", \"command\": \"cat >> \\\"$FLOTILLA_HOOK_EVENT_FILE\\\"\"}]}\n    ]\n  }\n}"
+      },
+      "kind" : "claudeLegacyProject",
+      "name" : "claude-removes-legacy-keeps-env-and-user"
+    },
+    {
+      "expectedChanged" : true,
+      "expectedRemainingFiles" : {
+        ".claude\/settings.json" : "{\n  \"model\" : \"sonnet\"\n}"
+      },
+      "initialFiles" : {
+        ".claude\/settings.json" : "{\n  \"model\": \"sonnet\",\n  \"hooks\": {\n    \"Stop\": [{\"hooks\": [{\"type\": \"command\", \"command\": \"cat >> '\/tmp\/hooks\/11111111-2222-3333-4444-555555555555.jsonl'\"}]}]\n  }\n}"
+      },
+      "kind" : "claudeLegacyProject",
+      "name" : "claude-removes-empty-hooks-key"
+    },
+    {
+      "expectedRemainingFiles" : {
+        ".opencode\/plugins\/user-plugin.js" : "\/\/ keep"
+      },
+      "initialFiles" : {
+        ".opencode\/plugins\/flotilla-status-11111111-2222-3333-4444-555555555555.js" : "\/\/ older",
+        ".opencode\/plugins\/flotilla-status.js" : "\/\/ old",
+        ".opencode\/plugins\/user-plugin.js" : "\/\/ keep"
+      },
+      "kind" : "openCodeLegacyProject",
+      "name" : "opencode-removes-legacy-plugins"
+    }
+  ],
+  "scripts" : [
+    {
+      "agent" : "codexCLI",
+      "contents" : "input=$(cat); event_file=\"${FLOTILLA_HOOK_EVENT_FILE:-}\"; [ -n \"$event_file\" ] || exit 0; printf '%s\\n' \"$input\" >> \"$event_file\"; [ \"$1\" = PermissionRequest ] || exit 0; [ \"${FLOTILLA_CODEX_REMOTE:-}\" = 1 ] && exit 0; [ -S '\/SUPPORT\/companion.sock' ] || exit 0; printf '%s\\n{\"flotilla_provider\":\"codex\",\"request\":%s}\\n' \"$event_file\" \"$input\" | \/usr\/bin\/nc -U '\/SUPPORT\/companion.sock' 2>\/dev\/null; exit 0\n",
+      "isExecutable" : true,
+      "relativePath" : "hooks\/flotilla-codex.sh"
+    },
+    {
+      "agent" : "antigravity",
+      "contents" : "#!\/bin\/sh\nevent=\"$1\"\npayload=\"$(cat)\"\nevent_file=\"${FLOTILLA_HOOK_EVENT_FILE:-}\"\n[ -n \"$event_file\" ] || exit 0\nprintf '{\"event\":\"%s\",\"payload\":%s}\\n' \"$event\" \"$payload\" >> \"$event_file\"\nif [ \"$event\" = \"PreInvocation\" ] && [ -f \"$event_file.queue\" ]; then\n    queue=\"$event_file.queue.$$\"\n    mv \"$event_file.queue\" \"$queue\" 2>\/dev\/null && cat \"$queue\" && rm -f \"$queue\"\nfi\nexit 0",
+      "isExecutable" : true,
+      "relativePath" : "hooks\/flotilla-antigravity.sh"
+    },
+    {
+      "agent" : "cursorAgent",
+      "contents" : "#!\/bin\/sh\npayload=\"$(cat)\"\nevent_file=\"${FLOTILLA_HOOK_EVENT_FILE:-}\"\n[ -n \"$event_file\" ] || exit 0\nfields=\"$(printf '%s' \"$payload\" | \/usr\/bin\/python3 -I -c 'import sys,json; d=json.load(sys.stdin); print(d.get(\"hook_event_name\") or \"\", d.get(\"status\") or \"\")' 2>\/dev\/null || true)\"\nevent=\"${fields%% *}\"\nstatus=\"${fields#* }\"\nif [ -z \"$event\" ]; then event=\"${1:-unknown}\"; fi\nprintf '{\"flotilla_provider\":\"cursor\",\"hook_event_name\":\"%s\",\"payload\":%s}\\n' \"$event\" \"$payload\" >> \"$event_file\"\nqueue=\"$event_file.followup\"\nif [ \"$event\" = \"stop\" ] && [ \"$status\" = \"completed\" ] && [ -s \"$queue\" ]; then\n    taken=\"$queue.$$\"\n    mv \"$queue\" \"$taken\" 2>\/dev\/null && \/usr\/bin\/python3 -I -c 'import sys,json; print(json.dumps({\"followup_message\": open(sys.argv[1]).read().strip()}))' \"$taken\" && rm -f \"$taken\"\nfi\nexit 0",
+      "isExecutable" : true,
+      "relativePath" : "hooks\/flotilla-cursor.sh"
+    },
+    {
+      "agent" : "openCode",
+      "contents" : "import fs from \"node:fs\";\n\/\/ Written by Flotilla. Records this OpenCode process's status for the\n\/\/ Flotilla session that launched it; does nothing anywhere else.\nconst eventFile = process.env.FLOTILLA_HOOK_EVENT_FILE;\nconst subagentSessions = new Set();\nfunction append(event, fields) {\n  try { fs.appendFileSync(eventFile, JSON.stringify({ event, ...fields }) + \"\\n\"); } catch {}\n}\nexport const FlotillaStatus = async () => {\n  if (!eventFile) return {};\n  return {\n    \"tool.execute.before\": async (input) => { append(\"tool.execute.before\", { sessionID: input.sessionID, tool: input.tool }); },\n    \"tool.execute.after\": async (input) => { append(\"tool.execute.after\", { sessionID: input.sessionID, tool: input.tool }); },\n    event: async ({ event }) => {\n      const p = event.properties || {};\n      switch (event.type) {\n        case \"session.created\":\n          if (p.info && p.info.parentID) { subagentSessions.add(p.info.id); return; }\n          append(event.type, { sessionID: p.sessionID || (p.info && p.info.id) });\n          return;\n        case \"session.status\":\n          if (subagentSessions.has(p.sessionID)) return;\n          append(event.type, { sessionID: p.sessionID, status: p.status && p.status.type, attempt: p.status && p.status.attempt });\n          return;\n        case \"session.idle\":\n        case \"session.compacted\":\n          if (subagentSessions.has(p.sessionID)) return;\n          append(event.type, { sessionID: p.sessionID });\n          return;\n        case \"session.error\":\n          if (subagentSessions.has(p.sessionID)) return;\n          append(event.type, { sessionID: p.sessionID, message: p.error && ((p.error.data && p.error.data.message) || p.error.name) });\n          return;\n        case \"permission.asked\":\n        case \"permission.v2.asked\":\n          append(event.type, { sessionID: p.sessionID, permission: p.permission || p.action, patterns: p.patterns || p.resources });\n          return;\n        case \"permission.replied\":\n        case \"permission.v2.replied\":\n        case \"question.asked\":\n        case \"question.v2.asked\":\n        case \"question.replied\":\n        case \"question.v2.replied\":\n        case \"question.rejected\":\n        case \"question.v2.rejected\":\n          append(event.type, { sessionID: p.sessionID });\n          return;\n      }\n    },\n  };\n};",
+      "isExecutable" : false,
+      "relativePath" : "flotilla-status.js"
+    }
+  ],
+  "sharedMerges" : [
+    {
+      "agent" : "antigravity",
+      "expectedConfigureResult" : true,
+      "expectedGlobalJSON" : "{\n  \"flotilla-status\" : {\n    \"PostToolUse\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PostToolUse\",\n            \"timeout\" : 10,\n            \"type\" : \"command\"\n          }\n        ],\n        \"matcher\" : \"*\"\n      }\n    ],\n    \"PreInvocation\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PreInvocation\",\n        \"timeout\" : 10,\n        \"type\" : \"command\"\n      }\n    ],\n    \"PreToolUse\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PreToolUse\",\n            \"timeout\" : 10,\n            \"type\" : \"command\"\n          }\n        ],\n        \"matcher\" : \"*\"\n      }\n    ],\n    \"Stop\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" Stop\",\n        \"timeout\" : 10,\n        \"type\" : \"command\"\n      }\n    ]\n  }\n}",
+      "expectedLegacyProjectExists" : false,
+      "name" : "antigravity-fresh"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedConfigureResult" : true,
+      "expectedGlobalJSON" : "{\n  \"customKey\" : {\n    \"enabled\" : true\n  },\n  \"flotilla-status\" : {\n    \"PostToolUse\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PostToolUse\",\n            \"timeout\" : 10,\n            \"type\" : \"command\"\n          }\n        ],\n        \"matcher\" : \"*\"\n      }\n    ],\n    \"PreInvocation\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PreInvocation\",\n        \"timeout\" : 10,\n        \"type\" : \"command\"\n      }\n    ],\n    \"PreToolUse\" : [\n      {\n        \"hooks\" : [\n          {\n            \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" PreToolUse\",\n            \"timeout\" : 10,\n            \"type\" : \"command\"\n          }\n        ],\n        \"matcher\" : \"*\"\n      }\n    ],\n    \"Stop\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-antigravity.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\" Stop\",\n        \"timeout\" : 10,\n        \"type\" : \"command\"\n      }\n    ]\n  }\n}",
+      "expectedLegacyProjectExists" : true,
+      "expectedLegacyProjectJSON" : "{\n  \"team-hook\" : {\n    \"cmd\" : \"echo hi\"\n  }\n}",
+      "initialGlobalJSON" : "{\"customKey\":{\"enabled\":true},\"flotilla-status\":{\"stale\":true}}",
+      "initialLegacyProjectJSON" : "{\"flotilla-status\":{\"old\":true},\"team-hook\":{\"cmd\":\"echo hi\"}}",
+      "legacyProjectRelativePath" : ".agents\/hooks.json",
+      "name" : "antigravity-preserve-other-and-clean-legacy"
+    },
+    {
+      "agent" : "antigravity",
+      "expectedConfigureResult" : false,
+      "expectedGlobalJSON" : "{not valid json",
+      "expectedLegacyProjectExists" : false,
+      "initialGlobalJSON" : "{not valid json",
+      "name" : "antigravity-malformed-global-untouched"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedConfigureResult" : true,
+      "expectedGlobalJSON" : "{\n  \"hooks\" : {\n    \"afterAgentResponse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterAgentThought\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterFileEdit\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterShellExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeMCPExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeShellExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeSubmitPrompt\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"postToolUse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"postToolUseFailure\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"preCompact\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"preToolUse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"sessionEnd\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"stop\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"subagentStart\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ]\n  },\n  \"version\" : 1\n}",
+      "expectedLegacyProjectExists" : false,
+      "initialLegacyProjectJSON" : "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"wrapper $(dirname \\\"$FLOTILLA_HOOK_EVENT_FILE\\\")\/flotilla-cursor.sh\"}]}}",
+      "legacyProjectRelativePath" : ".cursor\/hooks.json",
+      "name" : "cursor-fresh"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedConfigureResult" : true,
+      "expectedGlobalJSON" : "{\n  \"hooks\" : {\n    \"afterAgentResponse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterAgentThought\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterFileEdit\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"afterShellExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeMCPExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeShellExecution\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"beforeSubmitPrompt\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"postToolUse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"postToolUseFailure\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"preCompact\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"preToolUse\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"sessionEnd\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"stop\" : [\n      {\n        \"command\" : \"other-tool\"\n      },\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ],\n    \"subagentStart\" : [\n      {\n        \"command\" : \"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; wrapper=\\\"$(dirname \\\"$event_file\\\")\\\/flotilla-cursor.sh\\\"; [ -x \\\"$wrapper\\\" ] || exit 0; exec \\\"$wrapper\\\"\",\n        \"timeout\" : 30\n      }\n    ]\n  },\n  \"version\" : 2\n}",
+      "expectedLegacyProjectExists" : true,
+      "expectedLegacyProjectJSON" : "{\n  \"hooks\" : {\n    \"stop\" : [\n      {\n        \"command\" : \"other-tool\"\n      }\n    ]\n  },\n  \"version\" : 1\n}",
+      "initialGlobalJSON" : "{\"version\":2,\"hooks\":{\"sessionStart\":[{\"command\":\"exec flotilla-cursor.sh\"}],\"stop\":[{\"command\":\"other-tool\"},{\"command\":\"old flotilla-cursor.sh\"}]}}",
+      "initialLegacyProjectJSON" : "{\"version\":1,\"hooks\":{\"stop\":[{\"command\":\"other-tool\"},{\"command\":\"old flotilla-cursor.sh\"}]}}",
+      "legacyProjectRelativePath" : ".cursor\/hooks.json",
+      "name" : "cursor-preserve-other-strip-obsolete-flotilla"
+    },
+    {
+      "agent" : "cursorAgent",
+      "expectedConfigureResult" : false,
+      "expectedGlobalJSON" : "{bad json",
+      "expectedLegacyProjectExists" : false,
+      "initialGlobalJSON" : "{bad json",
+      "name" : "cursor-malformed-global-untouched"
+    }
+  ],
+  "supportPlaceholder" : "\/SUPPORT"
+}
