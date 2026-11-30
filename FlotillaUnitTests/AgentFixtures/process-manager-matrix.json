@@ -1,0 +1,1109 @@
+[
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--effort",
+        "high",
+        "--session-id",
+        "11111111-2222-3333-4444-555555555555",
+        "Solve issue",
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}",
+        "--name",
+        "Fix Bug",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--effort",
+        "high",
+        "--resume",
+        "native-resume-99",
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}",
+        "--name",
+        "Fix Bug",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--effort",
+        "high",
+        "--permission-mode",
+        "plan",
+        "--session-id",
+        "11111111-2222-3333-4444-555555555555",
+        "Solve issue",
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}",
+        "--name",
+        "Fix Bug",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--effort",
+        "high",
+        "--resume",
+        "native-resume-99",
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}",
+        "--name",
+        "Fix Bug",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "deliverGoal" : true,
+      "goal" : "User task",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-blocked-hooks",
+      "hooksConfigured" : false,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : ""
+    },
+    "output" : {
+      "arguments" : [
+        "--session-id",
+        "11111111-2222-3333-4444-555555555555",
+        "SELF REPORT\nUser task",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "deliverGoal" : false,
+      "goal" : "Ignored",
+      "hookArguments" : [
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "Quiet"
+    },
+    "output" : {
+      "arguments" : [
+        "--permission-mode",
+        "plan",
+        "--session-id",
+        "11111111-2222-3333-4444-555555555555",
+        "--settings",
+        "{\"hooks\":{\"MessageDisplay\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file.display\\\"\",\"type\":\"command\"}]}],\"Notification\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionDenied\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PermissionRequest\":[{\"hooks\":[{\"command\":\"input=$(cat); event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"; [ -S '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' ] || exit 0; printf '%s\\\\n%s\\\\n' \\\"$event_file\\\" \\\"$input\\\" | \\\/usr\\\/bin\\\/nc -U '\\\/tmp\\\/flotilla-p0-matrix-hooks\\\/companion.sock' 2>\\\/dev\\\/null; exit 0\",\"timeout\":86400,\"type\":\"command\"}]}],\"PostCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PostToolUseFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreCompact\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"PreToolUse\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}],\"matcher\":\"AskUserQuestion|ExitPlanMode\"}],\"SessionStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"Stop\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"StopFailure\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"SubagentStart\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}],\"UserPromptSubmit\":[{\"hooks\":[{\"async\":true,\"command\":\"event_file=\\\"${FLOTILLA_HOOK_EVENT_FILE:-}\\\"; [ -n \\\"$event_file\\\" ] || exit 0; input=$(cat); printf '%s\\\\n' \\\"$input\\\" >> \\\"$event_file\\\"\",\"type\":\"command\"}]}]}}",
+        "--name",
+        "Quiet",
+        "--append-system-prompt",
+        "You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit."
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "Solve issue",
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-resume-99",
+        "--model",
+        "model-x",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ],
+      "initialInputUTF8" : "\/plan Solve issue\n"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-resume-99",
+        "--model",
+        "model-x",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "deliverGoal" : true,
+      "goal" : "User task",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-blocked-hooks",
+      "hooksConfigured" : false,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : ""
+    },
+    "output" : {
+      "arguments" : [
+        "SELF REPORT\nUser task",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "deliverGoal" : false,
+      "goal" : "Ignored",
+      "hookArguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]"
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "Quiet"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "features.hooks=true",
+        "--config",
+        "hooks.PreToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PermissionRequest=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh' PermissionRequest\",timeout=86400}]}]",
+        "--config",
+        "hooks.PostToolUse=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Stop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.UserPromptSubmit=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SessionStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.Interrupt=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PreCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.PostCompact=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStart=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "hooks.SubagentStop=[{matcher=\"\",hooks=[{type=\"command\",command=\"'\/tmp\/flotilla-p0-matrix-hooks\/hooks\/flotilla-codex.sh'\"}]}]",
+        "--config",
+        "developer_instructions=\"You are running inside Flotilla, the macOS app (bundle identifier com.niclassslua.flotilla) that hosts this terminal session and other coding agents' sessions. Never quit, kill, or restart Flotilla — no `killall`\/`pkill` matching it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends this session and every other running agent session. If your work seems to need Flotilla restarted (for example to load a newly installed build), finish the task and ask the user to restart it. Other builds with a different name, such as a debug build you launched yourself, are fine to quit.\""
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--prompt",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--session",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--agent",
+        "plan",
+        "--prompt",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--session",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "deliverGoal" : true,
+      "goal" : "User task",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-blocked-hooks",
+      "hooksConfigured" : false,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : ""
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "SELF REPORT\nUser task"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "deliverGoal" : false,
+      "goal" : "Ignored",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "Quiet"
+    },
+    "output" : {
+      "arguments" : [
+        "--agent",
+        "plan"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--prompt-interactive",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--conversation",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--mode",
+        "plan",
+        "--prompt-interactive",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--conversation",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "deliverGoal" : true,
+      "goal" : "User task",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-blocked-hooks",
+      "hooksConfigured" : false,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : ""
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "SELF REPORT\nUser task"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "deliverGoal" : false,
+      "goal" : "Ignored",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "Quiet"
+    },
+    "output" : {
+      "arguments" : [
+        "--mode",
+        "plan"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--trust",
+        "--resume",
+        "11111111-2222-3333-4444-555555555555",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--trust",
+        "--resume",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--plan",
+        "--trust",
+        "--resume",
+        "11111111-2222-3333-4444-555555555555",
+        "Solve issue"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "agentSessionID" : "native-resume-99",
+      "deliverGoal" : true,
+      "effort" : "high",
+      "goal" : "Solve issue",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "model" : "model-x",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "  Fix Bug  "
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "model-x",
+        "--trust",
+        "--resume",
+        "native-resume-99"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "deliverGoal" : true,
+      "goal" : "User task",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-blocked-hooks",
+      "hooksConfigured" : false,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "act",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : ""
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "--resume",
+        "11111111-2222-3333-4444-555555555555",
+        "SELF REPORT\nUser task"
+      ]
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "deliverGoal" : false,
+      "goal" : "Ignored",
+      "hookArguments" : [
+
+      ],
+      "hookSupportDirectory" : "\/tmp\/flotilla-p0-matrix-hooks",
+      "hooksConfigured" : true,
+      "hostBundleIdentifier" : "com.niclassslua.flotilla",
+      "hostName" : "Flotilla",
+      "mode" : "plan",
+      "selfReportInstructions" : "SELF REPORT\n",
+      "sessionID" : "11111111-2222-3333-4444-555555555555",
+      "title" : "Quiet"
+    },
+    "output" : {
+      "arguments" : [
+        "--plan",
+        "--trust",
+        "--resume",
+        "11111111-2222-3333-4444-555555555555"
+      ]
+    }
+  }
+]

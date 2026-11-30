@@ -1,0 +1,4568 @@
+[
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "Implement feature"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "--session-id",
+        "assigned-1111",
+        "Implement feature"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "--permission-mode",
+        "plan",
+        "Implement feature"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "--permission-mode",
+        "plan",
+        "--session-id",
+        "assigned-1111",
+        "Implement feature"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--effort",
+        "high",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "Implement feature"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "Implement feature"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222",
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\""
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\""
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "initialInputUTF8" : "\/plan Implement feature\n",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "Implement feature"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222",
+        "--model",
+        "test-model",
+        "--config",
+        "model_reasoning_effort=\"high\""
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--prompt",
+        "Implement feature"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--prompt",
+        "Implement feature"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--agent",
+        "plan",
+        "--prompt",
+        "Implement feature"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--agent",
+        "plan",
+        "--prompt",
+        "Implement feature"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--prompt-interactive",
+        "Implement feature"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--prompt-interactive",
+        "Implement feature"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--mode",
+        "plan",
+        "--prompt-interactive",
+        "Implement feature"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--mode",
+        "plan",
+        "--prompt-interactive",
+        "Implement feature"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--trust",
+        "Implement feature"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--trust",
+        "--resume",
+        "assigned-1111",
+        "Implement feature"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "act",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--plan",
+        "--trust",
+        "Implement feature"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "assigned-1111",
+      "resumeKind" : "freshWithAssignedIdentity"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--plan",
+        "--trust",
+        "--resume",
+        "assigned-1111",
+        "Implement feature"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Implement feature",
+      "mode" : "plan",
+      "model" : "test-model",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "test-model",
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "minimal",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "low",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--effort",
+        "low",
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "medium",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--effort",
+        "medium",
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--effort",
+        "high",
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "xhigh",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--effort",
+        "xhigh",
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "max",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--effort",
+        "max",
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "ultra",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Check effort"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "minimal",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"minimal\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "low",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"low\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "medium",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"medium\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"high\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "xhigh",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"xhigh\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "max",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"max\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "ultra",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--config",
+        "model_reasoning_effort=\"ultra\"",
+        "Check effort"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "minimal",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "low",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "medium",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "xhigh",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "max",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "ultra",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Check effort"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "minimal",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "low",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "medium",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "xhigh",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "max",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "ultra",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Check effort"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "minimal",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "low",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "medium",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "high",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "xhigh",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "max",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "effort" : "ultra",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Check effort",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Check effort"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "   ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "  padded-model  ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "padded-model"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "   ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "  padded-model  ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "padded-model"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "   ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "  padded-model  ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "padded-model"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "   ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "  padded-model  ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "padded-model"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "   ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "model" : "  padded-model  ",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--model",
+        "padded-model",
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--permission-mode",
+        "plan"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--permission-mode",
+        "plan"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--permission-mode",
+        "plan"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--permission-mode",
+        "plan",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "initialInputUTF8" : "\/plan Line 1\nLine 2 \"quoted\" 'single'\n",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "resume",
+        "native-2222"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--agent",
+        "plan"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--agent",
+        "plan"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--agent",
+        "plan"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--agent",
+        "plan",
+        "--prompt",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--session",
+        "native-2222"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--mode",
+        "plan"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--mode",
+        "plan"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--mode",
+        "plan"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--prompt-interactive",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--mode",
+        "plan",
+        "--prompt-interactive",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--conversation",
+        "native-2222"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--plan",
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--plan",
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--plan",
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "   \n\t  ",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--plan",
+        "--trust",
+        "Line 1\nLine 2 \"quoted\" 'single'"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/usr\/bin:\/bin"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "goal" : "Line 1\nLine 2 \"quoted\" 'single'",
+      "mode" : "plan",
+      "resumeID" : "native-2222",
+      "resumeKind" : "resume"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust",
+        "--resume",
+        "native-2222"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+
+      },
+      "configuredPath" : "\/custom\/bin\/claudeCode",
+      "effort" : "medium",
+      "extraArguments" : [
+        "--extra",
+        "--flag=1"
+      ],
+      "goal" : "Go",
+      "mode" : "act",
+      "model" : "m",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--extra",
+        "--flag=1",
+        "--model",
+        "m",
+        "--effort",
+        "medium",
+        "Go"
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "\/custom\/bin\/claudeCode",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "PATH" : "\/bin",
+        "TERM" : "dumb"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "claudeCode",
+      "baseEnvironment" : {
+        "COLORTERM" : "24bit",
+        "LANG" : "C.UTF-8",
+        "PATH" : "\/bin",
+        "TERM" : "xterm-256color"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "claude",
+      "colorterm" : "24bit",
+      "configuredPath" : "",
+      "lang" : "C.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+
+      },
+      "configuredPath" : "\/custom\/bin\/codexCLI",
+      "effort" : "medium",
+      "extraArguments" : [
+        "--extra",
+        "--flag=1"
+      ],
+      "goal" : "Go",
+      "mode" : "act",
+      "model" : "m",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--extra",
+        "--flag=1",
+        "--model",
+        "m",
+        "--config",
+        "model_reasoning_effort=\"medium\"",
+        "Go"
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "\/custom\/bin\/codexCLI",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "PATH" : "\/bin",
+        "TERM" : "dumb"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "codexCLI",
+      "baseEnvironment" : {
+        "COLORTERM" : "24bit",
+        "LANG" : "C.UTF-8",
+        "PATH" : "\/bin",
+        "TERM" : "xterm-256color"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "codex",
+      "colorterm" : "24bit",
+      "configuredPath" : "",
+      "lang" : "C.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+
+      },
+      "configuredPath" : "\/custom\/bin\/openCode",
+      "effort" : "medium",
+      "extraArguments" : [
+        "--extra",
+        "--flag=1"
+      ],
+      "goal" : "Go",
+      "mode" : "act",
+      "model" : "m",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--extra",
+        "--flag=1",
+        "--model",
+        "m",
+        "--prompt",
+        "Go"
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "\/custom\/bin\/openCode",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "PATH" : "\/bin",
+        "TERM" : "dumb"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "openCode",
+      "baseEnvironment" : {
+        "COLORTERM" : "24bit",
+        "LANG" : "C.UTF-8",
+        "PATH" : "\/bin",
+        "TERM" : "xterm-256color"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "opencode",
+      "colorterm" : "24bit",
+      "configuredPath" : "",
+      "lang" : "C.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+
+      },
+      "configuredPath" : "\/custom\/bin\/antigravity",
+      "effort" : "medium",
+      "extraArguments" : [
+        "--extra",
+        "--flag=1"
+      ],
+      "goal" : "Go",
+      "mode" : "act",
+      "model" : "m",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--extra",
+        "--flag=1",
+        "--model",
+        "m",
+        "--prompt-interactive",
+        "Go"
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "\/custom\/bin\/antigravity",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "PATH" : "\/bin",
+        "TERM" : "dumb"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "antigravity",
+      "baseEnvironment" : {
+        "COLORTERM" : "24bit",
+        "LANG" : "C.UTF-8",
+        "PATH" : "\/bin",
+        "TERM" : "xterm-256color"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+
+      ],
+      "binaryName" : "agy",
+      "colorterm" : "24bit",
+      "configuredPath" : "",
+      "lang" : "C.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+
+      },
+      "configuredPath" : "\/custom\/bin\/cursorAgent",
+      "effort" : "medium",
+      "extraArguments" : [
+        "--extra",
+        "--flag=1"
+      ],
+      "goal" : "Go",
+      "mode" : "act",
+      "model" : "m",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--extra",
+        "--flag=1",
+        "--model",
+        "m",
+        "--trust",
+        "Go"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "\/custom\/bin\/cursorAgent",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "PATH" : "\/bin",
+        "TERM" : "dumb"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "truecolor",
+      "configuredPath" : "",
+      "lang" : "en_US.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  },
+  {
+    "input" : {
+      "agent" : "cursorAgent",
+      "baseEnvironment" : {
+        "COLORTERM" : "24bit",
+        "LANG" : "C.UTF-8",
+        "PATH" : "\/bin",
+        "TERM" : "xterm-256color"
+      },
+      "configuredPath" : "",
+      "extraArguments" : [
+
+      ],
+      "mode" : "act",
+      "resumeKind" : "none"
+    },
+    "output" : {
+      "arguments" : [
+        "--trust"
+      ],
+      "binaryName" : "agent",
+      "colorterm" : "24bit",
+      "configuredPath" : "",
+      "lang" : "C.UTF-8",
+      "pathIncludesAugmentedBins" : true,
+      "term" : "xterm-256color"
+    }
+  }
+]

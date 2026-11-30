@@ -1,7 +1,10 @@
 import Foundation
+import os
 import AgentKit
 import SessionKit
 import TranscriptKit
+
+private let discoveryLogger = Logger(subsystem: "com.niclassslua.flotilla", category: "SessionDiscovery")
 
 /// Owns background work for a session run; metadata is applied by AppStore.
 @MainActor
@@ -41,6 +44,7 @@ final class SessionMetadataMonitor {
                 workingDirectory: session.workingDirectory,
                 since: session.createdAt
                ) {
+                discoveryLogger.debug("discovery path=codex_app_server agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
                 return found
             }
             if let found = await AgentSessionProviderRegistry.default.fetchLatestSession(
@@ -48,6 +52,7 @@ final class SessionMetadataMonitor {
                 workingDirectory: session.workingDirectory,
                 since: session.createdAt
             ) {
+                discoveryLogger.debug("discovery path=provider agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
                 return found
             }
 
@@ -66,8 +71,12 @@ final class SessionMetadataMonitor {
                       workingDirectory: session.workingDirectory,
                       since: session.createdAt
                   )
-            else { return nil }
+            else {
+                discoveryLogger.debug("discovery path=none agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public)")
+                return nil
+            }
 
+            discoveryLogger.debug("discovery path=transcript agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(discovered.sessionID, privacy: .public)")
             return DiscoveredAgentSession(
                 id: discovered.sessionID,
                 title: "",
