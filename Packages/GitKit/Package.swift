@@ -1,14 +1,17 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "GitKit",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "GitKit", targets: ["GitKit"])
     ],
-    dependencies: [.package(path: "../ProcessKit")],
+    dependencies: [
+        .package(path: "../ProcessKit"),
+        .package(path: "../FlotillaCore"),
+    ],
     targets: [
-        .target(name: "GitKit", dependencies: ["ProcessKit"])
+        .target(name: "GitKit", dependencies: ["ProcessKit", "FlotillaCore"])
     ]
 )

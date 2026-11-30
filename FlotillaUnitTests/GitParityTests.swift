@@ -9,8 +9,8 @@ import XCTest
 /// cover what it lacks.
 final class GitParityTests: XCTestCase {
     private static let repo = URL(fileURLWithPath: #filePath)
-        .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
-        .appendingPathComponent("../..").standardizedFileURL
+        .deletingLastPathComponent()
+        .deletingLastPathComponent()
 
     private static func git(_ args: String...) throws -> String {
         let process = Process()

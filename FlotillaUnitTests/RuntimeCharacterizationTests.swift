@@ -330,9 +330,9 @@ final class RuntimeCharacterizationTests: XCTestCase {
 
     // MARK: - Bug reproductions (R0)
 
-    /// B1: `ProcessCommandRunner` only terminates the direct child on timeout,
-    /// leaving spawned grandchildren alive as orphans holding pipes open.
-    func testReproB1_TimeoutLeavesGrandchildOrphanAlive() async throws {
+    /// B1 fix: `ProcessCommandRunner` delegates to Rust `run_command`, which
+    /// runs the child in its own process group and kills the group on timeout.
+    func testB1Fix_TimeoutKillsGrandchildProcessGroup() async throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("flotilla-b1-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -359,8 +359,8 @@ final class RuntimeCharacterizationTests: XCTestCase {
 
         let raw = try String(contentsOf: pidFile, encoding: .utf8)
         let orphanPID = try XCTUnwrap(pid_t(raw.trimmingCharacters(in: .whitespacesAndNewlines)))
-        // Demonstrates B1: the grandchild survived ProcessCommandRunner's terminateProcess().
-        XCTAssertEqual(kill(orphanPID, 0), 0, "B1 repro: grandchild survived timeout as an orphan (errno=\(errno))")
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertNotEqual(kill(orphanPID, 0), 0, "B1 fix: grandchild must be terminated with its process group")
     }
 
     /// B3: Under a German locale, `GitService.createWorktree` fails to recognize

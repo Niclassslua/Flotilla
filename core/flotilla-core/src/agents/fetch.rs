@@ -1,14 +1,10 @@
 //! Live CLI model-catalog querying with timeouts and static fallbacks.
 
-use std::io::{Read, Write};
-use std::path::Path;
-use std::process::{Command, Stdio};
+use std::collections::HashMap;
 use std::sync::Arc;
-use std::time::{Duration, Instant};
 
 use super::descriptor::{agent_descriptor, ModelCatalogFormat};
 use super::effort::effort_static_options;
-use super::launch::augmented_path;
 use super::models::{
     group_antigravity_models, group_cursor_models, model_display_name,
     parse_antigravity_model_entries, parse_claude_initialize_models, parse_codex_model_catalog,
@@ -17,6 +13,7 @@ use super::models::{
     variant_effort_options, AgentModelProfile, ModelFamily,
 };
 use crate::domain::{AgentKind, OpenCodeSubscription};
+use crate::runtime::{locate_executable, run_command, CommandSpec};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -40,44 +37,9 @@ pub trait AgentCommandRunner: Send + Sync {
 
 pub struct SystemCommandRunner;
 
-impl SystemCommandRunner {
-    fn is_executable_file(path: &Path) -> bool {
-        let Ok(meta) = std::fs::metadata(path) else {
-            return false;
-        };
-        if !meta.is_file() {
-            return false;
-        }
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            meta.permissions().mode() & 0o111 != 0
-        }
-        #[cfg(not(unix))]
-        {
-            true
-        }
-    }
-}
-
 impl AgentCommandRunner for SystemCommandRunner {
     fn locate(&self, binary: String) -> Option<String> {
-        if binary.contains('/') {
-            let p = Path::new(&binary);
-            return Self::is_executable_file(p).then_some(binary);
-        }
-        let path_env = std::env::var("PATH").unwrap_or_default();
-        let augmented = augmented_path(path_env);
-        for dir in augmented.split(':') {
-            if dir.is_empty() {
-                continue;
-            }
-            let candidate = Path::new(dir).join(&binary);
-            if Self::is_executable_file(&candidate) {
-                return Some(candidate.to_string_lossy().into_owned());
-            }
-        }
-        None
+        locate_executable(binary, None, None, vec![])
     }
 
     fn run(
@@ -87,75 +49,24 @@ impl AgentCommandRunner for SystemCommandRunner {
         input: Option<Vec<u8>>,
         timeout_ms: u64,
     ) -> Option<AgentCommandResult> {
-        let path_env = augmented_path(std::env::var("PATH").unwrap_or_default());
-        let mut cmd = Command::new(&executable);
-        cmd.args(&arguments)
-            .current_dir(std::env::temp_dir())
-            .env("PATH", path_env)
-            .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped());
-
-        #[cfg(unix)]
-        std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-        let mut child = cmd.spawn().ok()?;
-        if let Some(bytes) = input {
-            if let Some(mut stdin) = child.stdin.take() {
-                let _ = stdin.write_all(&bytes);
-            }
-        }
-
-        // The CLI leads its own process group so a timeout can kill whatever
-        // it spawned too; a surviving child would hold the pipes open.
-        let deadline = Instant::now() + Duration::from_millis(timeout_ms);
-        let read = |pipe: Option<Box<dyn Read + Send>>| {
-            let (tx, rx) = std::sync::mpsc::channel();
-            std::thread::spawn(move || {
-                let mut buf = Vec::new();
-                if let Some(mut pipe) = pipe {
-                    let _ = pipe.read_to_end(&mut buf);
-                }
-                let _ = tx.send(buf);
-            });
-            rx
-        };
-        let stdout_rx = read(child.stdout.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-        let stderr_rx = read(child.stderr.take().map(|p| Box::new(p) as Box<dyn Read + Send>));
-        let remaining = || deadline.saturating_duration_since(Instant::now());
-        let output = stdout_rx.recv_timeout(remaining()).ok().zip(stderr_rx.recv_timeout(remaining()).ok());
-        let status = match output {
-            Some(_) => loop {
-                match child.try_wait() {
-                    Ok(Some(status)) => break Some(status),
-                    Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
-                    _ => break None,
-                }
+        let output = run_command(
+            CommandSpec {
+                executable,
+                arguments,
+                working_directory: None,
+                environment_overrides: HashMap::new(),
+                stdin: input,
+                timeout_ms: Some(timeout_ms),
             },
-            None => None,
-        };
-        if status.is_none() {
-            kill_group(&child);
-        }
-        let _ = child.wait();
-        let (stdout, stderr) = output?;
-        let (stdout, stderr) = (String::from_utf8_lossy(&stdout).into_owned(), String::from_utf8_lossy(&stderr).into_owned());
-        let status = status?;
+            None,
+        )
+        .ok()?;
         Some(AgentCommandResult {
-            exit_code: status.code().unwrap_or(-1),
-            stdout,
-            stderr,
+            exit_code: output.exit_code,
+            stdout: output.stdout,
+            stderr: output.stderr,
         })
     }
-}
-
-fn kill_group(child: &std::process::Child) {
-    #[cfg(unix)]
-    // SAFETY: plain syscall on the group this runner created.
-    unsafe {
-        libc::kill(-(child.id() as i32), libc::SIGKILL);
-    }
-    #[cfg(not(unix))]
-    let _ = child;
 }
 
 #[cfg_attr(feature = "ffi", uniffi::export)]
@@ -378,6 +289,7 @@ fn fetch_opencode_profiles(
 mod tests {
     use super::*;
     use std::sync::Mutex;
+    use std::time::{Duration, Instant};
 
     struct StubRunner {
         located: Option<String>,

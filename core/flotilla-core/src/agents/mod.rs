@@ -29,8 +29,9 @@ pub use fetch::{
     fetch_model_families, fetch_model_families_with_runner, fetch_model_profiles,
     fetch_model_profiles_with_runner, AgentCommandResult, AgentCommandRunner,
 };
+pub use crate::runtime::path::augmented_path;
 pub use launch::{
-    augmented_path, host_awareness_instructions, host_awareness_launch_arguments, launch_plan,
+    host_awareness_instructions, host_awareness_launch_arguments, launch_plan,
     LaunchPlan, LaunchRequest, ResumeIntent,
 };
 pub use models::{
