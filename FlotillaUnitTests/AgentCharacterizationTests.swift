@@ -458,12 +458,13 @@ final class AgentCharacterizationTests: XCTestCase {
             ofItemAtPath: siblingClaudeFile.path
         )
 
-        let claudeFound = RustCoreAgents.discoverSessionMetadataInHome(
+        let claudeFound = RustCoreAgents.discoverSessionMetadata(
             agent: .claudeCode,
             knownSessionID: "real-app-session",
             workingDirectory: worktree,
             since: launchTime,
-            home: tempRoot
+            home: tempRoot,
+            allowCLI: false
         )
         XCTAssertEqual(claudeFound?.id, "real-app-session")
         XCTAssertEqual(claudeFound?.title, "Fix app")
@@ -483,12 +484,13 @@ final class AgentCharacterizationTests: XCTestCase {
             .appending("\n")
             .write(to: newerRollout, atomically: true, encoding: .utf8)
 
-        let codexFound = RustCoreAgents.discoverSessionMetadataInHome(
+        let codexFound = RustCoreAgents.discoverSessionMetadata(
             agent: .codexCLI,
             knownSessionID: nil,
             workingDirectory: worktree,
             since: ISO8601DateFormatter().date(from: "2026-11-30T10:02:00Z")!,
-            home: tempRoot
+            home: tempRoot,
+            allowCLI: false
         )
         XCTAssertEqual(codexFound?.id, "22222222-2222-2222-2222-222222222222")
 
@@ -513,12 +515,13 @@ final class AgentCharacterizationTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(20)], ofItemAtPath: oldChatDir.path)
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(3)], ofItemAtPath: newChatDir.path)
 
-        let cursorFound = RustCoreAgents.discoverSessionMetadataInHome(
+        let cursorFound = RustCoreAgents.discoverSessionMetadata(
             agent: .cursorAgent,
             knownSessionID: nil,
             workingDirectory: worktree,
             since: launchTime,
-            home: tempRoot
+            home: tempRoot,
+            allowCLI: false
         )
         XCTAssertEqual(cursorFound?.id, "chat-new")
         XCTAssertEqual(cursorFound?.title, "New chat")
@@ -558,13 +561,14 @@ final class AgentCharacterizationTests: XCTestCase {
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(30)], ofItemAtPath: agyBrain.appendingPathComponent("conv-old").path)
         try FileManager.default.setAttributes([.modificationDate: launchTime.addingTimeInterval(5)], ofItemAtPath: newLog.path)
 
-        let agyFound = RustCoreAgents.discoverSessionMetadataInHome(
+        let agyFound = RustCoreAgents.discoverSessionMetadata(
             agent: .antigravity,
             knownSessionID: nil,
             workingDirectory: worktree,
             since: launchTime,
             home: tempRoot,
-            antigravityBrainOverride: agyBrain
+            antigravityBrain: agyBrain,
+            allowCLI: false
         )
         XCTAssertEqual(agyFound?.id, "conv-new")
         XCTAssertEqual(agyFound?.title, "New Antigravity Session")
