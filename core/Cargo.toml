@@ -1,5 +1,8 @@
 [workspace]
-members = ["flotilla-core"]
+members = ["flotilla-core", "flotilla-gpui"]
+# The Mac build and Linux CI only need the core; build the UI with `-p flotilla-gpui`.
+default-members = ["flotilla-core"]
+exclude = ["patches"]
 resolver = "3"
 
 [workspace.package]
@@ -9,3 +12,10 @@ license = "MIT"
 [profile.release]
 lto = true
 codegen-units = 1
+
+# gpui 0.2.2 → gpui_http_client → zed-async-tar → xattr 0.2.3, which no longer
+# compiles on Linux against current libc. Drop once gpui moves off xattr 0.2.
+[patch.crates-io]
+xattr = { path = "patches/xattr-0.2.3" }
+# zed-xim panics on Chinese IME input: xim-ctext 0.3.0 cannot decode GB 2312.
+xim-ctext = { path = "patches/xim-ctext-0.3.0" }
