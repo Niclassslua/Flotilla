@@ -174,7 +174,7 @@ final class HandoffService {
         guard read.hasConversationalContent else { throw HandoffError.emptySource }
 
         let marked = read.appendingHandoffMarker(from: session.agent, to: target, at: now())
-        let paired = ToolCallPairing.pair(marked)
+        let paired = ToolCallPairing.rust(marked)
 
         return Plan(
             session: session,

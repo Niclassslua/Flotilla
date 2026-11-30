@@ -11,6 +11,27 @@ pub(crate) fn trim_ws(s: &str) -> &str {
     s.trim_matches(is_whitespace)
 }
 
+/// `trimmingCharacters(in: .whitespacesAndNewlines)`: Unicode White_Space,
+/// which is the same set as Foundation's.
+pub(crate) fn trim_ws_nl(s: &str) -> &str {
+    s.trim_matches(char::is_whitespace)
+}
+
+/// `String.count`: extended grapheme clusters.
+pub(crate) fn char_count(s: &str) -> usize {
+    use unicode_segmentation::UnicodeSegmentation;
+    s.graphemes(true).count()
+}
+
+/// `String.prefix(n)` in Characters.
+pub(crate) fn char_prefix(s: &str, n: usize) -> &str {
+    use unicode_segmentation::UnicodeSegmentation;
+    match s.grapheme_indices(true).nth(n) {
+        Some((i, _)) => &s[..i],
+        None => s,
+    }
+}
+
 /// `split(separator: "\n", omittingEmptySubsequences: false)`. Swift compares
 /// Characters and "\r\n" is one Character, so a CRLF break does not split.
 // ponytail: replicates a Swift quirk (CRLF lines run together); drop for plain

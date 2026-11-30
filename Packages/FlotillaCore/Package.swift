@@ -13,13 +13,14 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../SessionKit"),
+        .package(path: "../TranscriptKit"),
         // Test-only: parity tests compare the Rust ports against the Swift originals.
         .package(path: "../HooksKit"),
         .package(path: "../GitKit"),
     ],
     targets: [
         .binaryTarget(name: "FlotillaCoreFFI", path: "FlotillaCoreFFI.xcframework"),
-        .target(name: "FlotillaCore", dependencies: ["FlotillaCoreFFI", "SessionKit"]),
-        .testTarget(name: "FlotillaCoreTests", dependencies: ["FlotillaCore", "SessionKit", "HooksKit", "GitKit"]),
+        .target(name: "FlotillaCore", dependencies: ["FlotillaCoreFFI", "SessionKit", "TranscriptKit"]),
+        .testTarget(name: "FlotillaCoreTests", dependencies: ["FlotillaCore", "SessionKit", "HooksKit", "GitKit", "TranscriptKit"]),
     ]
 )

@@ -178,7 +178,11 @@ Progress (2026-11-30):
   - `swift_compat.rs` reproduces Swift string behavior the ports depend on. Notably, Swift's Character-based `split(separator: "\n")` does not break at `\r\n`, so CRLF lines run together in the Swift diff parser; the port keeps that until no Swift parser remains.
 - **The Mac app runs on the core**: `AppStore`'s status machine decides legality in Rust (`SessionStatusMachine(legality:)`, wired in `Flotilla/App/RustCoreBridge.swift`; iOS keeps the Swift rule). Files that use SessionKit's types must not import `FlotillaCore`, whose twins (`SessionStatus`, `AgentKind`, …) would make those names ambiguous.
 - macOS targets build for arm64 only (`ARCHS[sdk=macosx*]`); `make archive` and the release DMG are Apple Silicon only.
-- Open: transcript codecs and their Mac switch.
+- Transcript codecs and tool-call pairing (`transcript/`): Claude, Codex, Cursor, Antigravity (SQLite via `rusqlite`; system SQLite on macOS so GRDB keeps its own, bundled elsewhere) and OpenCode's file half. Parity: 3,000 seeded random records per JSONL format, every real transcript on the machine (capped at 40 per agent), 150 random write rounds compared record by record across all five writers, and pairing. Seven injected bugs: every non-equivalent one failed the suite.
+  - Image shrinking stays with the platform: the codecs take an `ImageDownsampler` foreign trait (ImageIO on the Mac; `NoImages` passes inline images through and skips path-referenced ones until Linux needs better).
+  - Foundation behavior reproduced where the Swift codecs leaned on it: lenient ISO 8601 parsing (rolled-over dates, trailing junk), millisecond-truncating formatting, `Data(base64Encoded:)` padding rules in both modes, NSNumber `as? Bool`, `[[String: Any]]` all-or-nothing casts.
+  - One deliberate fix: Antigravity cleanup now deletes SQLite's real `<db>-wal`/`-shm` sidecars; the Swift codec's `appendingPathExtension` produced `<db>.-wal` and never matched.
+- **The Mac app's handoff and companion transcripts run on the core**: `TranscriptCodecRegistry.flotilla()` holds the Rust-backed codecs (`RustTranscriptCodecs` in `RustCoreBridge.swift`, wrappers in `Packages/FlotillaCore/Sources/FlotillaCore/TranscriptBridge.swift`), and handoff pairs tool calls in Rust. Running the CLIs (OpenCode export/import/delete, Cursor's store seed) stays in Swift until M2. TranscriptKit's Swift codecs remain for iOS and as the parity reference.
 
 ### M2 — I/O services
 
