@@ -9,9 +9,25 @@ import os
 /// Everything else moves freely, so a session that looked review-ready and
 /// then resumes work is never stuck.
 public struct SessionStatusMachine: Sendable {
-    public init() {}
+    private let legality: @Sendable (SessionStatus?, SessionStatus) -> Bool
+
+    public init() {
+        legality = Self.swiftLegality
+    }
+
+    /// Decides legality elsewhere while keeping `transition`'s field updates and
+    /// logging. The Mac app passes the Rust core's rule (`docs/rust-core.md`);
+    /// the iOS companion keeps the Swift one.
+    public init(legality: @escaping @Sendable (SessionStatus?, SessionStatus) -> Bool) {
+        self.legality = legality
+    }
 
     public func canTransition(from: SessionStatus?, to: SessionStatus) -> Bool {
+        legality(from, to)
+    }
+
+    /// The Swift rule. Twin of `can_transition` in `core/flotilla-core/src/domain.rs`.
+    public static func swiftLegality(from: SessionStatus?, to: SessionStatus) -> Bool {
         guard let from else {
             // First observed status for a brand-new session.
             return true

@@ -169,6 +169,17 @@ Progress (2026-11-30):
 
 Exit: Mac ships with Rust codecs and status machine; unit tests green.
 
+Progress (2026-11-30):
+
+- Ported, each with a Swift-vs-Rust parity test in `Packages/FlotillaCore/Tests` (mutation-checked: deliberately broken Rust fails them):
+  - Domain enums, branch naming, `/plan` parsing (`domain.rs`).
+  - `TerminalScreenHeuristic` and `CursorDialog` (`hooks.rs`): all 10 provider screen fixtures plus 5,000 seeded random screens under every agent. `SessionStatusHeuristic`'s fallback was unreachable in Swift (its patterns are all permission markers, checked first) and is omitted.
+  - Git output parsing, `ReviewDiff` (including the persisted fingerprint) and `GitGraphLayout` (`git.rs`): this repository's real history, edge-case diffs and 200 random commit graphs.
+  - `swift_compat.rs` reproduces Swift string behavior the ports depend on. Notably, Swift's Character-based `split(separator: "\n")` does not break at `\r\n`, so CRLF lines run together in the Swift diff parser; the port keeps that until no Swift parser remains.
+- **The Mac app runs on the core**: `AppStore`'s status machine decides legality in Rust (`SessionStatusMachine(legality:)`, wired in `Flotilla/App/RustCoreBridge.swift`; iOS keeps the Swift rule). Files that use SessionKit's types must not import `FlotillaCore`, whose twins (`SessionStatus`, `AgentKind`, …) would make those names ambiguous.
+- macOS targets build for arm64 only (`ARCHS[sdk=macosx*]`); `make archive` and the release DMG are Apple Silicon only.
+- Open: transcript codecs and their Mac switch.
+
 ### M2 — I/O services
 
 - Session orchestration and restoration, git/gh runner, worktree creation, agent launch plans, hook configuration and receiver, tmux wrapper and supervisor, PTY streams, metadata and scrollback. Implement the snapshot, command and event contracts needed by both UIs.

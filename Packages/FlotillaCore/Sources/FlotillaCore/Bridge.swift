@@ -23,6 +23,13 @@ public final class CoreEventStream: EventSink {
     }
 }
 
+extension SessionStatusMachine {
+    /// A status machine whose legality rule runs in the Rust core.
+    public static let core = SessionStatusMachine { from, to in
+        FlotillaCore.canTransition(from: from.map(FlotillaCore.SessionStatus.init), to: FlotillaCore.SessionStatus(to))
+    }
+}
+
 // Bridge mapping into the Swift model package, so app code keeps SessionKit types.
 extension SessionKit.SessionStatus {
     public init(_ status: FlotillaCore.SessionStatus) {

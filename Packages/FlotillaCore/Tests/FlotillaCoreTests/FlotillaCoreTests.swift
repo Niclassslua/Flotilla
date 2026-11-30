@@ -11,7 +11,7 @@ final class FlotillaCoreTests: XCTestCase {
         for from in froms {
             for to in SessionKit.SessionStatus.allCases {
                 XCTAssertEqual(
-                    FlotillaCore.canTransition(from: from.map(FlotillaCore.SessionStatus.init), to: .init(to)),
+                    SessionStatusMachine.core.canTransition(from: from, to: to),
                     machine.canTransition(from: from, to: to),
                     "\(from?.rawValue ?? "none") → \(to.rawValue)"
                 )
