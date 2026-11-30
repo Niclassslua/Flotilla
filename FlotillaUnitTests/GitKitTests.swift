@@ -93,8 +93,16 @@ final class BranchParsingTests: XCTestCase {
 final class GitServiceRealRepoTests: XCTestCase {
     private var repoPath: URL!
     private var worktreeBase: URL!
-    private let runner = ProcessCommandRunner()
-    private let service = GitService()
+    /// Keeps the developer's global hooks (an LFS `pre-push`, say) out of
+    /// these repos; the rest of the global config, identity included, stays.
+    private static let isolatedEnvironment = [
+        "GIT_TERMINAL_PROMPT": "0",
+        "GIT_CONFIG_COUNT": "1",
+        "GIT_CONFIG_KEY_0": "core.hooksPath",
+        "GIT_CONFIG_VALUE_0": "/dev/null",
+    ]
+    private let runner = ProcessCommandRunner(environmentOverrides: isolatedEnvironment)
+    private let service = GitService(runner: ProcessCommandRunner(environmentOverrides: isolatedEnvironment))
 
     override func setUp() async throws {
         try await super.setUp()
