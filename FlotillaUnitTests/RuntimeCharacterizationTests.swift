@@ -204,8 +204,9 @@ final class RuntimeCharacterizationTests: XCTestCase {
 
         // Ensure socket file exists so probes gated on socket file presence actually execute.
         let tmpDir = fakeTmuxDir.appendingPathComponent("tmux-sock-dir", isDirectory: true)
-        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
-        let socketFile = tmpDir.appendingPathComponent(TmuxSessionWrapping.socketName)
+        let socketDir = tmpDir.appendingPathComponent("tmux-\(getuid())", isDirectory: true)
+        try FileManager.default.createDirectory(at: socketDir, withIntermediateDirectories: true)
+        let socketFile = socketDir.appendingPathComponent(TmuxSessionWrapping.socketName)
         FileManager.default.createFile(atPath: socketFile.path, contents: Data())
         let previousTmpDir = getenv("TMUX_TMPDIR").map { String(cString: $0) }
         setenv("TMUX_TMPDIR", tmpDir.path, 1)
@@ -411,21 +412,22 @@ final class RuntimeCharacterizationTests: XCTestCase {
         XCTAssertEqual(check.stdout.trimmingCharacters(in: .whitespacesAndNewlines), "existing")
     }
 
-    /// B6: `ProcessTmuxPaneProbe` and `ProcessTmuxClientProbe` call `waitUntilExit()`
-    /// with no timeout, blocking for as long as the tmux process / socket stalls.
-    func testReproB6_TmuxProbesWaitWithoutTimeoutOnSlowOrWedgedProcess() throws {
+    /// B6 fix: `ProcessTmuxPaneProbe` delegates to Rust `tmux_dead_pane_exit`,
+    /// which enforces a 2s bounded timeout and kills the timed-out process group.
+    func testB6Fix_TmuxProbesTimeOutAgainstSlowOrWedgedProcess() throws {
         let dir = FileManager.default.temporaryDirectory
             .appendingPathComponent("flotilla-b6-\(UUID().uuidString)", isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: dir) }
 
         let slowTmux = dir.appendingPathComponent("tmux")
-        try Data("#!/bin/sh\nsleep 0.8\nexit 0\n".utf8).write(to: slowTmux)
+        try Data("#!/bin/sh\nsleep 10\nexit 0\n".utf8).write(to: slowTmux)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: slowTmux.path)
 
         let start = Date()
-        _ = ProcessTmuxPaneProbe().deadPaneExit(sessionNamed: "flotilla-test", tmuxExecutable: slowTmux)
+        let result = ProcessTmuxPaneProbe().deadPaneExit(sessionNamed: "flotilla-test", tmuxExecutable: slowTmux)
         let elapsed = Date().timeIntervalSince(start)
-        XCTAssertGreaterThanOrEqual(elapsed, 0.75, "B6 repro: deadPaneExit has no timeout and waits out slow tmux")
+        XCTAssertNil(result)
+        XCTAssertLessThan(elapsed, 4.0, "B6 fix: deadPaneExit must time out in ~2s instead of waiting 10s")
     }
 }
