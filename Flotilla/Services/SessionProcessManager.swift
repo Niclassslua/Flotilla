@@ -199,11 +199,11 @@ final class SessionProcessManager {
             throw LaunchError.folderAccessDenied(folderName: denied.folderName)
         }
 
-        let descriptor = AgentCatalog.descriptor(for: session.agent)
-        let resumeIntent: ResumeIntent
+        let descriptor = RustCoreAgents.descriptor(for: session.agent)
+        let resumeIntent: RustResumeIntent
         if let agentSessionID = session.agentSessionID, !agentSessionID.isEmpty {
             resumeIntent = .resume(agentSessionID)
-        } else if case .assignable = descriptor.resume {
+        } else if descriptor.resumeKind == .assignable {
             resumeIntent = .freshWithAssignedIdentity(session.id.uuidString)
         } else {
             resumeIntent = .none
@@ -255,7 +255,6 @@ final class SessionProcessManager {
             try? antigravityWorkspaceTruster?(session.workingDirectory)
         }
 
-        let provider = CLIAgentProvider(kind: session.agent)
         let settings = settingsProvider()
 
         // Scoped to the agent's own process tree, which is what makes the
@@ -293,34 +292,28 @@ final class SessionProcessManager {
             effectiveGoal = nil
         }
 
-        var plan = provider.launchPlan(
+        let hookArguments = hooksConfigured
+            ? hookConfigurationWriter.launchArguments(
+                for: session.agent,
+                supportDirectory: hookSupportDirectory
+            )
+            : []
+        let host = HostAppAwareness.Host.current
+        var plan = RustCoreAgents.launchPlan(
+            agent: session.agent,
             goal: effectiveGoal,
             model: session.model,
             effort: session.effort,
             mode: session.startingMode,
             resumeIntent: resumeIntent,
-            settings: settings,
-            baseEnvironment: baseEnvironment
+            extraArguments: settings.agentOverrides.arguments[descriptor.settingsKey] ?? [],
+            configuredPath: settings.agentOverrides.paths[descriptor.settingsKey] ?? "",
+            baseEnvironment: baseEnvironment,
+            hookArguments: hookArguments,
+            sessionTitle: session.title,
+            hostName: host.name,
+            hostBundleIdentifier: host.bundleIdentifier
         )
-        // Hook wiring travels with the process as launch arguments (see
-        // HookConfigurationWriter's doc comment for why) rather than
-        // through a file other sessions could also read — only added once
-        // configureHooks has actually prepared this session's event file.
-        if hooksConfigured {
-            plan.arguments += hookConfigurationWriter.launchArguments(
-                for: session.agent,
-                supportDirectory: hookSupportDirectory
-            )
-        }
-        // Claude Code: surface Flotilla's session title in the prompt box /
-        // terminal title (verified `--name` in docs/providers/claude-code.md).
-        if session.agent == .claudeCode {
-            let title = session.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !title.isEmpty {
-                plan.arguments += ["--name", title]
-            }
-        }
-        plan.arguments += HostAppAwareness.launchArguments(for: session.agent)
         guard var resolvedExecutable = resolveExecutable(plan: plan) else {
             throw LaunchError.executableNotFound(
                 agent: session.agent,
@@ -650,7 +643,7 @@ final class SessionProcessManager {
         }
     }
 
-    private func resolveExecutable(plan: AgentLaunchPlan) -> URL? {
+    private func resolveExecutable(plan: RustLaunchPlan) -> URL? {
         if !plan.configuredPath.isEmpty,
            FileManager.default.isExecutableFile(atPath: plan.configuredPath) {
             return URL(fileURLWithPath: plan.configuredPath)

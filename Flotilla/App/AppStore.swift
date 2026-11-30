@@ -5,7 +5,6 @@ import SessionKit
 import GitKit
 import ProcessKit
 import TerminalKit
-import AgentKit
 import SettingsKit
 import HooksKit
 import PersistenceKit
@@ -973,8 +972,8 @@ final class AppStore {
         // its dead or superseded agent) instead of launching a fresh one.
         processManager.terminate(sessionID: sessionID)
         processManager.killServerSideSession(sessionID: sessionID)
-        let descriptor = AgentCatalog.descriptor(for: sessions[index].agent)
-        switch descriptor.resume {
+        let descriptor = RustCoreAgents.descriptor(for: sessions[index].agent)
+        switch descriptor.resumeKind {
         case .assignable:
             sessions[index].agentSessionID = sessions[index].id.uuidString
         case .discoverable:
@@ -1010,6 +1009,11 @@ final class AppStore {
     /// move is already in flight.
     /// The agents the user works with; see `SessionDefaults.enabledAgents`.
     var enabledAgents: [AgentKind] { settingsProvider().sessionDefaults.enabledAgents }
+
+    func extraLaunchArguments(for agent: AgentKind) -> [String] {
+        let key = RustCoreAgents.descriptor(for: agent).settingsKey
+        return settingsProvider().agentOverrides.arguments[key] ?? []
+    }
 
     /// Only agents the user works with — a handoff to one they never set up
     /// would fail to launch.
@@ -1404,7 +1408,7 @@ final class AppStore {
         }
         var createdWorktree: WorktreeInfo?
         let settings = settingsProvider()
-        let agentDescriptor = AgentCatalog.descriptor(for: agent)
+        let agentDescriptor = RustCoreAgents.descriptor(for: agent)
 
         // One naming source drives title, branch, and worktree together (see
         // `SessionNamingSource`'s doc comment). `.appleIntelligence` and
@@ -1542,7 +1546,7 @@ final class AppStore {
                 selfReportInstructions: selfReportInstructions,
                 selfReportDescriptorPath: selfReportDescriptorPath
             )
-            if case .assignable = agentDescriptor.resume {
+            if agentDescriptor.resumeKind == .assignable {
                 session.agentSessionID = session.id.uuidString
             }
             // No synthetic status here. A freshly launched session has done

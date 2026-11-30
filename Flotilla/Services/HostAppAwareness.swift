@@ -32,41 +32,14 @@ enum HostAppAwareness {
     }
 
     static func instructions(for host: Host) -> String {
-        """
-        You are running inside \(host.name), the macOS app (bundle identifier \
-        \(host.bundleIdentifier)) that hosts this terminal session and other coding agents' \
-        sessions. Never quit, kill, or restart \(host.name) — no `killall`/`pkill` matching \
-        it, no `kill` on its PID, no `osascript` quit, no `open -a` relaunch. Doing so ends \
-        this session and every other running agent session. If your work seems to need \
-        \(host.name) restarted (for example to load a newly installed build), finish the \
-        task and ask the user to restart it. Other builds with a different name, such as a \
-        debug build you launched yourself, are fine to quit.
-        """
+        RustCoreAgents.hostAwarenessInstructions(hostName: host.name, bundleIdentifier: host.bundleIdentifier)
     }
 
     static func launchArguments(for agent: AgentKind, host: Host = .current) -> [String] {
-        let text = instructions(for: host)
-        switch agent {
-        case .claudeCode:
-            return ["--append-system-prompt", text]
-        case .codexCLI:
-            // Overrides a `developer_instructions` from the user's own
-            // config.toml for this session; Codex has no append form.
-            return ["--config", "developer_instructions=\(tomlStringLiteral(text))"]
-        case .openCode, .antigravity, .cursorAgent:
-            return []
-        }
-    }
-
-    /// A JSON string is a valid TOML basic string for this text: both escape
-    /// `"`, `\`, and control characters the same way.
-    private static func tomlStringLiteral(_ value: String) -> String {
-        guard let data = try? JSONSerialization.data(
-            withJSONObject: value,
-            options: [.fragmentsAllowed, .withoutEscapingSlashes]
-        ), let encoded = String(data: data, encoding: .utf8) else {
-            return "\"\""
-        }
-        return encoded
+        RustCoreAgents.hostAwarenessLaunchArguments(
+            for: agent,
+            hostName: host.name,
+            bundleIdentifier: host.bundleIdentifier
+        )
     }
 }

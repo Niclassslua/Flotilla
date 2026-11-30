@@ -1,5 +1,4 @@
 import Foundation
-import AgentKit
 import Observation
 import ProcessKit
 import SessionKit
@@ -52,10 +51,10 @@ final class StartupCheckViewModel {
         }
 
         for agent in AgentKind.allCases {
-            let plan = CLIAgentProvider(kind: agent).launchPlan(
-                goal: nil,
-                settings: settings,
-                baseEnvironment: [:]
+            let descriptor = RustCoreAgents.descriptor(for: agent)
+            let plan = RustCoreAgents.launchPlan(
+                agent: agent,
+                configuredPath: settings.agentOverrides.paths[descriptor.settingsKey] ?? ""
             )
             let resolved: URL?
             if !plan.configuredPath.isEmpty,

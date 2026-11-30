@@ -113,7 +113,7 @@ enum CompanionSnapshotBuilder {
             id: session.id,
             title: session.title,
             agent: session.agent,
-            model: session.model ?? AgentCatalog.descriptor(for: session.agent).fallbackModels.first ?? "default",
+            model: session.model ?? RustCoreAgents.descriptor(for: session.agent).fallbackModels.first ?? "default",
             effort: session.effort,
             status: cards.contains(where: { $0.resolution == nil }) ? .waitingForInput : session.status,
             waitingReason: session.waitingReason,
@@ -200,7 +200,7 @@ enum CompanionSnapshotBuilder {
                 antigravityGroups = []
                 catalogModels = models
             }
-            let defaultModel = catalogModels.first?.slug ?? AgentKit.AgentCatalog.descriptor(for: agent).fallbackModels.first ?? ""
+            let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,
@@ -235,7 +235,7 @@ enum CompanionSnapshotBuilder {
                 antigravityGroups = []
                 catalogModels = models
             }
-            let defaultModel = catalogModels.first?.slug ?? AgentKit.AgentCatalog.descriptor(for: agent).fallbackModels.first ?? ""
+            let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,

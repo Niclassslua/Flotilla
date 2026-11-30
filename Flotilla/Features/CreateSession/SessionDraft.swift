@@ -2,7 +2,6 @@ import Foundation
 import SwiftUI
 import AppKit
 import SessionKit
-import AgentKit
 import SettingsKit
 import GitKit
 
@@ -107,6 +106,8 @@ final class SessionDraft {
             agent: agent,
             model: trimmedModel,
             effort: agent.supportsEffortSelection ? effort : nil,
+            mode: initialMode,
+            extraArguments: store.extraLaunchArguments(for: agent),
             createWorktree: createWorktree && supportsWorktree,
             namingSource: store.namingSource,
             worktreeBaseDirectory: store.worktreeBaseDirectory,

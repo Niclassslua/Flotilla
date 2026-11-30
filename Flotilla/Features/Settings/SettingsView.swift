@@ -1,7 +1,6 @@
 import SwiftUI
 import AppKit
 import UserNotifications
-import AgentKit
 import ProcessKit
 import SessionKit
 import SettingsKit
@@ -775,7 +774,7 @@ private struct AgentSettingsPane: View {
     }
 
     private func pathBinding(for agent: AgentKind) -> Binding<String> {
-        let key = AgentCatalog.descriptor(for: agent).settingsKey
+        let key = RustCoreAgents.descriptor(for: agent).settingsKey
         return Binding {
             viewModel.settings.agentOverrides.paths[key] ?? ""
         } set: { value in
@@ -788,7 +787,7 @@ private struct AgentSettingsPane: View {
     }
 
     private func argumentsBinding(for agent: AgentKind) -> Binding<String> {
-        let key = AgentCatalog.descriptor(for: agent).settingsKey
+        let key = RustCoreAgents.descriptor(for: agent).settingsKey
         return Binding {
             (viewModel.settings.agentOverrides.arguments[key] ?? []).joined(separator: "\n")
         } set: { value in
@@ -802,7 +801,7 @@ private struct AgentSettingsPane: View {
     }
 
     private func pathIdentifier(for agent: AgentKind) -> String {
-        "\(AgentCatalog.descriptor(for: agent).accessibilityIDPrefix)Path"
+        "\(RustCoreAgents.descriptor(for: agent).accessibilityIDPrefix)Path"
     }
 
     private func chooseExecutable(for agent: AgentKind) {
@@ -838,7 +837,7 @@ private struct AgentExecutableStatusRow: View {
     }
 
     private var resolution: Resolution {
-        let binary = AgentCatalog.descriptor(for: agent).binaryName
+        let binary = RustCoreAgents.descriptor(for: agent).binaryName
         let trimmed = configuredPath.trimmingCharacters(in: .whitespacesAndNewlines)
         if !trimmed.isEmpty {
             return FileManager.default.isExecutableFile(atPath: trimmed)
@@ -895,7 +894,7 @@ private struct AgentExecutableStatusRow: View {
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("\(AgentCatalog.descriptor(for: agent).accessibilityIDPrefix)Resolved")
+        .accessibilityIdentifier("\(RustCoreAgents.descriptor(for: agent).accessibilityIDPrefix)Resolved")
     }
 }
 

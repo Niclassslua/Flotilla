@@ -124,5 +124,25 @@ final class SessionLaunchPreviewTests: XCTestCase {
             openCode.command.contains("high"),
             "OpenCode exposes no effort knob — \(openCode.command) must not imply one"
         )
+
+        // Problem 1 fix: preview uses the same launch_plan as launch, so it drops
+        // unsupported efforts per descriptor (e.g. minimal on Claude) and includes
+        // plan-mode flags, Cursor's --trust, and extra user arguments.
+        let claudeMinimal = SessionLaunchPreview.renderCommand(
+            agent: .claudeCode,
+            model: "sonnet",
+            effort: .minimal,
+            mode: .plan,
+            extraArguments: ["--verbose"]
+        )
+        XCTAssertEqual(claudeMinimal, "claude --verbose --model sonnet --permission-mode plan")
+
+        let cursorPlan = SessionLaunchPreview.renderCommand(
+            agent: .cursorAgent,
+            model: "grok-4.7-high",
+            effort: .high,
+            mode: .plan
+        )
+        XCTAssertEqual(cursorPlan, "agent --model grok-4.7-high --plan --trust")
     }
 }
