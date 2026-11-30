@@ -34,6 +34,12 @@ jobs:
       - name: Install Metal toolchain
         run: xcodebuild -downloadComponent MetalToolchain
 
+      # Rust core (docs/rust-core.md); core/rust-toolchain.toml pins the version.
+      - name: Install Rust
+        run: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -96,6 +102,12 @@ jobs:
           displayplacer "id:$id res:1920x1080"
           displayplacer list | grep -m1 '^Resolution:'
 
+      # Rust core (docs/rust-core.md); core/rust-toolchain.toml pins the version.
+      - name: Install Rust
+        run: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -124,3 +136,13 @@ jobs:
             build/DerivedData/Logs/Test/*.xcresult
             ~/Library/Logs/DiagnosticReports/Flotilla*
           retention-days: 7
+
+  core-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Test Rust core
+        working-directory: core
+        run: cargo test

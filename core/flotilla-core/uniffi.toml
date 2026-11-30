@@ -1,0 +1,4 @@
+[bindings.swift]
+module_name = "FlotillaCore"
+ffi_module_name = "FlotillaCoreFFI"
+ffi_module_filename = "FlotillaCoreFFI"

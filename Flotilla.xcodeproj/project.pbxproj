@@ -28,6 +28,7 @@
 		075CD0C76B8E2F897B615EE9 /* AgentBrand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CBBB0DF6922595B183EAA56 /* AgentBrand.swift */; };
 		0765A7AE3AAD068318BA2D21 /* HomeScreenshotFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6D353638D362604EBEEC0C9A /* HomeScreenshotFeed.swift */; };
 		077F25470B72C2227609011B /* AgentKit in Frameworks */ = {isa = PBXBuildFile; productRef = DDF056C242A09041DCB17C02 /* AgentKit */; };
+		07ACF73AE35FA275402AC0E6 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = DF286E8BFE0801D57A76EED4 /* Textual */; };
 		083EA44A9ACE8EFFB94A9377 /* WorkspaceToolbar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F5B48EC4DF04020E549FAE6 /* WorkspaceToolbar.swift */; };
 		085170FFEE7C23280AD15430 /* FleetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB6CE638B2E02DF2535F743E /* FleetView.swift */; };
 		086753F1FC0C729EB93423C4 /* SessionTileChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CBF5FBD34E5BFF83E229BA2 /* SessionTileChrome.swift */; };
@@ -226,7 +227,7 @@
 		43488E0DF29793784788D992 /* ProjectKnowledgeViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A72CBB4D67EA18E82CFAA32 /* ProjectKnowledgeViewModel.swift */; };
 		43A4D21424AEED786AE4CE1F /* SettingsKit in Frameworks */ = {isa = PBXBuildFile; productRef = 39463F934BA5F312F4731DD2 /* SettingsKit */; };
 		449E6C54E371C899FC6DA7CA /* FlotillaNotificationDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 21B8F05E680043FBA0A1BDE3 /* FlotillaNotificationDelegate.swift */; };
-		44B24F946A3E9C055079B432 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = DF286E8BFE0801D57A76EED4 /* Textual */; };
+		44B24F946A3E9C055079B432 /* FlotillaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 42800C826D267545D4B45640 /* FlotillaCore */; };
 		44EB807A7A97DE73D8EA2FAE /* video.svg in Resources */ = {isa = PBXBuildFile; fileRef = C1C8B09D3B46D48A26D09B62 /* video.svg */; };
 		44FFA323E32F45E845E7D7A6 /* ProjectHistoryViewModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 990734B770659EDF562881F7 /* ProjectHistoryViewModelTests.swift */; };
 		4515BA5ACCEBAE750C9F0CDD /* OnboardingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2244AA87A1253ECFC695389E /* OnboardingTests.swift */; };
@@ -445,7 +446,7 @@
 		8C7C648FA60AAA67309945CB /* TranscriptCodecRegistry+Flotilla.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28FCDAAC18A71DF640AA50EC /* TranscriptCodecRegistry+Flotilla.swift */; };
 		8CFDD9BBA721C2E275B6AAF0 /* CompanionKit in Frameworks */ = {isa = PBXBuildFile; productRef = D21EE6E00E2DC8241B3249A5 /* CompanionKit */; };
 		8D50758D24B92D86BBA54370 /* CompanionKit in Frameworks */ = {isa = PBXBuildFile; productRef = 9A5566E4530F9045C26DFFBC /* CompanionKit */; };
-		8D5486315F80A20251954A34 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = C08905599ED435931FA0D4BD /* Textual */; };
+		8D5486315F80A20251954A34 /* FlotillaCore in Frameworks */ = {isa = PBXBuildFile; productRef = 06F200F75F5C62B65128C02E /* FlotillaCore */; };
 		8DA21D36D53410AD164D661F /* TilesDesign.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A9460D4FD315B83EBB13EB2 /* TilesDesign.swift */; };
 		8E071726EB1EDF2A2FE8C4CF /* folder-config.svg in Resources */ = {isa = PBXBuildFile; fileRef = 574B82EAE6596EA2D265D335 /* folder-config.svg */; };
 		8E4DDBF94BB155F37905F742 /* CompanionSnapshotBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 230BF08BDD20144090ACF146 /* CompanionSnapshotBuilder.swift */; };
@@ -689,6 +690,7 @@
 		DA61904A749EDC1D0896F064 /* UITestWindowPlacer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A311B269879399C20B86A4F2 /* UITestWindowPlacer.swift */; };
 		DA8BE7B824D25F44641194A8 /* SessionKit in Frameworks */ = {isa = PBXBuildFile; productRef = 6C6148487E3D9017B538F4E2 /* SessionKit */; };
 		DAA30C8BD490C14B6C8D872A /* php.svg in Resources */ = {isa = PBXBuildFile; fileRef = 331E5245CCC381C50F5E95C4 /* php.svg */; };
+		DAD2007ABD716CC03E22FE65 /* Textual in Frameworks */ = {isa = PBXBuildFile; productRef = C08905599ED435931FA0D4BD /* Textual */; };
 		DAFED8F5A949FDBFEB19E39E /* zip.svg in Resources */ = {isa = PBXBuildFile; fileRef = 60554BBF494E876B3CD3894B /* zip.svg */; };
 		DBD16A08F7205A0715447701 /* AgentShareWidgetContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25E2EA18C3AA8A7148C9F783 /* AgentShareWidgetContent.swift */; };
 		DC3D056327FEA75A50E1AFB6 /* FileBrowserView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D849378E691F27DAD2C00871 /* FileBrowserView.swift */; };
@@ -1031,6 +1033,7 @@
 		58113A191F9820A7236B1A8F /* CompanionCommandRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CompanionCommandRouter.swift; sourceTree = "<group>"; };
 		581A82A986DD9B62C69E6136 /* AgentSessionProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgentSessionProviderTests.swift; sourceTree = "<group>"; };
 		589058689AD1B6BF2526141C /* folder-scripts.svg */ = {isa = PBXFileReference; path = "folder-scripts.svg"; sourceTree = "<group>"; };
+		58A765338EF0A0C51FECF8B8 /* FlotillaCore */ = {isa = PBXFileReference; lastKnownFileType = folder; name = FlotillaCore; path = Packages/FlotillaCore; sourceTree = SOURCE_ROOT; };
 		58CB61E75868DCFF5116217B /* rust.svg */ = {isa = PBXFileReference; path = rust.svg; sourceTree = "<group>"; };
 		59332161DEB4FD07366F7E02 /* KnowledgeTemplates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KnowledgeTemplates.swift; sourceTree = "<group>"; };
 		5A11396C81765213B69BC3CE /* CodexAppServerStatusObserver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerStatusObserver.swift; sourceTree = "<group>"; };
@@ -1348,7 +1351,8 @@
 				C5FDDDA0F81709F0329BA099 /* SettingsKit in Frameworks */,
 				9DC82B701B8CEBBF519AC448 /* TranscriptKit in Frameworks */,
 				8D50758D24B92D86BBA54370 /* CompanionKit in Frameworks */,
-				8D5486315F80A20251954A34 /* Textual in Frameworks */,
+				8D5486315F80A20251954A34 /* FlotillaCore in Frameworks */,
+				DAD2007ABD716CC03E22FE65 /* Textual in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1376,7 +1380,8 @@
 				02176474DA0AB08F3A934184 /* SettingsKit in Frameworks */,
 				CF37BA83760C54A9CFCD1406 /* TranscriptKit in Frameworks */,
 				484DBCD286544BE2BF98B08E /* CompanionKit in Frameworks */,
-				44B24F946A3E9C055079B432 /* Textual in Frameworks */,
+				44B24F946A3E9C055079B432 /* FlotillaCore in Frameworks */,
+				07ACF73AE35FA275402AC0E6 /* Textual in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -2105,6 +2110,7 @@
 				4D087FCC4F2FEE300C885373 /* AgentKit */,
 				0DF6EDD032F7EB5EFE428533 /* CompanionKit */,
 				F3EE463FBBFC4896AC114F88 /* DesignSystem */,
+				58A765338EF0A0C51FECF8B8 /* FlotillaCore */,
 				705D6E0A1E689F0672964D08 /* GitKit */,
 				88F189D975DD32C573D4279F /* HooksKit */,
 				ECC9A7AB155793EE6C596001 /* PersistenceKit */,
@@ -2410,6 +2416,7 @@
 				3BDF5028B9474AA14D2C50DD /* SettingsKit */,
 				B40062E043989C5719A379F1 /* TranscriptKit */,
 				9A5566E4530F9045C26DFFBC /* CompanionKit */,
+				06F200F75F5C62B65128C02E /* FlotillaCore */,
 				C08905599ED435931FA0D4BD /* Textual */,
 			);
 			productName = FlotillaEphemeral;
@@ -2509,6 +2516,7 @@
 				1C861503EB2892EBB8DBBC16 /* SettingsKit */,
 				BBE1005D5A490B63C6B0C56F /* TranscriptKit */,
 				B9BEA5F034C46899DF38EAC1 /* CompanionKit */,
+				42800C826D267545D4B45640 /* FlotillaCore */,
 				DF286E8BFE0801D57A76EED4 /* Textual */,
 			);
 			productName = Flotilla;
@@ -2566,6 +2574,7 @@
 				CA1976FF94E74F456F831E02 /* XCLocalSwiftPackageReference "Packages/AgentKit" */,
 				6AF509CC25F2AB4B33778F40 /* XCLocalSwiftPackageReference "Packages/CompanionKit" */,
 				3B1A5111A453E6A75651DFEA /* XCLocalSwiftPackageReference "Packages/DesignSystem" */,
+				B6753F7B6767EDF7BDF6A13C /* XCLocalSwiftPackageReference "Packages/FlotillaCore" */,
 				89066A79CB3E0976CA1B4699 /* XCLocalSwiftPackageReference "Packages/GitKit" */,
 				6C49D3CDF3A452C79DA272E9 /* XCLocalSwiftPackageReference "Packages/HooksKit" */,
 				79F23D7D0BBE91FC28B03FCC /* XCLocalSwiftPackageReference "Packages/PersistenceKit" */,
@@ -4195,6 +4204,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/SessionKit;
 		};
+		B6753F7B6767EDF7BDF6A13C /* XCLocalSwiftPackageReference "Packages/FlotillaCore" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/FlotillaCore;
+		};
 		CA1976FF94E74F456F831E02 /* XCLocalSwiftPackageReference "Packages/AgentKit" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/AgentKit;
@@ -4234,6 +4247,10 @@
 			isa = XCSwiftPackageProductDependency;
 			productName = GitKit;
 		};
+		06F200F75F5C62B65128C02E /* FlotillaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FlotillaCore;
+		};
 		077E265AD314E73E046BB065 /* ProcessKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = ProcessKit;
@@ -4265,6 +4282,10 @@
 		3C04B541BCABB66405B1C847 /* HooksKit */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = HooksKit;
+		};
+		42800C826D267545D4B45640 /* FlotillaCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = FlotillaCore;
 		};
 		42E2694B3A3C96EBFF7FDD20 /* DesignSystem */ = {
 			isa = XCSwiftPackageProductDependency;

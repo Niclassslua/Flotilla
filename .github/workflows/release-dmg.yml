@@ -36,6 +36,12 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      # Rust core (docs/rust-core.md); core/rust-toolchain.toml pins the version.
+      - name: Install Rust
+        run: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
       - name: Generate Xcode project
         run: xcodegen generate
 

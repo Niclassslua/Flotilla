@@ -30,6 +30,12 @@ jobs:
       - name: Install build tools
         if: matrix.language == 'swift'
         run: brew install xcodegen && xcodebuild -downloadComponent MetalToolchain
+      # Rust core (docs/rust-core.md); core/rust-toolchain.toml pins the version.
+      - name: Install Rust
+        if: matrix.language == 'swift'
+        run: |
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: github/codeql-action/init@v3
         with:
           languages: ${{ matrix.language }}
