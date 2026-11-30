@@ -1,6 +1,7 @@
 # Rust Core — Plan
 
-Status: planned (2026-11-30). Nothing below is implemented yet.
+Status: proposed (2026-11-30). Nothing below is implemented yet. Platform and
+library choices remain subject to the spikes and acceptance gates below.
 
 ## Goal
 
@@ -15,27 +16,26 @@ vertical slice to a Linux MVP first, and ports breadth afterwards.
 
 | Topic | Decision | Why |
 |---|---|---|
-| Core shape | **In-process library**, not a daemon | tmux already keeps sessions alive on macOS/Linux, Windows non-persistence is accepted, and headless isn't a goal. A daemon would add a second signed binary, lifecycle and protocol versioning for no current gain. The GPUI app links the crate directly; only the Mac pays for FFI (UniFFI). |
-| API shape | **Commands in, events out**: `Core::send(Command)` plus an `Event` stream, all serde-serializable | Keeps the daemon door open: a later `flotillad` (multiplayer, headless) is a socket between the same two halves, with no UI change. |
-| First non-Mac platform | **Linux** | tmux works there, so the existing persistence model carries over unchanged. |
+| Core shape | **In-process library**, not a daemon | tmux can keep sessions alive across app restarts on macOS/Linux; headless isn't a goal. A daemon adds deployment, lifecycle and protocol costs. The Linux UI links the crate directly; the Mac uses an FFI bridge, with UniFFI subject to the spike. |
+| API shape | Typed commands, results, snapshots and events; serialization at boundaries | Supports both UIs. A daemon would still need authentication, transport, versioning, recovery and a client adapter. |
+| First non-Mac platform | **Linux** | tmux is available, but provider behavior, paths and dependencies need Linux verification. |
 | Windows | After the Linux MVP. Native ConPTY via `portable-pty`, hooks over named pipes, **sessions don't persist** across app restarts at first | No tmux on Windows; accepted trade-off. |
 | Session persistence | **Keep tmux** on macOS and Linux | Existing, proven (`TmuxSessionWrapping`, `TmuxServerSupervisor`). |
-| Non-Mac UI | **GPUI**, pending the M0 spike; fallback Iced or Slint | Decided on spike evidence, not up front. |
-| Terminal emulation (Rust UI) | `alacritty_terminal` (Apache-2.0) | License-compatible with our MIT. Zed's `terminal_view` is GPL — don't copy from it. |
+| Non-Mac UI | **GPUI candidate**, pending the M0 spike; evaluate Iced or Slint if it fails | Decide on spike evidence, including distribution and licensing. |
+| Terminal emulation (Rust UI) | Evaluate `alacritty_terminal` in M0 | Verify the exact pinned version, integration, transitive licenses and distribution obligations before adopting it. Do not copy GPL code into the app. |
 | Swift-side models | **`SessionKit` stays** as the Swift model package; the FFI bridge maps Rust types into it | SwiftUI views and the iOS companion keep their types; Mac cutover doesn't ripple through `Features/`. |
 | iPhone companion | **Stays Swift, same protocol.** `CompanionHost` stays Mac-only, fed by core events | The phone only speaks the companion wire protocol (`CompanionKit` JSON models), never the core. |
 
 ## What the iPhone companion actually depends on
 
 - `CompanionKit` has its own wire models (`CompanionSession`, `Messages`, `DiffModels`, `SessionTranscript`, …), encoded as JSON.
-- From `SessionKit` it uses essentially three enums: `AgentKind`, `AgentEffort`, `SessionStatus`.
-- `TranscriptKit` is imported by one `CompanionKit` file; the iOS app only mentions it in a comment.
-- The Mac-side `CompanionHost` and its per-provider adapters translate app state into wire messages — the only companion code affected by the core moving to Rust.
+- `CompanionKit` uses `SessionKit` types including `AgentKind`, `AgentEffort`, and `SessionStatus`; its transcript model also converts `TranscriptKit.CanonicalEntry`. Keep the shared Swift packages building for iOS even if the Mac switches implementations.
+- The Mac host, snapshot builder, command router, transcript reader and provider adapters read state and issue commands. They need compatible operations as well as events; test pairing, commands, permissions and transcripts through the existing wire protocol.
 
-Drift protection: a **JSON contract test** (M1). Rust serializes every
-`AgentKind` / `AgentEffort` / `SessionStatus` / `Session` value into fixtures; a
-Swift test decodes all of them and fails on any unknown case. This guards both the
-Mac bridge and the companion against an enum case added on one side only.
+Drift protection (M1): test the actual bridge mapping in both directions for
+all enum cases and representative models, including optional fields and errors.
+Separately test companion wire fixtures and host behavior; core JSON decoding
+alone does not validate the host's mapping or the encrypted wire protocol.
 
 A Rust companion host (so the phone can pair with a Linux machine) is optional and
 late — see M5.
@@ -52,9 +52,9 @@ mostly SwiftUI) stays.
 |---|---|
 | `SessionKit` (models, `SessionStatusMachine`, branch naming) | `domain` |
 | `TranscriptKit` (codecs, tool-call pairing), `HandoffService` | `transcript` |
-| `GitKit` (git/gh CLI, diff parsing, graph layout, `WorktreePlanner`, CI status, commit attribution) | `git` |
+| `GitKit`, plus app-layer graph, CI and commit-attribution services | `git` |
 | `AgentKit` (launch plans, model catalog) | `agents` |
-| `HooksKit` (config writer, event receiver, screen heuristics) | `hooks` |
+| `HooksKit`, plus app-layer hook configuration and event handling | `hooks` |
 | `PersistenceKit` (GRDB, migrations v1–v18), `SettingsKit` | `store` |
 | `ProcessKit`, `SessionProcessManager`, `TmuxSessionWrapping`, `TmuxServerSupervisor`, scrollback, metadata monitor | `runtime` |
 
@@ -62,9 +62,59 @@ mostly SwiftUI) stays.
 
 - All SwiftUI (`Features/`, `Components/`, `DesignSystem`)
 - Platform glue: notifications, Dock badge, menu bar, keep-awake, protected-folder access, `AgentScreenshotMonitor`, speech, `ViewBridgeCrashGuard`
-- `CompanionKit` and `CompanionHost` (until M5)
+- `CompanionKit` and the Mac `CompanionHost`; an additional Linux host is optional in M5
 - `SessionKit` as the Swift model package (Mac UI + iOS); its logic (status machine etc.) moves to Rust
 - `TerminalKit` / SwiftTerm on the Mac
+
+The table is a target ownership map, not a file-by-file inventory. `AppStore`,
+feature view models, companion commands, CI polling and permission handling also
+contain orchestration or domain behavior. Inventory callers and side effects per
+slice before moving it; UI presentation and platform-specific behavior may remain
+Swift. Windows support for each provider and hook transport is unverified.
+
+## Boundary and lifecycle contracts
+
+- Define one authoritative core owner per session. Commands return correlated
+  success or typed errors; state changes are ordered and a snapshot plus an
+  event subscription cannot miss changes. Specify startup, cancellation, shutdown,
+  reconnect and bounded queues/backpressure. Terminal bytes use a separate
+  ordered binary stream, not JSON state events.
+- Preserve the `PTYProcessProtocol` contract needed by SwiftTerm: output fan-out,
+  input, resize, exit and rebind, including initial scrollback and resize/input
+  timestamps used by status detection. Specify ownership and lifetime across FFI,
+  callback cancellation and main-actor delivery. Test large output, slow readers,
+  Unicode/control sequences, resize, reattach and process exit without loss or
+  unbounded buffering. A generic event stream alone does not provide these.
+- Preserve launch-time session restoration, tmux server/socket isolation,
+  worktree cleanup and error behavior. Test restart while a session is active,
+  server failure, stale sockets, failed worktree creation and shutdown. tmux
+  keeps processes alive across app restarts, not across server death or reboot.
+- Preserve hook authentication, socket permissions, provider configuration and
+  terminal permission fallback. Do not assume Unix socket integrations can be
+  replaced with Windows named pipes without provider-specific verification.
+
+## Existing data and rollout
+
+- SQLite compatibility includes migration identifiers and their registration
+  order, data encodings, indexes, constraints and transaction behavior, not just
+  the final schema. GRDB registers v14 before v13; reproduce the actual history,
+  not a numeric sort. Preserve WAL, busy handling and corruption recovery semantics.
+  Include the separate permission log store in the inventory.
+- Test fresh databases and representative historical versions, including a
+  pre-v13 database and a populated v18 database generated by Swift. Check all
+  persisted fields and a live WAL, then reopen after writes. Never treat an
+  unsupported schema, lock or I/O failure as corruption. Define and test backup,
+  recovery and downgrade behavior before the first Rust-only migration; refuse
+  incompatible newer databases without modifying them.
+- Mac settings are JSON in UserDefaults, not the session database. Preserve keys,
+  defaults, decoding migrations, platform-specific settings and ephemeral/UI-test
+  isolation; choose and test an explicit migration if their storage changes.
+  Inventory other files, credentials, bookmarks and provider-owned data separately.
+- Switch one complete slice at a time with one writer and explicit ownership.
+  Before deleting an implementation, run parity and failure tests and document
+  rollback, especially after persistent data or provider configuration changes.
+  Keep a recoverable backup before irreversible migration; do not silently fall
+  back to an empty store on ordinary errors.
 
 ## Layout
 
@@ -80,10 +130,11 @@ apps/flotilla-gpui/         Linux (then Windows) UI
 
 ### M0 — Foundation and spikes
 
-- `core/` workspace; `make core` builds a universal static lib + UniFFI Swift bindings into an xcframework, wired through `project.yml`.
+- `core/` workspace; prototype a reproducible build of a macOS universal static library packaged as an xcframework, plus generated UniFFI Swift bindings, wired through `project.yml`. Decide whether generated artifacts are checked in or built locally and in CI.
 - CI: `cargo test` on macOS and Linux.
 - **Spike A — UniFFI under Swift 6:** Swift calls into Rust; Rust events land on the main actor without strict-concurrency workarounds leaking into app code.
-- **Spike B — GPUI on Linux:** a window rendering an `alacritty_terminal` grid running `claude`, with input, resize, scrollback.
+- **Spike B — Linux UI:** render a candidate terminal grid with input, resize, scrollback and a real CLI; verify clipboard, IME, accessibility, packaging, supported display systems and dependency licenses. A scripted process provides repeatable tests; a real provider is a separate manual check.
+- Establish reproducible Rust toolchain and dependency pins, macOS arm64/x86_64 build and archive integration, CI caching, generated-binding ownership and license/SBOM checks. Verify Debug, Ephemeral, Release and iOS targets; iOS must not link the Mac core accidentally.
 
 Exit: go/no-go on UniFFI and on GPUI (else pick Iced/Slint, with evidence).
 
@@ -91,34 +142,37 @@ Exit: go/no-go on UniFFI and on GPUI (else pick Iced/Slint, with evidence).
 
 - Port: status machine, branch naming, models, transcript codecs + tool-call pairing, diff/graph parsing, `TerminalScreenHeuristic`.
 - Golden tests reuse `FlotillaUnitTests/ProviderFixtures` and the transcript fixtures: same input, same output in Swift and Rust.
-- JSON contract test (see above).
+- Bridge and companion contract tests (see above).
 - The Mac app switches its codecs and status machine to Rust behind the existing types — the bridge is in production early.
+- Retain the Swift transcript codecs needed by the iOS dependency graph until a compatible replacement exists; verify handoff and companion transcript conversion rather than assuming the Mac switch removes that dependency.
 
 Exit: Mac ships with Rust codecs and status machine; unit tests green.
 
 ### M2 — I/O services
 
-- git/gh runner, worktree creation, agent launch plans, hook config writer, hook event receiver (Unix socket), tmux wrapper and supervisor, scrollback.
-- `store`: `rusqlite` with exactly the GRDB v18 schema, so existing databases open unchanged. A test opens a real v18 file. Future migrations live in Rust only.
+- Session orchestration and restoration, git/gh runner, worktree creation, agent launch plans, hook configuration and receiver, tmux wrapper and supervisor, PTY streams, metadata and scrollback. Implement the snapshot, command and event contracts needed by both UIs.
+- `store`: implement and test the migration and settings compatibility requirements above. Keep exactly one writer during transition; Rust-only migrations begin only after rollback and downgrade behavior is established.
 
-Exit: a Rust integration test on Linux creates a worktree session, launches `claude` in tmux, and observes hook-driven status transitions.
+Exit: automated Linux integration tests use an isolated tmux server and scripted provider to create, observe, restart and clean up a worktree session, including failure paths. A separate documented manual test verifies a real installed provider and its hooks.
 
 ### M3 — Linux MVP (parallel with M4)
 
+- Start after the M2 contracts and runtime exist; M3 and M4 may then proceed in parallel against a versioned shared interface.
 - GPUI app: sidebar (projects, sessions), create session, terminal, status badges, diff stats.
 - Out of scope for MVP: Kanban, Home, CI, handoff, companion, file browser, command palette.
-- Verify each provider on Linux (hook support, config/transcript paths) and record it in `docs/providers/`.
+- Define supported distributions, architectures, tmux/git versions and installation method; verify available providers, credentials, hook support and config/transcript paths on Linux, recording versions and unsupported cases in `docs/providers/`.
 
-Exit: dogfooding on Linux.
+Exit: a clean-machine install and dogfood covers create, terminal input/output and resize, status, diff, app restart/reattach, deletion and error recovery without touching the Mac's data.
 
 ### M4 — Mac cutover (parallel with M3)
 
+- Start after M2's runtime and storage compatibility gates; do not run both stacks as writers of the same session or database.
 - `AppStore` becomes an `@Observable` projection of core events.
-- Replace `SessionProcessManager`, `HookCoordinator`, `HandoffService`, the GRDB repository and settings store with Rust, behind their existing protocols (`SessionRepository`, `GitServiceProtocol`, `PTYProcessProtocol`, `CommandRunning`, …).
+- Replace `SessionProcessManager`, `HookCoordinator`, `HandoffService` and storage slice by slice. Use existing protocols where their contracts fit; adapt or revise boundaries where core ownership differs. Keep Swift platform settings storage if that is the safest compatible implementation.
 - The bridge maps Rust types into `SessionKit` types; `CompanionHost` keeps working on core events.
-- Delete each Swift implementation in the same PR that switches to its Rust replacement.
+- Remove superseded Mac implementations once their slice passes parity and rollback gates; retain any Swift implementation still needed by iOS or tests until its callers are migrated.
 
-Exit: no Swift business logic left beyond platform glue; unit tests and targeted UI tests green.
+Exit: documented ownership inventory resolved, Mac feature and data parity verified, companion integration and targeted lifecycle/UI tests green, and release/archive builds validated on both Mac architectures.
 
 ### M5 — Breadth
 
@@ -128,8 +182,8 @@ Exit: no Swift business logic left beyond platform glue; unit tests and targeted
 
 ## Rules during the transition
 
-- Once a module exists in Rust, new logic for it goes only there — never in both.
-- Every swap goes behind an existing protocol; the Swift implementation is deleted in the same PR.
+- Assign one implementation as authoritative per migrated slice; changes needed by an unmigrated platform still go where its actual implementation lives.
+- Use existing protocols when appropriate, with explicit adapters and parity tests; remove code only when no supported caller needs it.
 - `docs/providers/` stays the source of truth for provider integration, extended with Linux (and later Windows) paths.
 - Pin GPUI to a git revision; it is pre-1.0 and churns.
 
@@ -139,12 +193,13 @@ Exit: no Swift business logic left beyond platform glue; unit tests and targeted
 |---|---|
 | GPUI API churn / gaps on Linux | Pinned revision; M0 spike is a hard gate with Iced/Slint as fallback |
 | UniFFI vs Swift 6 strict concurrency | M0 Spike A; keep generated code behind the bridge, never in `Features/` |
-| Double maintenance while both stacks exist | "Rust only once ported" rule; same-PR deletion; M3 and M4 in parallel to shorten the window |
-| Existing user databases | Rust `store` opens GRDB v18 unchanged, tested against a real file |
-| Swift/Rust model drift (incl. companion) | JSON contract test from M1 |
+| Double maintenance while both stacks exist | Explicit ownership per slice, parity tests and removal after all supported callers migrate; M3 and M4 can proceed in parallel |
+| Existing user data and downgrade | Historical migration, WAL, settings and backup/restore tests; reject unsupported versions without mutation |
+| Swift/Rust model drift (incl. companion) | Bidirectional bridge tests plus companion wire and host behavior tests |
+| Event loss or terminal lag across FFI | Ordered snapshot/subscription contract, bounded streams and load/reattach tests |
 | Provider hooks behave differently on Linux/Windows | Per-provider verification recorded in `docs/providers/` |
 
 ## Later, not planned
 
-- Daemon (`flotillad`) for headless/multiplayer — the command/event API makes it a transport change (see the multiplayer sharing requirements).
+- Daemon (`flotillad`) for headless/multiplayer — requires a separate transport, security and lifecycle design.
 - iOS linking the Rust core directly.
