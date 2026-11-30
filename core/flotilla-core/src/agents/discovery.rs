@@ -48,90 +48,23 @@ fn default_antigravity_brain() -> PathBuf {
     PathBuf::from(default_home()).join(".gemini/antigravity-cli/brain")
 }
 
-/// Discovers a session's native ID (if not already known) using the transcript
-/// codecs' creation-time + exact-cwd rule, and looks up its title by ID.
+/// A session's native id (discovered when not already known, by the
+/// transcript codecs' earliest-created, exact-cwd rule) and its title.
+/// `home` and `antigravity_brain` default to the real locations; `allow_cli`
+/// permits asking the agent's CLI (OpenCode).
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn discover_session_metadata(
     agent: AgentKind,
     known_session_id: Option<String>,
     working_directory: String,
-    since_unix_seconds: f64,
-) -> Option<DiscoveredSessionMeta> {
-    discover_session_metadata_with_home(
-        agent,
-        known_session_id,
-        working_directory,
-        since_unix_seconds,
-        default_home(),
-        None,
-        true,
-    )
-}
-
-/// Looks up a session's title by its known native ID.
-#[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn session_title_for_id(
-    agent: AgentKind,
-    session_id: String,
-    working_directory: String,
-) -> Option<SessionTitleLookup> {
-    session_title_for_id_with_home(agent, session_id, working_directory, default_home(), None, true)
-}
-
-#[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn discover_session_metadata_in_home(
-    agent: AgentKind,
-    known_session_id: Option<String>,
-    working_directory: String,
-    since_unix_seconds: f64,
-    home: String,
-    antigravity_brain_override: Option<String>,
+    since: Option<SystemTime>,
+    home: Option<String>,
+    antigravity_brain: Option<String>,
     allow_cli: bool,
 ) -> Option<DiscoveredSessionMeta> {
-    discover_session_metadata_with_home(
-        agent,
-        known_session_id,
-        working_directory,
-        since_unix_seconds,
-        home,
-        antigravity_brain_override.map(PathBuf::from),
-        allow_cli,
-    )
-}
-
-#[cfg_attr(feature = "ffi", uniffi::export)]
-pub fn session_title_for_id_in_home(
-    agent: AgentKind,
-    session_id: String,
-    working_directory: String,
-    home: String,
-    antigravity_brain_override: Option<String>,
-    allow_cli: bool,
-) -> Option<SessionTitleLookup> {
-    session_title_for_id_with_home(
-        agent,
-        session_id,
-        working_directory,
-        home,
-        antigravity_brain_override.map(PathBuf::from),
-        allow_cli,
-    )
-}
-
-pub fn discover_session_metadata_with_home(
-    agent: AgentKind,
-    known_session_id: Option<String>,
-    working_directory: String,
-    since_unix_seconds: f64,
-    home: String,
-    antigravity_brain_override: Option<PathBuf>,
-    allow_cli: bool,
-) -> Option<DiscoveredSessionMeta> {
-    let since = if since_unix_seconds > 0.0 {
-        UNIX_EPOCH + Duration::from_secs_f64(since_unix_seconds)
-    } else {
-        UNIX_EPOCH
-    };
+    let since = since.unwrap_or(UNIX_EPOCH);
+    let home = home.unwrap_or_else(default_home);
+    let antigravity_brain_override = antigravity_brain.map(PathBuf::from);
 
     let known = known_session_id
         .map(|s| s.trim().to_string())
@@ -149,14 +82,7 @@ pub fn discover_session_metadata_with_home(
         )?,
     };
 
-    let title_lookup = session_title_for_id_with_home(
-        agent,
-        id.clone(),
-        working_directory,
-        home,
-        antigravity_brain_override,
-        allow_cli,
-    );
+    let title_lookup = title_for_id(agent, &id, &working_directory, &home, antigravity_brain_override.as_deref(), allow_cli);
 
     Some(DiscoveredSessionMeta {
         id,
@@ -224,29 +150,45 @@ fn discover_id_via_transcript(
     }
 }
 
-pub fn session_title_for_id_with_home(
+/// A session's title by its known native id; overrides as in
+/// `discover_session_metadata`.
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn session_title_for_id(
     agent: AgentKind,
     session_id: String,
     working_directory: String,
-    home: String,
-    antigravity_brain_override: Option<PathBuf>,
+    home: Option<String>,
+    antigravity_brain: Option<String>,
+    allow_cli: bool,
+) -> Option<SessionTitleLookup> {
+    let home = home.unwrap_or_else(default_home);
+    let brain = antigravity_brain.map(PathBuf::from);
+    title_for_id(agent, &session_id, &working_directory, &home, brain.as_deref(), allow_cli)
+}
+
+fn title_for_id(
+    agent: AgentKind,
+    session_id: &str,
+    working_directory: &str,
+    home: &str,
+    antigravity_brain_override: Option<&Path>,
     allow_cli: bool,
 ) -> Option<SessionTitleLookup> {
     let format = agent_descriptor(agent).session_discovery_format;
     match format {
         SessionDiscoveryFormat::ClaudeJsonl => {
-            claude_title_for_id(&session_id, &working_directory, &home)
+            claude_title_for_id(session_id, working_directory, home)
         }
-        SessionDiscoveryFormat::CodexSqliteAndIndex => codex_title_for_id(&session_id, &home),
+        SessionDiscoveryFormat::CodexSqliteAndIndex => codex_title_for_id(session_id, home),
         SessionDiscoveryFormat::OpenCodeCliAndDb => {
-            opencode_title_for_id(&session_id, &home, allow_cli)
+            opencode_title_for_id(session_id, home, allow_cli)
         }
         SessionDiscoveryFormat::AntigravityTranscriptAndDb => {
-            let brain = antigravity_brain_override.unwrap_or_else(default_antigravity_brain);
-            antigravity_title_for_id(&session_id, &brain)
+            let brain = antigravity_brain_override.map_or_else(default_antigravity_brain, Path::to_path_buf);
+            antigravity_title_for_id(session_id, &brain)
         }
         SessionDiscoveryFormat::CursorMetaJson => {
-            cursor_title_for_id(&session_id, &working_directory, &home)
+            cursor_title_for_id(session_id, working_directory, home)
         }
     }
 }
@@ -654,6 +596,7 @@ fn cursor_title_for_id(session_id: &str, working_directory: &str, home: &str) ->
 
 #[cfg(test)]
 mod tests {
+    use crate::transcript::from_unix;
     use super::*;
 
     fn temp_dir(label: &str) -> PathBuf {
@@ -688,12 +631,12 @@ mod tests {
             "{\"type\":\"ai-title\",\"aiTitle\":\"Wrong Sibling Title\"}\n",
         )
         .unwrap();
-        let claude = discover_session_metadata_with_home(
+        let claude = discover_session_metadata(
             AgentKind::ClaudeCode,
             Some("real-id".into()),
             ws.clone(),
-            launch_unix,
-            root.to_string_lossy().into_owned(),
+            Some(from_unix(launch_unix)),
+            Some(root.to_string_lossy().into_owned()),
             None,
             false,
         )
@@ -722,12 +665,12 @@ mod tests {
         )
         .unwrap();
         // 2026-11-30T10:02:00Z = 1796032920
-        let codex = discover_session_metadata_with_home(
+        let codex = discover_session_metadata(
             AgentKind::CodexCli,
             None,
             ws.clone(),
-            1_796_032_920.0,
-            root.to_string_lossy().into_owned(),
+            Some(from_unix(1_796_032_920.0)),
+            Some(root.to_string_lossy().into_owned()),
             None,
             false,
         )
@@ -751,12 +694,12 @@ mod tests {
             format!(r#"{{"title":"New Chat","cwd":"{real_ws}","createdAtMs":{},"updatedAtMs":{}}}"#, launch_ms + 2_000.0, launch_ms + 3_000.0),
         )
         .unwrap();
-        let cursor = discover_session_metadata_with_home(
+        let cursor = discover_session_metadata(
             AgentKind::CursorAgent,
             None,
             ws.clone(),
-            launch_unix,
-            root.to_string_lossy().into_owned(),
+            Some(from_unix(launch_unix)),
+            Some(root.to_string_lossy().into_owned()),
             None,
             false,
         )
@@ -782,12 +725,12 @@ mod tests {
             (&ws, t_old, t_new + 10_000, t_new, &sib, t_sib),
         )
         .unwrap();
-        let oc = discover_session_metadata_with_home(
+        let oc = discover_session_metadata(
             AgentKind::OpenCode,
             None,
             ws,
-            launch_unix,
-            root.to_string_lossy().into_owned(),
+            Some(from_unix(launch_unix)),
+            Some(root.to_string_lossy().into_owned()),
             None,
             false,
         )

@@ -394,7 +394,9 @@ mod tests {
             assert_eq!(plan.environment.get("LANG").cloned(), opt_str(output, "lang"), "case {idx}");
             let path = plan.environment.get("PATH").map(String::as_str).unwrap_or("");
             assert_eq!(
-                path.contains("/opt/homebrew/bin") && path.contains("/.local/bin"),
+                // The fixture was recorded on a Mac; each platform adds its own directories.
+                path.contains(if cfg!(target_os = "macos") { "/opt/homebrew/bin" } else { "/.npm-global/bin" })
+                    && path.contains("/.local/bin"),
                 output["pathIncludesAugmentedBins"].as_bool().unwrap(),
                 "case {idx}"
             );
