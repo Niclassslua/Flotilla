@@ -187,7 +187,7 @@ struct KanbanColumnView: View {
                                 ciStatusStore: store.ciStatusStore,
                                 onOpen: { openSession(session.id) },
                                 onDelete: {},
-                                onRestart: { store.restartSession(sessionID: session.id) }
+                                onRestart: { Task { await store.restartSession(sessionID: session.id) } }
                             )
                             // While this card is the one in flight, hide its
                             // body and leave a drop-slot outline the same size

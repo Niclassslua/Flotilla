@@ -113,7 +113,7 @@ private struct WorkspaceSessionItems: View {
         Divider()
         Button("Restart Session") {
             if let session = store.selectedSession {
-                store.restartSession(sessionID: session.id)
+                Task { await store.restartSession(sessionID: session.id) }
             }
         }
         .keyboardShortcut("r", modifiers: .command)

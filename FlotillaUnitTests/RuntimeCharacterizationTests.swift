@@ -227,7 +227,7 @@ final class RuntimeCharacterizationTests: XCTestCase {
         let terminator = ProcessTmuxSessionTerminator()
         let listed = terminator.listSessions(tmuxExecutable: fakeTmux)
         XCTAssertEqual(listed, [sessionName])
-        terminator.killSession(named: sessionName, tmuxExecutable: fakeTmux)
+        XCTAssertTrue(terminator.killSession(named: sessionName, tmuxExecutable: fakeTmux))
         XCTAssertTrue(ProcessTmuxServerProbe().serverIsUsable(tmuxExecutable: fakeTmux))
         XCTAssertEqual(TmuxServerSupervisor.serverPID(tmuxExecutable: fakeTmux), 42424)
         let captured = ProcessTmuxPaneCapture().capturePane(sessionNamed: sessionName, tmuxExecutable: fakeTmux)

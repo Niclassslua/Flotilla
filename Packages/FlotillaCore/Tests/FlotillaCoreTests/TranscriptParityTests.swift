@@ -74,10 +74,17 @@ final class TranscriptParityTests: XCTestCase {
         var compared = 0
         for (name, swift, rust, files) in pairs {
             for url in files.prefix(40) {
-                let expected = try? swift.readNative(at: url)
-                let actual = try? rust.readNative(at: url)
-                XCTAssertEqual(expected.map(describe), actual.map(describe), "\(name): \(url.path)")
-                XCTAssertEqual(try? swift.embeddedSessionID(at: url), try? rust.embeddedSessionID(at: url), url.path)
+                let input: URL
+                if url.pathExtension == "jsonl" {
+                    input = scratch.appendingPathComponent(UUID().uuidString).appendingPathExtension("jsonl")
+                    try Data(contentsOf: url).write(to: input)
+                } else {
+                    input = url
+                }
+                let expected = try? swift.readNative(at: input)
+                let actual = try? rust.readNative(at: input)
+                XCTAssertTrue(expected.map(describe) == actual.map(describe), "\(name): \(url.path)")
+                XCTAssertEqual(try? swift.embeddedSessionID(at: input), try? rust.embeddedSessionID(at: input), url.path)
                 compared += 1
             }
         }

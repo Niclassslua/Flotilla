@@ -11,6 +11,7 @@ import os
 
 @main
 struct FlotillaApp: App {
+    @NSApplicationDelegateAdaptor(TerminationDelegate.self) private var terminationDelegate
     @State private var store: AppStore
     @State private var terminalManager: TerminalManager
     @State private var hookCoordinator: HookCoordinator
@@ -48,7 +49,9 @@ struct FlotillaApp: App {
         // first so no stale geometry can influence the initial layout; the
         // EphemeralWindowStateDisabler then prevents those keys being saved
         // again once the native views exist.
-        UserDefaults.standard.removePersistentDomain(forName: "com.niclassslua.flotilla.ephemeral")
+        if let bundleID = Bundle.main.bundleIdentifier {
+            UserDefaults.standard.removePersistentDomain(forName: bundleID)
+        }
 #endif
 
         // Before anything else can race a `make install` swap — the relaunch
@@ -87,6 +90,12 @@ struct FlotillaApp: App {
         }
 #endif
         let settingsViewModel = SettingsViewModel(store: settingsStore)
+        if !environment.isUITesting && !environment.isBoardDemo {
+            let configuredPath = settingsViewModel.settings.worktreeBaseDirectory
+            if !configuredPath.isEmpty {
+                GitService.sweepWorktreeTrash(in: URL(fileURLWithPath: configuredPath))
+            }
+        }
         _settingsViewModel = State(initialValue: settingsViewModel)
         let locator: any ExecutableLocating = environment.isUITesting
             ? UITestExecutableLocator()
@@ -122,6 +131,7 @@ struct FlotillaApp: App {
             appStore.commitAttribution.deleteLocalRecords()
         }
         _store = State(initialValue: appStore)
+        TerminationDelegate.shutdown = { await appStore.shutdown() }
         if Self.isBoardDemo {
             BoardDemoFixtures.seedPermissions(into: appStore.permissionLogStore)
             BoardDemoFixtures.seedCI(into: appStore.ciStatusStore)
@@ -367,7 +377,7 @@ extension FlotillaApp {
 
 private struct UITestExecutableLocator: ExecutableLocating {
     func locate(_ name: String) -> URL? {
-        URL(fileURLWithPath: "/usr/bin/env")
+        name == "tmux" ? nil : URL(fileURLWithPath: "/usr/bin/env")
     }
 }
 
@@ -378,5 +388,22 @@ extension AppearanceMode {
         case .light: .light
         case .dark: .dark
         }
+    }
+}
+
+@MainActor
+final class TerminationDelegate: NSObject, NSApplicationDelegate {
+    static var shutdown: (() async -> Void)?
+    private var terminationPending = false
+
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let shutdown = Self.shutdown else { return .terminateNow }
+        guard !terminationPending else { return .terminateLater }
+        terminationPending = true
+        Task {
+            await shutdown()
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
     }
 }

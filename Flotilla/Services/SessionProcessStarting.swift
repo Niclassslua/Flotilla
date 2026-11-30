@@ -13,22 +13,14 @@ import ProcessKit
 @MainActor
 protocol SessionProcessStarting: AnyObject {
     /// Launches `session` under the agent it currently names.
-    func startSession(_ session: Session, deliverGoal: Bool) throws
+    func startSession(_ session: Session, deliverGoal: Bool) async throws
 
-    /// Stops the running process for this session.
-    func terminate(sessionID: UUID)
-
-    /// Destroys the server-side tmux session.
-    ///
-    /// Both this and `terminate(sessionID:)` are required before a relaunch
-    /// that must run a *different* binary: while a tmux session survives,
-    /// `new-session -A` reattaches to it and never runs the command after
-    /// `--`, so the relaunch silently keeps the old agent alive.
-    func killServerSideSession(sessionID: UUID)
+    /// Stops the client and any server-side pane before reusing its name.
+    func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool
 }
 
 extension SessionProcessManager: SessionProcessStarting {
-    func startSession(_ session: Session, deliverGoal: Bool) throws {
-        try start(session: session, deliverGoal: deliverGoal)
+    func startSession(_ session: Session, deliverGoal: Bool) async throws {
+        try await start(session: session, deliverGoal: deliverGoal)
     }
 }

@@ -466,7 +466,7 @@ struct FlotillaShell: View {
             KeyboardShortcutsView()
         case .restore:
             RestoreSessionsView(sessions: store.sessions) { id in
-                store.restartSession(sessionID: id)
+                Task { await store.restartSession(sessionID: id) }
             }
         case .deleteSession(let sessionID):
             if let session = store.sessions.first(where: { $0.id == sessionID }) {
@@ -663,9 +663,6 @@ private struct ShellLifecycleModifier: ViewModifier {
             }
             .onChange(of: store.sessions.map(\.title)) {
                 store.commitAttribution.refreshPayloads(for: store.sessions)
-            }
-            .onReceive(NotificationCenter.default.publisher(for: NSApplication.willTerminateNotification)) { _ in
-                store.shutdown()
             }
     }
 }

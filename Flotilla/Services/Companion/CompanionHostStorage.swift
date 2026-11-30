@@ -24,13 +24,8 @@ struct CompanionHostStorage: Sendable {
     }
 
     static func `default`() -> CompanionHostStorage {
-        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        #if FLOTILLA_EPHEMERAL
-        let folder = "Flotilla Ephemeral"
-        #else
-        let folder = "Flotilla"
-        #endif
-        return CompanionHostStorage(directory: support.appendingPathComponent(folder).appendingPathComponent("Companion", isDirectory: true))
+        let support = TmuxSessionWrapping.defaultSupportDirectory()
+        return CompanionHostStorage(directory: support.appendingPathComponent("Companion", isDirectory: true))
     }
 
     private var hostURL: URL { directory.appendingPathComponent("host.json") }

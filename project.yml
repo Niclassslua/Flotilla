@@ -314,6 +314,8 @@ schemes:
         FlotillaUnitTests: [test]
         FlotillaUITests: [test]
     test:
+      environmentVariables:
+        FLOTILLA_TMUX_TEST_MODE: "1"
       targets:
         - name: FlotillaUnitTests
           environmentVariables:

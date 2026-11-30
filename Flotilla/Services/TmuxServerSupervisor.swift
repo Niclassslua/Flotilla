@@ -4,7 +4,6 @@ import Foundation
 /// delegating process supervision, socket checks, and PID queries to `FlotillaCore`.
 @MainActor
 final class TmuxServerSupervisor {
-    private let config: RustCoreTmuxConfig
     private let core: RustCoreTmuxSupervisor
 
     /// Set when an existing server on Flotilla's socket is not our child
@@ -27,15 +26,17 @@ final class TmuxServerSupervisor {
     }
 
     init(config: RustCoreTmuxConfig = TmuxSessionWrapping.defaultConfiguration()) {
-        self.config = config
         self.core = RustCoreTmuxSupervisor(config: config)
     }
 
     /// Ensures a server is listening on Flotilla's socket before clients run
     /// `new-session`. Safe to call repeatedly.
     @discardableResult
-    func ensureRunning(tmuxExecutable: URL) -> Status {
-        let result = core.ensureRunning(tmuxExecutable: tmuxExecutable)
+    func ensureRunning(tmuxExecutable: URL) async -> Status {
+        let core = self.core
+        let result = await Task.detached(priority: .utility) {
+            core.ensureRunning(tmuxExecutable: tmuxExecutable)
+        }.value
         orphanWarning = result.orphanWarning
         return Status(result.status)
     }

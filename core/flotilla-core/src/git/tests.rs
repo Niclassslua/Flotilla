@@ -194,7 +194,7 @@ fn create_worktree_lifecycle_and_error_guards() {
     let err = tr.git.create_worktree(repo.clone(), "feature-x".into(), tr.wt_str("dup")).unwrap_err();
     assert_eq!(err, GitError::BranchAlreadyExists { branch: "feature-x".into() });
 
-    // Path collision with embedded branch slug -> WorktreePathAlreadyExists + branch rolled back
+    // Path collision with embedded branch slug -> WorktreePathAlreadyExists without creating a branch
     let slug = "flotilla/collision-slug";
     let occupied = tr.worktrees.join(slug);
     fs::create_dir_all(&occupied).unwrap();
@@ -203,7 +203,7 @@ fn create_worktree_lifecycle_and_error_guards() {
     assert_eq!(err, GitError::WorktreePathAlreadyExists { path: occupied.to_string_lossy().into() });
     assert!(tr.raw_git(&["branch", "--list", slug]).trim().is_empty());
 
-    // Parent path is a file -> CommandFailed with real non-(-1) exit code (B8) + branch rolled back
+    // A parent that is a file is rejected before Git can create a branch.
     let parent_file = tr.worktrees.join("not-a-dir");
     fs::write(&parent_file, b"").unwrap();
     let err = tr
@@ -211,7 +211,7 @@ fn create_worktree_lifecycle_and_error_guards() {
         .create_worktree(repo.clone(), "flotilla/orphan".into(), parent_file.join("child").to_string_lossy().into())
         .unwrap_err();
     match err {
-        GitError::CommandFailed { exit_code, .. } => assert_ne!(exit_code, -1, "B8: must preserve real git exit code"),
+        GitError::CommandFailed { exit_code, .. } => assert_eq!(exit_code, 128),
         other => panic!("unexpected error: {other:?}"),
     }
     assert!(tr.raw_git(&["branch", "--list", "flotilla/orphan"]).trim().is_empty());
@@ -221,6 +221,35 @@ fn create_worktree_lifecycle_and_error_guards() {
     assert!(!Path::new(&dest).exists());
     assert!(tr.raw_git(&["branch", "--list", "feature-x"]).trim().is_empty());
     assert_eq!(tr.git.list_worktrees(repo).unwrap().len(), 1);
+}
+
+#[test]
+fn failed_worktree_add_keeps_git_exit_code_with_existing_empty_destination_b8() {
+    use std::os::unix::fs::PermissionsExt;
+    let tr = TestRepo::new();
+    let real_git = locate_executable("git".into(), None, None, vec![]).unwrap();
+    let wrapper = tr.root.join("git-failed-add");
+    fs::write(&wrapper, format!("#!/bin/sh\nif [ \"$1\" = worktree ] && [ \"$2\" = add ]; then\n  echo 'simulated hook failure' >&2\n  exit 73\nfi\nexec \"{}\" \"$@\"\n", real_git)).unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let git = Git::new(Some(wrapper.to_string_lossy().into_owned()), HashMap::new());
+    let destination = tr.wt_str("empty");
+    fs::create_dir(&destination).unwrap();
+    let error = git.create_worktree(tr.repo_str(), "failed".into(), destination).unwrap_err();
+    assert!(matches!(error, GitError::CommandFailed { exit_code: 73, stderr }
+        if stderr.contains("simulated hook failure")));
+}
+
+#[test]
+fn failed_worktree_add_preserves_branch_created_concurrently() {
+    use std::os::unix::fs::PermissionsExt;
+    let tr = TestRepo::new();
+    let real_git = locate_executable("git".into(), None, None, vec![]).unwrap();
+    let wrapper = tr.root.join("git-wrapper");
+    fs::write(&wrapper, format!("#!/bin/sh\nif [ \"$1\" = worktree ] && [ \"$2\" = add ]; then\n  \"{}\" branch racing\nfi\nexec \"{}\" \"$@\"\n", real_git, real_git)).unwrap();
+    fs::set_permissions(&wrapper, fs::Permissions::from_mode(0o755)).unwrap();
+    let git = Git::new(Some(wrapper.to_string_lossy().into_owned()), HashMap::new());
+    assert!(git.create_worktree(tr.repo_str(), "racing".into(), tr.wt_str("racing")).is_err());
+    assert_eq!(tr.raw_git(&["branch", "--list", "racing"]).trim(), "racing");
 }
 
 #[test]
@@ -301,8 +330,12 @@ fn remove_worktree_safety_guards_dirty_stale_and_trash_sweep_b7() {
     let leftover = tr.worktrees.join(".flotilla-trash/stale-entry");
     fs::create_dir_all(&leftover).unwrap();
     fs::write(leftover.join("file.txt"), "leftover").unwrap();
+    fs::write(tr.worktrees.join(".flotilla-trash/.flotilla-owned"), "Flotilla worktree trash").unwrap();
     sweep_worktree_trash_sync(&tr.worktrees);
     assert!(!tr.worktrees.join(".flotilla-trash").exists());
+    fs::create_dir_all(&leftover).unwrap();
+    sweep_worktree_trash_sync(&tr.worktrees);
+    assert!(leftover.exists(), "unowned trash directory must survive");
 }
 
 #[test]

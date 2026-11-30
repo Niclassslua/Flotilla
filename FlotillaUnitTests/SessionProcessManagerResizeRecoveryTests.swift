@@ -47,7 +47,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
         let sessionName = TmuxSessionWrapping.sessionName(for: session.id)
         probe.stubbedSizes[sessionName] = PTYSize(cols: 80, rows: 25) // Stale size
 
-        let initialProcess = try manager.start(session: session, deliverGoal: false)
+        let initialProcess = try await manager.start(session: session, deliverGoal: false)
         XCTAssertEqual(factory.processes.count, 1)
 
         // Request verification for expected size 199x47
@@ -80,7 +80,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
         let sessionName = TmuxSessionWrapping.sessionName(for: session.id)
         probe.stubbedSizes[sessionName] = PTYSize(cols: 199, rows: 47) // Matching size
 
-        let initialProcess = try manager.start(session: session, deliverGoal: false)
+        let initialProcess = try await manager.start(session: session, deliverGoal: false)
         XCTAssertEqual(factory.processes.count, 1)
 
         manager.verifyAndRecoverResize(sessionID: session.id, expectedSize: PTYSize(cols: 199, rows: 47))
@@ -106,7 +106,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
         let sessionName = TmuxSessionWrapping.sessionName(for: session.id)
         probe.stubbedSizes[sessionName] = PTYSize(cols: 80, rows: 25)
 
-        _ = try manager.start(session: session, deliverGoal: false)
+        _ = try await manager.start(session: session, deliverGoal: false)
 
         var failureMessage: String?
         // 1st mismatch -> reattach #1
@@ -164,7 +164,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
         probe.settlingSizes[sessionName] = [PTYSize(cols: 80, rows: 25)]
         probe.stubbedSizes[sessionName] = expected
 
-        let initialProcess = try manager.start(session: session, deliverGoal: false)
+        let initialProcess = try await manager.start(session: session, deliverGoal: false)
 
         var failureMessage: String?
         manager.verifyAndRecoverResize(sessionID: session.id, expectedSize: expected) { msg in
@@ -198,7 +198,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
         probe.stubbedSizes[sessionName] = PTYSize(cols: 80, rows: 25)
         let expected = PTYSize(cols: 199, rows: 47)
 
-        _ = try manager.start(session: session, deliverGoal: false)
+        _ = try await manager.start(session: session, deliverGoal: false)
         XCTAssertEqual(factory.processes.first?.lastSize, PTYSize(cols: 100, rows: 30))
 
         manager.verifyAndRecoverResize(sessionID: session.id, expectedSize: expected)
@@ -228,7 +228,7 @@ final class SessionProcessManagerResizeRecoveryTests: XCTestCase {
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: .working
         )
-        _ = try manager.start(session: session, deliverGoal: false)
+        _ = try await manager.start(session: session, deliverGoal: false)
 
         manager.refreshTmuxClient(for: session.id)
 

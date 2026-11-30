@@ -350,7 +350,7 @@ public enum CoreTmux {
         tmuxExecutable: URL,
         config: CoreTmuxConfig,
         sessionName: String
-    ) {
+    ) -> Bool {
         FlotillaCore.tmuxKillSession(
             tmuxExecutable: tmuxExecutable.path,
             config: config.ffi,
@@ -377,13 +377,13 @@ public enum CoreTmux {
         )
     }
 
-    public static func setGlobalOptionsAsync(
+    public static func setGlobalOptions(
         tmuxExecutable: URL,
         config: CoreTmuxConfig
-    ) {
+    ) async {
         let executablePath = tmuxExecutable.path
         let ffiConfig = config.ffi
-        Task.detached(priority: .utility) {
+        try? await CoreCommandRunner.runBlocking {
             FlotillaCore.tmuxSetGlobalOptions(tmuxExecutable: executablePath, config: ffiConfig)
         }
     }

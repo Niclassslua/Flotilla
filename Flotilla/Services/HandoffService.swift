@@ -52,6 +52,7 @@ final class HandoffService {
         case foreignSource(url: URL, embedded: String, expected: String)
         case emptySource
         case targetFailedToStart(String)
+        case sourceCouldNotStop
         /// Session was deleted (or otherwise cancelled) while the move was in flight.
         case aborted
 
@@ -71,6 +72,8 @@ final class HandoffService {
                 return "There is no conversation here to hand over."
             case let .targetFailedToStart(message):
                 return "The destination agent did not start: \(message)"
+            case .sourceCouldNotStop:
+                return "tmux did not confirm the previous agent stopped."
             case .aborted:
                 return "The handoff was cancelled."
             }
@@ -226,8 +229,13 @@ final class HandoffService {
 
         // Source stays up until the destination transcript exists — a plan or
         // write failure must not leave a live session with no process.
-        processManager.terminate(sessionID: session.id)
-        processManager.killServerSideSession(sessionID: session.id)
+        guard await processManager.terminate(sessionID: session.id, includingDetached: true) else {
+            try? writer.removeNativeState(
+                sessionID: handle.nativeSessionID,
+                workingDirectory: session.workingDirectory
+            )
+            throw HandoffError.sourceCouldNotStop
+        }
 
         var moved = session
         moved.agent = plan.target
@@ -261,10 +269,14 @@ final class HandoffService {
         }
 
         do {
-            try processManager.startSession(moved, deliverGoal: false)
+            try await processManager.startSession(moved, deliverGoal: false)
         } catch {
+            if isCancelled() {
+                abandon(moved)
+                throw HandoffError.aborted
+            }
             // Nothing has been deleted, so the session can simply go back.
-            _ = try? await rollback(moved)
+            _ = try? await rollback(moved, isCancelled: isCancelled)
             throw HandoffError.targetFailedToStart(error.localizedDescription)
         }
 
@@ -308,7 +320,7 @@ final class HandoffService {
 
     /// The destination never got going. Puts the session back on the agent it
     /// came from, which still has its transcript because nothing was deleted.
-    func rollback(_ session: Session) async throws -> Session {
+    func rollback(_ session: Session, isCancelled: () -> Bool = { false }) async throws -> Session {
         guard let pending = session.pendingHandoff else { return session }
 
         // Discard the destination transcript we wrote; it is unreferenced now.
@@ -328,9 +340,11 @@ final class HandoffService {
         restored.effort = pending.sourceEffort
         restored.pendingHandoff = nil
 
-        processManager.terminate(sessionID: session.id)
-        processManager.killServerSideSession(sessionID: session.id)
-        try processManager.startSession(restored, deliverGoal: false)
+        guard await processManager.terminate(sessionID: session.id, includingDetached: true) else {
+            throw HandoffError.sourceCouldNotStop
+        }
+        guard !isCancelled() else { throw HandoffError.aborted }
+        try await processManager.startSession(restored, deliverGoal: false)
 
         return restored
     }

@@ -264,7 +264,7 @@ final class KanbanAppStoreTests: XCTestCase {
         XCTAssertNotNil(session)
 
         let initialProcessCount = factory.processes.count
-        store.moveSessionToAgent(sessionID: session!.id, agent: .codexCLI)
+        await store.moveSessionToAgent(sessionID: session!.id, agent: .codexCLI)
 
         let updated = store.sessions.first { $0.id == session!.id }
         XCTAssertEqual(updated?.agent, .codexCLI)

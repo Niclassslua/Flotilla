@@ -21,7 +21,6 @@ final class SessionProcessManager {
     /// the detached task itself so `cancel()` reaches the deliverer.
     private var goalDeliveryTasks: [UUID: Task<Void, Error>] = [:]
     private let gitService: any GitServiceProtocol
-    private var hasConfiguredGlobalOptions = false
     private let locator: ExecutableLocating
     private let processFactory: any PTYProcessCreating
     private let settingsProvider: () -> AppSettings
@@ -38,6 +37,10 @@ final class SessionProcessManager {
     private var intentionallyTerminating = Set<UUID>()
     private let resizeVerification: ResizeVerificationPolicy
     private var tmuxProbeCache: (usable: Bool, probedAt: Date)?
+    private var tmuxPreparation: Task<Bool, Never>?
+    private var starting: [UUID: UUID] = [:]
+    private var stopping: [UUID: Task<Bool, Never>] = [:]
+    private var shuttingDown = false
     private static let tmuxProbeCacheLifetime: TimeInterval = 5
     private let tmuxConfig: RustCoreTmuxConfig
     private let tmuxSupervisor: TmuxServerSupervisor
@@ -94,11 +97,11 @@ final class SessionProcessManager {
         processFactory: any PTYProcessCreating = SystemPTYProcessFactory(),
         settingsProvider: @escaping () -> AppSettings = { AppSettings() },
         environmentProvider: @escaping () -> [String: String] = { ProcessInfo.processInfo.environment },
-        tmuxTerminator: any TmuxSessionTerminating = ProcessTmuxSessionTerminator(),
-        tmuxGoalDeliverer: any TmuxGoalDelivering = ProcessTmuxGoalDeliverer(),
-        tmuxServerProbe: any TmuxServerProbing = ProcessTmuxServerProbe(),
-        tmuxClientProbe: any TmuxClientProbing = ProcessTmuxClientProbe(),
-        tmuxPaneProbe: any TmuxPaneProbing = ProcessTmuxPaneProbe(),
+        tmuxTerminator: (any TmuxSessionTerminating)? = nil,
+        tmuxGoalDeliverer: (any TmuxGoalDelivering)? = nil,
+        tmuxServerProbe: (any TmuxServerProbing)? = nil,
+        tmuxClientProbe: (any TmuxClientProbing)? = nil,
+        tmuxPaneProbe: (any TmuxPaneProbing)? = nil,
         conversationOwnershipChecker: any AgentConversationOwnershipChecking = ProcessAgentConversationOwnershipChecker(),
         hookConfigurationWriter: HookConfigurationWriter = HookConfigurationWriter(),
         hookSupportDirectory: URL = TmuxSessionWrapping.defaultSupportDirectory(),
@@ -115,11 +118,11 @@ final class SessionProcessManager {
         self.processFactory = processFactory
         self.settingsProvider = settingsProvider
         self.environmentProvider = environmentProvider
-        self.tmuxTerminator = tmuxTerminator
-        self.tmuxGoalDeliverer = tmuxGoalDeliverer
-        self.tmuxServerProbe = tmuxServerProbe
-        self.tmuxClientProbe = tmuxClientProbe
-        self.tmuxPaneProbe = tmuxPaneProbe
+        self.tmuxTerminator = tmuxTerminator ?? ProcessTmuxSessionTerminator(config: tmuxConfig)
+        self.tmuxGoalDeliverer = tmuxGoalDeliverer ?? ProcessTmuxGoalDeliverer(config: tmuxConfig)
+        self.tmuxServerProbe = tmuxServerProbe ?? ProcessTmuxServerProbe(config: tmuxConfig)
+        self.tmuxClientProbe = tmuxClientProbe ?? ProcessTmuxClientProbe(config: tmuxConfig)
+        self.tmuxPaneProbe = tmuxPaneProbe ?? ProcessTmuxPaneProbe(config: tmuxConfig)
         self.conversationOwnershipChecker = conversationOwnershipChecker
         self.hookConfigurationWriter = hookConfigurationWriter
         self.hookSupportDirectory = hookSupportDirectory
@@ -145,36 +148,23 @@ final class SessionProcessManager {
         processes[sessionID]
     }
 
-    /// Destroys the server-side tmux session for `sessionID` if one exists,
-    /// regardless of whether THIS manager instance knows about it. Needed
-    /// after an app relaunch: the manager starts empty, so `terminate()`'s
-    /// bookkeeping would miss sessions tmux kept alive — and a restart's
-    /// `new-session -A` would then just reattach to the old session instead
-    /// of launching a fresh agent.
-    func killServerSideSession(sessionID: UUID) {
-        guard let tmuxExecutable = locator.locate("tmux") else { return }
-        goalDeliveryTasks[sessionID]?.cancel()
-        goalDeliveryTasks[sessionID] = nil
-        tmuxWrappedSessions[sessionID] = nil
-        latestExpectedSizes[sessionID] = nil
-        tmuxTerminator.killSession(
-            named: TmuxSessionWrapping.sessionName(for: sessionID),
-            tmuxExecutable: tmuxExecutable
-        )
-    }
-
-    /// Reconciles active tmux sessions on the Flotilla socket against known valid session IDs.
-    /// Any background session named `flotilla-<UUID>` not found in `knownSessionIDs` is reaped.
-    func reapOrphanTmuxSessions(knownSessionIDs: Set<UUID>) {
-        guard let tmuxExecutable = locator.locate("tmux") else { return }
-        let activeSessions = tmuxTerminator.listSessions(tmuxExecutable: tmuxExecutable)
-        let prefix = "flotilla-"
-        for name in activeSessions where name.hasPrefix(prefix) {
-            let uuidString = String(name.dropFirst(prefix.count))
-            if let uuid = UUID(uuidString: uuidString), !knownSessionIDs.contains(uuid) {
-                tmuxTerminator.killSession(named: name, tmuxExecutable: tmuxExecutable)
+    /// Only called during startup. Include launches that have not been saved yet.
+    func reapOrphanTmuxSessions(knownSessionIDs: () -> Set<UUID>) async {
+        guard !shuttingDown, let executable = locator.locate("tmux") else { return }
+        let terminator = tmuxTerminator
+        let names = await Task.detached(priority: .utility) {
+            terminator.listSessions(tmuxExecutable: executable)
+        }.value
+        guard !shuttingDown else { return }
+        let known = knownSessionIDs().union(activeSessions.keys).union(starting.keys)
+        await Task.detached(priority: .utility) {
+            let prefix = "flotilla-"
+            for name in names where name.hasPrefix(prefix) {
+                if let id = UUID(uuidString: String(name.dropFirst(prefix.count))), !known.contains(id) {
+                    _ = terminator.killSession(named: name, tmuxExecutable: executable)
+                }
             }
-        }
+        }.value
     }
 
     @discardableResult
@@ -183,7 +173,10 @@ final class SessionProcessManager {
         deliverGoal: Bool = true,
         selfReportInstructions: String? = nil,
         selfReportDescriptorPath: URL? = nil
-    ) throws -> PTYProcessProtocol {
+    ) async throws -> PTYProcessProtocol {
+        guard !shuttingDown, starting[session.id] == nil, stopping[session.id] == nil else {
+            throw CancellationError()
+        }
         // A restart is in flight: the registered process was told to die but
         // its exit callback has not landed yet. Returning it would hand the
         // caller a dying process whose eventual exit clears the session's
@@ -193,7 +186,11 @@ final class SessionProcessManager {
             return existing
         }
 
-        intentionallyTerminating.remove(session.id)
+        let attempt = UUID()
+        starting[session.id] = attempt
+        defer {
+            if starting[session.id] == attempt { starting[session.id] = nil }
+        }
 
         do {
             try ProtectedFolderAccess.requireReadable(session.workingDirectory)
@@ -216,17 +213,32 @@ final class SessionProcessManager {
         // process is created. Native resume is only needed after that pane is
         // gone. Antigravity explicitly permits just one CLI per conversation,
         // therefore refuse to create a competing `agy --conversation` process.
-        let tmuxExecutable = usableTmuxExecutable(for: session.id)
-        let hasLiveTmuxSession = tmuxExecutable.map {
-            tmuxTerminator.listSessions(tmuxExecutable: $0)
-                .contains(TmuxSessionWrapping.sessionName(for: session.id))
-        } ?? false
+        let tmuxExecutable = await usableTmuxExecutable(for: session.id)
+        guard !shuttingDown, starting[session.id] == attempt else { throw CancellationError() }
+        let hasLiveTmuxSession: Bool
+        if let tmuxExecutable {
+            let terminator = tmuxTerminator
+            let name = TmuxSessionWrapping.sessionName(for: session.id)
+            hasLiveTmuxSession = await Task.detached(priority: .userInitiated) {
+                terminator.listSessions(tmuxExecutable: tmuxExecutable).contains(name)
+            }.value
+        } else {
+            hasLiveTmuxSession = false
+        }
+        guard !shuttingDown, starting[session.id] == attempt else { throw CancellationError() }
         if session.agent == .antigravity,
            case let .resume(conversationID) = resumeIntent,
-           !hasLiveTmuxSession,
-           conversationOwnershipChecker.isConversationActive(agent: session.agent, conversationID: conversationID) {
-            throw LaunchError.conversationAlreadyActive(agent: session.agent, conversationID: conversationID)
+           !hasLiveTmuxSession {
+            let ownership = conversationOwnershipChecker
+            let alreadyActive = await Task.detached(priority: .userInitiated) {
+                ownership.isConversationActive(agent: .antigravity, conversationID: conversationID)
+            }.value
+            guard !shuttingDown, starting[session.id] == attempt else { throw CancellationError() }
+            if alreadyActive {
+                throw LaunchError.conversationAlreadyActive(agent: session.agent, conversationID: conversationID)
+            }
         }
+        try Task.checkCancellation()
 
         let effectiveDeliverGoal: Bool
         if case .resume = resumeIntent {
@@ -339,17 +351,13 @@ final class SessionProcessManager {
                     .error("Companion runtime for \(session.id) unavailable: \(error.localizedDescription)")
             }
         }
-        // Covers an already-running server; the `-f` config passed to
-        // `new-session` below covers the cold-socket case this cannot.
-        var tmuxConfigurationFile: URL?
-        if let tmuxExecutable {
-            tmuxConfigurationFile = TmuxSessionWrapping.writeConfigurationFile()
-            if !hasConfiguredGlobalOptions {
-                hasConfiguredGlobalOptions = true
-                RustCoreTmux.setGlobalOptionsAsync(tmuxExecutable: tmuxExecutable, config: tmuxConfig)
-            }
-        }
+        let tmuxConfigurationFile = tmuxExecutable.map { _ in
+            URL(fileURLWithPath: tmuxConfig.supportDir).appendingPathComponent("tmux.conf")
+        }.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
 
+        if let tmpDirectory = tmuxConfig.tmuxTmpDir {
+            plan.environment["TMUX_TMPDIR"] = tmpDirectory
+        }
         let launch = TmuxSessionWrapping.wrap(
             agentExecutable: resolvedExecutable,
             arguments: plan.arguments,
@@ -359,7 +367,8 @@ final class SessionProcessManager {
             tmuxExecutable: tmuxExecutable,
             configurationFile: tmuxConfigurationFile,
             environmentKeysToUnset: environmentKeysToUnset,
-            supportDirectory: hookSupportDirectory
+            supportDirectory: URL(fileURLWithPath: tmuxConfig.supportDir),
+            socketName: tmuxConfig.socketName
         )
 
         let process = processFactory.makeProcess()
@@ -406,6 +415,7 @@ final class SessionProcessManager {
         // Mark wrapped only after the PTY actually started — a failed start
         // must not report `isTmuxWrapped` or invite kill-session on a name
         // that never ran.
+        intentionallyTerminating.remove(session.id)
         tmuxWrappedSessions[session.id] = tmuxExecutable
         processes[session.id] = process
         activeSessions[session.id] = session
@@ -520,19 +530,16 @@ final class SessionProcessManager {
     /// reattaching to the existing server-side tmux session without killing the
     /// agent running inside it. Used to recover from a deaf or desynced client.
     @discardableResult
-    func reattach(session: Session) throws -> PTYProcessProtocol {
+    func reattach(session: Session) async throws -> PTYProcessProtocol {
+        guard !shuttingDown, starting[session.id] == nil, stopping[session.id] == nil else {
+            throw CancellationError()
+        }
         if let existing = processes[session.id], existing.isRunning {
             intentionallyTerminating.insert(session.id)
             existing.terminate()
             processes[session.id] = nil
         }
-        return try start(session: session, deliverGoal: false)
-    }
-
-    @discardableResult
-    func reattach(sessionID: UUID) throws -> PTYProcessProtocol? {
-        guard let session = activeSessions[sessionID] else { return nil }
-        return try reattach(session: session)
+        return try await start(session: session, deliverGoal: false)
     }
 
     private var latestExpectedSizes: [UUID: PTYSize] = [:]
@@ -590,22 +597,16 @@ final class SessionProcessManager {
             log.error(
                 "Resize mismatch for \(sessionID): expected \(expectedSize.cols)x\(expectedSize.rows), tmux still reports \(lastReported.cols)x\(lastReported.rows) after \(policy.attempts) probes — triggering reattach recovery"
             )
-            await MainActor.run {
-                self.handleResizeMismatch(
-                    sessionID: sessionID,
-                    expectedSize: expectedSize,
-                    onRecoveryFailure: onRecoveryFailure
-                )
-            }
+            guard !Task.isCancelled, self.latestExpectedSizes[sessionID] == expectedSize else { return }
+            await self.handleResizeMismatch(sessionID: sessionID, onRecoveryFailure: onRecoveryFailure)
         }
     }
 
     @MainActor
     private func handleResizeMismatch(
         sessionID: UUID,
-        expectedSize: PTYSize,
         onRecoveryFailure: (@MainActor (String) -> Void)?
-    ) {
+    ) async {
         let now = Date()
         let window = now.addingTimeInterval(-60)
         var timestamps = (reattachTimestamps[sessionID] ?? []).filter { $0 > window }
@@ -624,8 +625,10 @@ final class SessionProcessManager {
                 Logger(subsystem: "com.niclassslua.flotilla", category: "TerminalResize").notice(
                     "Reattaching session \(sessionID) due to resize mismatch"
                 )
-                try reattach(session: session)
+                try await reattach(session: session)
             }
+        } catch is CancellationError {
+            return
         } catch {
             let msg = "Failed to reattach mis-sized session \(sessionID): \(error.localizedDescription)"
             Logger(subsystem: "com.niclassslua.flotilla", category: "TerminalResize").error("\(msg)")
@@ -647,91 +650,90 @@ final class SessionProcessManager {
     /// wedged server still falls back to a direct PTY launch. The verdict is
     /// cached briefly so restoring several sessions at launch costs one
     /// probe, not one subprocess per session.
-    private func usableTmuxExecutable(for sessionID: UUID) -> URL? {
+    private func usableTmuxExecutable(for sessionID: UUID) async -> URL? {
         guard let executable = locator.locate("tmux") else { return nil }
+        guard await prepareTmuxServer(executable: executable) else {
+            if !shuttingDown, starting[sessionID] != nil {
+                eventHandler?(.launchedWithoutTmux(sessionID: sessionID))
+            }
+            return nil
+        }
+        return executable
+    }
+
+    /// Share one readiness check between startup and concurrent launches.
+    func prepareTmuxServer() async {
+        guard let executable = locator.locate("tmux") else { return }
+        _ = await prepareTmuxServer(executable: executable)
+    }
+
+    private func prepareTmuxServer(executable: URL) async -> Bool {
+        guard !shuttingDown else { return false }
         if let cache = tmuxProbeCache,
            Date().timeIntervalSince(cache.probedAt) < Self.tmuxProbeCacheLifetime {
-            return cache.usable ? executable : nil
+            return cache.usable
         }
-        // Probe before starting: a wedged server (or a test double that
-        // reports unusable) must not spawn a fresh `-D` child.
-        let usable = tmuxServerProbe.serverIsUsable(tmuxExecutable: executable)
-        guard usable else {
-            tmuxProbeCache = (false, Date())
-            eventHandler?(.launchedWithoutTmux(sessionID: sessionID))
-            return nil
+        if let tmuxPreparation { return await tmuxPreparation.value }
+        let probe = tmuxServerProbe
+        let supervisor = tmuxSupervisor
+        let config = tmuxConfig
+        let preparation = Task {
+            guard await Task.detached(priority: .userInitiated, operation: {
+                probe.serverIsUsable(tmuxExecutable: executable)
+            }).value else { return false }
+            guard await supervisor.ensureRunning(tmuxExecutable: executable) != .unavailable else { return false }
+            await RustCoreTmux.setGlobalOptions(tmuxExecutable: executable, config: config)
+            return true
         }
-        switch tmuxSupervisor.ensureRunning(tmuxExecutable: executable) {
-        case .unavailable:
-            tmuxProbeCache = (false, Date())
-            eventHandler?(.launchedWithoutTmux(sessionID: sessionID))
-            return nil
-        case .runningUnderFlotilla, .reusingOrphanedServer:
-            tmuxProbeCache = (true, Date())
-            return executable
-        }
+        tmuxPreparation = preparation
+        let usable = await preparation.value
+        tmuxProbeCache = (usable, Date())
+        tmuxPreparation = nil
+        return usable
     }
 
-    /// Starts (or detects) the Flotilla tmux server before session restore so
-    /// an orphaned-daemon warning can surface even when no session starts.
-    func prepareTmuxServer() {
-        guard let executable = locator.locate("tmux") else { return }
-        _ = tmuxSupervisor.ensureRunning(tmuxExecutable: executable)
+    /// Wait for any server boot already in flight so it cannot outlive quit.
+    func shutdownTmuxServer() async {
+        shuttingDown = true
+        _ = await tmuxPreparation?.value
+        await tmuxSupervisor.shutdownAsync()
     }
 
-    /// Stops the non-daemon tmux server Flotilla owns. Call on app quit so
-    /// the server is not reparented to launchd (which would break TCC again).
-    /// `restoreSessions()` recreates agent panes on the next launch.
-    func shutdownTmuxServer() {
-        tmuxSupervisor.shutdown()
-        tmuxProbeCache = nil
-        hasConfiguredGlobalOptions = false
-    }
-
-    /// Kills the underlying tmux session too, not just the outer attached
-    /// client — a plain `process.terminate()` would only detach the client
-    /// and leave the tmux session (and the agent inside it) running forever.
-    /// Caller-initiated terminations are exactly the cases that must not
-    /// survive: restart (a fresh agent is wanted) and delete (full cleanup).
-    /// App quit stops the whole tmux server via `shutdownTmuxServer()`; on
-    /// relaunch, `restoreSessions()` starts agents again.
-    func terminate(sessionID: UUID) {
+    /// A fresh launch must wait for the old pane, including one from a
+    /// previous manager, to be removed before attaching to the same name.
+    @discardableResult
+    func terminate(sessionID: UUID, includingDetached: Bool = false) async -> Bool {
+        starting[sessionID] = nil
+        if let stop = stopping[sessionID] {
+            return await stop.value
+        }
+        let wrapped = tmuxWrappedSessions.removeValue(forKey: sessionID)
+        let delivery = goalDeliveryTasks[sessionID]
+        let client = processes[sessionID]
         stopClient(sessionID: sessionID)
-        // The tmux session outlives its client, and its agent keeps running
-        // detached unless the server-side session is killed explicitly.
-        // This must complete before a restart's `new-session -A` runs, or
-        // the two could race (kill-session landing after the fresh session
-        // was created, killing the new agent too).
-        if let tmuxExecutable = tmuxWrappedSessions[sessionID] {
-            tmuxWrappedSessions[sessionID] = nil
-            let name = TmuxSessionWrapping.sessionName(for: sessionID)
-            tmuxTerminator.killSession(named: name, tmuxExecutable: tmuxExecutable)
-            // A racy/failed kill must not leave `flotilla-<UUID>` until relaunch.
-            if tmuxTerminator.listSessions(tmuxExecutable: tmuxExecutable).contains(name) {
-                tmuxTerminator.killSession(named: name, tmuxExecutable: tmuxExecutable)
-            }
-        }
-    }
-
-    /// Delete's teardown: `terminate` plus `killServerSideSession`, but with
-    /// a single `kill-session` run off the main actor. A deleted session's
-    /// name is never reused, so unlike restart there is no race to wait out,
-    /// and a slow tmux must not freeze the UI.
-    func terminateForDeletion(sessionID: UUID) {
-        stopClient(sessionID: sessionID)
-        tmuxWrappedSessions[sessionID] = nil
-        latestExpectedSizes[sessionID] = nil
-        guard let tmuxExecutable = locator.locate("tmux") else { return }
+        if includingDetached { latestExpectedSizes[sessionID] = nil }
+        let executable = wrapped ?? (includingDetached ? locator.locate("tmux") : nil)
         let terminator = tmuxTerminator
         let name = TmuxSessionWrapping.sessionName(for: sessionID)
-        Task.detached(priority: .utility) {
-            terminator.killSession(named: name, tmuxExecutable: tmuxExecutable)
-            // Retry once if the session survived the first kill — orphaned
-            // panes must not wait for the next cold `restoreSessions` reap.
-            if terminator.listSessions(tmuxExecutable: tmuxExecutable).contains(name) {
-                terminator.killSession(named: name, tmuxExecutable: tmuxExecutable)
+        let stop = Task {
+            // The outgoing client may still be about to execute new-session.
+            // Wait before killing the pane, and before starting a replacement.
+            let deadline = ContinuousClock.now + .seconds(4)
+            while client?.isRunning == true {
+                guard ContinuousClock.now < deadline else { return false }
+                try? await Task.sleep(for: .milliseconds(20))
             }
+            _ = await delivery?.result
+            guard let executable else { return true }
+            return await Task.detached(priority: .utility) {
+                if terminator.killSession(named: name, tmuxExecutable: executable) { return true }
+                return terminator.killSession(named: name, tmuxExecutable: executable)
+            }.value
         }
+        stopping[sessionID] = stop
+        let stopped = await stop.value
+        stopping[sessionID] = nil
+        return stopped
     }
 
     /// Stops the attached client and drops per-session bookkeeping, leaving

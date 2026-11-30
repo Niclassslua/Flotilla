@@ -189,7 +189,7 @@ struct GridView: View {
             onOpenSession: { openSession(session.id) },
             onShowChecks: { showChecks(session.id) },
             onDelete: { pendingDeletion = session },
-            onRestart: { store.restartSession(sessionID: session.id) },
+            onRestart: { Task { await store.restartSession(sessionID: session.id) } },
             onRevealInFinder: {
                 let path = session.worktree?.worktreePath ?? session.workingDirectory
                 NSWorkspace.shared.activateFileViewerSelecting([path])

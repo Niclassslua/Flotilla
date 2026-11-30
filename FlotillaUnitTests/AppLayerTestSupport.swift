@@ -117,13 +117,14 @@ final class MockTmuxSessionTerminator: TmuxSessionTerminating, @unchecked Sendab
     /// When > 0, the next N kills leave the session listed (simulates a racy fail).
     var survivingKillCount = 0
 
-    func killSession(named name: String, tmuxExecutable: URL) {
+    func killSession(named name: String, tmuxExecutable: URL) -> Bool {
         killedSessions.append(name)
         if survivingKillCount > 0 {
             survivingKillCount -= 1
-            return
+            return false
         }
         stubbedSessions.removeAll { $0 == name }
+        return true
     }
 
     func listSessions(tmuxExecutable: URL) -> [String] {

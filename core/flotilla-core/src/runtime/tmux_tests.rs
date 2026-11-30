@@ -9,6 +9,60 @@ use uuid::Uuid;
 use super::tmux::*;
 use crate::runtime::locate_executable;
 
+struct ServerCleanup<'a> {
+    tmux: &'a str,
+    config: &'a TmuxConfig,
+}
+
+impl Drop for ServerCleanup<'_> {
+    fn drop(&mut self) {
+        let _ = run_tmux(self.tmux, self.config, &["kill-server"], None, 2_000, None);
+    }
+}
+
+struct TempCleanup(PathBuf);
+
+impl Drop for TempCleanup {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+#[test]
+fn concurrent_supervisor_starts_share_one_owned_server() {
+    struct Cleanup(std::sync::Arc<TmuxSupervisor>, PathBuf);
+    impl Drop for Cleanup {
+        fn drop(&mut self) {
+            self.0.shutdown();
+            let _ = fs::remove_dir_all(&self.1);
+        }
+    }
+    let Some(tmux) = locate_executable("tmux".into(), None, None, vec![]) else { return; };
+    let tmp = PathBuf::from(format!("/tmp/fl-tmux-{}", &Uuid::new_v4().simple().to_string()[..8]));
+    fs::create_dir_all(&tmp).unwrap();
+    let config = TmuxConfig {
+        socket_name: "concurrent".into(),
+        support_dir: tmp.join("support").to_string_lossy().into_owned(),
+        lifetime: TmuxServerLifetime::OwnedChild,
+        fallback_if_unavailable: false,
+        tmux_tmp_dir: Some(tmp.to_string_lossy().into_owned()),
+    };
+    let supervisor = std::sync::Arc::new(TmuxSupervisor::new(config.clone()));
+    let _cleanup = Cleanup(supervisor.clone(), tmp.clone());
+    let barrier = std::sync::Arc::new(std::sync::Barrier::new(8));
+    let threads: Vec<_> = (0..8).map(|_| {
+        let (supervisor, barrier, tmux) = (supervisor.clone(), barrier.clone(), tmux.clone());
+        std::thread::spawn(move || { barrier.wait(); supervisor.ensure_running(tmux).status })
+    }).collect();
+    let statuses: Vec<_> = threads.into_iter().map(|t| t.join().unwrap()).collect();
+    let pid = tmux_server_pid(tmux.clone(), config.clone());
+    supervisor.shutdown();
+    let stopped = tmux_server_pid(tmux, config).is_none();
+    assert!(statuses.iter().all(|s| *s == TmuxEnsureStatus::RunningUnderFlotilla));
+    assert!(pid.is_some());
+    assert!(stopped, "the owned server must stop after concurrent starts");
+}
+
 fn fixtures_path() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../FlotillaUnitTests/RuntimeFixtures/tmux-matrix.json")
 }
@@ -142,6 +196,8 @@ fn supervisor_manages_owned_child_and_daemon_lifetimes() {
         fallback_if_unavailable: false,
         tmux_tmp_dir: Some(tmp.to_string_lossy().into_owned()),
     };
+    let _temp = TempCleanup(tmp.clone());
+    let _owned_cleanup = ServerCleanup { tmux: &tmux, config: &owned_cfg };
     let sup = TmuxSupervisor::new(owned_cfg.clone());
     let res = sup.ensure_running(tmux.clone());
     assert_eq!(res.status, TmuxEnsureStatus::RunningUnderFlotilla);
@@ -150,7 +206,7 @@ fn supervisor_manages_owned_child_and_daemon_lifetimes() {
     assert_eq!(parent_pid(pid), Some(std::process::id() as i32));
     sup.shutdown();
     std::thread::sleep(Duration::from_millis(100));
-    assert_eq!(tmux_server_pid(tmux.clone(), owned_cfg), None);
+    assert_eq!(tmux_server_pid(tmux.clone(), owned_cfg.clone()), None);
 
     // Daemon mode (Linux)
     let daemon_cfg = TmuxConfig {
@@ -160,6 +216,7 @@ fn supervisor_manages_owned_child_and_daemon_lifetimes() {
         fallback_if_unavailable: false,
         tmux_tmp_dir: Some(tmp.to_string_lossy().into_owned()),
     };
+    let _daemon_cleanup = ServerCleanup { tmux: &tmux, config: &daemon_cfg };
     let sup_daemon = TmuxSupervisor::new(daemon_cfg.clone());
     let res = sup_daemon.ensure_running(tmux.clone());
     assert_eq!(res.status, TmuxEnsureStatus::RunningUnderFlotilla);
@@ -180,20 +237,17 @@ fn supervisor_manages_owned_child_and_daemon_lifetimes() {
         fallback_if_unavailable: false,
         tmux_tmp_dir: Some(tmp.to_string_lossy().into_owned()),
     };
-    let _ = super::tmux::run_tmux(&tmux, &orphan_cfg, &["new-session", "-d", "-s", "o", "sleep", "20"], None, 2_000, None);
-    if let Some(orphan_pid) = tmux_server_pid(tmux.clone(), orphan_cfg.clone()) {
-        if parent_pid(orphan_pid) != Some(std::process::id() as i32) {
-            let sup_orphan = TmuxSupervisor::new(orphan_cfg.clone());
-            let res = sup_orphan.ensure_running(tmux.clone());
-            assert_eq!(res.status, TmuxEnsureStatus::ReusingOrphanedServer);
-            assert!(res.orphan_warning.is_some());
-            sup_orphan.shutdown();
-            assert_eq!(tmux_server_pid(tmux.clone(), orphan_cfg.clone()), Some(orphan_pid));
-        }
-        let _ = super::tmux::run_tmux(&tmux, &orphan_cfg, &["kill-server"], None, 2_000, None);
-    }
-
-    let _ = fs::remove_dir_all(&tmp);
+    let _orphan_cleanup = ServerCleanup { tmux: &tmux, config: &orphan_cfg };
+    let launch = run_tmux(&tmux, &orphan_cfg, &["new-session", "-d", "-s", "o", "sleep", "20"], None, 2_000, None).unwrap();
+    assert_eq!(launch.exit_code, 0, "{}", launch.stderr);
+    let orphan_pid = tmux_server_pid(tmux.clone(), orphan_cfg.clone()).expect("daemon server PID");
+    assert_ne!(parent_pid(orphan_pid), Some(std::process::id() as i32));
+    let sup_orphan = TmuxSupervisor::new(orphan_cfg.clone());
+    let res = sup_orphan.ensure_running(tmux.clone());
+    assert_eq!(res.status, TmuxEnsureStatus::ReusingOrphanedServer);
+    assert!(res.orphan_warning.is_some());
+    sup_orphan.shutdown();
+    assert_eq!(tmux_server_pid(tmux.clone(), orphan_cfg.clone()), Some(orphan_pid));
 }
 
 #[test]
@@ -202,6 +256,7 @@ fn real_tmux_session_wrap_goal_delivery_capture_and_dead_pane() {
     let short_id = &Uuid::new_v4().simple().to_string()[..8];
     let tmp = PathBuf::from(format!("/tmp/flt-r-{short_id}"));
     fs::create_dir_all(&tmp).unwrap();
+    let _temp = TempCleanup(tmp.clone());
     let cfg = TmuxConfig {
         socket_name: format!("real-{short_id}"),
         support_dir: tmp.join("sup").to_string_lossy().into_owned(),
@@ -209,6 +264,7 @@ fn real_tmux_session_wrap_goal_delivery_capture_and_dead_pane() {
         fallback_if_unavailable: false,
         tmux_tmp_dir: Some(tmp.to_string_lossy().into_owned()),
     };
+    let _server = ServerCleanup { tmux: &tmux, config: &cfg };
     let sup = TmuxSupervisor::new(cfg.clone());
     assert_eq!(sup.ensure_running(tmux.clone()).status, TmuxEnsureStatus::RunningUnderFlotilla);
 
@@ -241,12 +297,20 @@ fn real_tmux_session_wrap_goal_delivery_capture_and_dead_pane() {
     start_args.extend(plan.arguments[sep + 1..].iter().map(String::as_str));
     let out = super::tmux::run_tmux(&tmux, &cfg, &start_args, None, 2_000, None).unwrap();
     assert_eq!(out.exit_code, 0);
+    // A warm server ignores -f, so apply options the way the app does before the pane can exit.
+    tmux_set_global_options(tmux.clone(), cfg.clone());
     assert!(tmux_list_sessions(tmux.clone(), cfg.clone()).contains(&sname));
 
     tmux_deliver_goal(tmux.clone(), cfg.clone(), sname.clone(), "hello-agent".into(), None).unwrap();
-    std::thread::sleep(Duration::from_millis(150));
-    let cap = tmux_capture_pane(tmux.clone(), cfg.clone(), sname.clone()).unwrap();
-    assert!(cap.contains("GOT:hello-agent"), "captured pane:\n{cap}");
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        let pane = tmux_capture_pane(tmux.clone(), cfg.clone(), sname.clone()).unwrap_or_default();
+        if pane.contains("GOT:hello-agent") { break; }
+        assert!(Instant::now() < deadline, "captured pane:\n{pane}");
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    let option = run_tmux(&tmux, &cfg, &["show-options", "-gwv", "remain-on-exit"], None, 2_000, None).unwrap();
+    assert_eq!(option.stdout.trim(), "on", "{}", option.stderr);
 
     tmux_deliver_goal(tmux.clone(), cfg.clone(), sname.clone(), "quit".into(), None).unwrap();
     let deadline = Instant::now() + Duration::from_secs(3);
@@ -256,10 +320,15 @@ fn real_tmux_session_wrap_goal_delivery_capture_and_dead_pane() {
         if dead.is_some() { break; }
         std::thread::sleep(Duration::from_millis(50));
     }
-    assert_eq!(dead, Some(TmuxPaneExit::Status { code: 42 }));
+    let expected = Some(TmuxPaneExit::Status { code: 42 });
+    if dead != expected {
+        let details = run_tmux(&tmux, &cfg, &["display-message", "-p", "-t", &sname,
+            "#{pane_dead} #{pane_dead_status} #{pane_dead_signal}"], None, 2_000, None);
+        let pane = tmux_capture_pane(tmux.clone(), cfg.clone(), sname.clone());
+        panic!("expected {expected:?}, got {dead:?}; tmux probe: {details:?}; pane: {pane:?}");
+    }
 
     tmux_kill_session(tmux.clone(), cfg.clone(), sname.clone());
-    assert!(!tmux_list_sessions(tmux.clone(), cfg).contains(&sname));
+    assert!(!tmux_list_sessions(tmux.clone(), cfg.clone()).contains(&sname));
     sup.shutdown();
-    let _ = fs::remove_dir_all(&tmp);
 }

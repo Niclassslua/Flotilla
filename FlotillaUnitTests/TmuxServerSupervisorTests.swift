@@ -13,7 +13,7 @@ final class TmuxServerSupervisorTests: XCTestCase {
         tmuxURL = URL(fileURLWithPath: found)
     }
 
-    func testEnsureRunningStartsNonDaemonChild() throws {
+    func testEnsureRunningStartsNonDaemonChild() async throws {
         killServer()
         waitUntilServerGone()
 
@@ -24,7 +24,7 @@ final class TmuxServerSupervisorTests: XCTestCase {
             killServer()
         }
 
-        let status = supervisor.ensureRunning(tmuxExecutable: tmuxURL)
+        let status = await supervisor.ensureRunning(tmuxExecutable: tmuxURL)
         XCTAssertEqual(status, .runningUnderFlotilla)
         XCTAssertNil(supervisor.orphanWarning)
 
@@ -33,7 +33,7 @@ final class TmuxServerSupervisorTests: XCTestCase {
         XCTAssertEqual(ppid, getpid(), "tmux -D must stay a child of Flotilla for TCC attribution")
     }
 
-    func testOrphanedDaemonIsReusedNotKilled() throws {
+    func testOrphanedDaemonIsReusedNotKilled() async throws {
         // Clear any -D server left by a sibling test on the shared XCTest socket.
         killServer()
         waitUntilServerGone()
@@ -62,7 +62,7 @@ final class TmuxServerSupervisorTests: XCTestCase {
         }
 
         let supervisor = TmuxServerSupervisor()
-        let status = supervisor.ensureRunning(tmuxExecutable: tmuxURL)
+        let status = await supervisor.ensureRunning(tmuxExecutable: tmuxURL)
         XCTAssertEqual(status, .reusingOrphanedServer)
         XCTAssertNotNil(supervisor.orphanWarning)
         XCTAssertEqual(

@@ -12,21 +12,22 @@ final class RecordingProcessStarter: SessionProcessStarting {
     enum Call: Equatable {
         case start(UUID, deliverGoal: Bool)
         case terminate(UUID)
-        case killServerSide(UUID)
     }
 
     private(set) var calls: [Call] = []
     private(set) var startedSessions: [Session] = []
     var startError: Error?
 
-    func startSession(_ session: Session, deliverGoal: Bool) throws {
+    func startSession(_ session: Session, deliverGoal: Bool) async throws {
         calls.append(.start(session.id, deliverGoal: deliverGoal))
         startedSessions.append(session)
         if let startError { throw startError }
     }
 
-    func terminate(sessionID: UUID) { calls.append(.terminate(sessionID)) }
-    func killServerSideSession(sessionID: UUID) { calls.append(.killServerSide(sessionID)) }
+    func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool {
+        calls.append(.terminate(sessionID))
+        return true
+    }
 }
 
 /// Stands in for a `.discoverable` agent whose id has not been pinned yet: it
@@ -230,7 +231,6 @@ final class HandoffServiceTests: XCTestCase {
         // the write (asserted separately) and before start.
         XCTAssertEqual(starter.calls, [
             .terminate(subject.id),
-            .killServerSide(subject.id),
             .start(subject.id, deliverGoal: false)
         ])
         XCTAssertEqual(starter.startedSessions.last?.agent, .codexCLI)
