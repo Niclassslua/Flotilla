@@ -188,6 +188,7 @@ Progress (2026-11-30):
 
 First slice: AgentKit, planned in [rust-core-agents.md](rust-core-agents.md) (port plus cleanup of launch, model and discovery logic).
 Second slice: runner, git, worktrees and tmux control, planned in [rust-core-runtime.md](rust-core-runtime.md).
+Third slice: hooks, store, settings and session orchestration, planned in [rust-core-sessions.md](rust-core-sessions.md).
 
 - Session orchestration and restoration, git/gh runner, worktree creation, agent launch plans, hook configuration and receiver, tmux wrapper and supervisor, PTY streams, metadata and scrollback. Implement the snapshot, command and event contracts needed by both UIs.
 - `store`: implement and test the migration and settings compatibility requirements above. Keep exactly one writer during transition; Rust-only migrations begin only after rollback and downgrade behavior is established.
