@@ -138,7 +138,7 @@ struct FlotillaApp: App {
             Task { @MainActor in
                 let fixtureSessions = await FleetFixtureLoader.loadFixture()
                 for session in fixtureSessions {
-                    try? await appStore.repository.createSession(session)
+                    try? await appStore.repository.save(session)
                 }
                 _ = appStore.reload()
             }

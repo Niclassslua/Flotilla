@@ -2,6 +2,7 @@ import Foundation
 import SessionKit
 import GitKit
 import Observation
+import SwiftUI
 
 // MARK: - Type Aliases & Models
 
@@ -101,7 +102,7 @@ public struct RustStatusPresentation: Sendable {
 }
 
 /// Diff statistics from Rust core (superset of GitDiffStat for future expansion).
-public struct DiffStat: Sendable {
+public struct RustDiffStat: Sendable {
     public let files: Int
     public let additions: Int
     public let deletions: Int
@@ -314,7 +315,7 @@ public final class RustStatusService: Sendable {
     public func present(
         status: SessionStatus?,
         waitingReason: SessionWaitingReason?
-    ) async -> StatusPresentation {
+    ) async -> RustStatusPresentation {
         do {
             let result = computePresentation(status: status, waitingReason: waitingReason)
             logger("statusPresentation: \(status?.rawValue ?? "nil") → \(result.label)")
@@ -330,10 +331,10 @@ public final class RustStatusService: Sendable {
     private func computePresentation(
         status: SessionStatus?,
         waitingReason: SessionWaitingReason?
-    ) -> StatusPresentation {
+    ) -> RustStatusPresentation {
         switch status {
         case .working:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Working",
                 glyph: "bolt.fill",
                 color: (r: 255, g: 190, b: 76),
@@ -355,7 +356,7 @@ public final class RustStatusService: Sendable {
                 waitLabel = "Waiting"
             }
 
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Waiting",
                 glyph: "hand.raised.fill",
                 color: (r: 255, g: 159, b: 68),
@@ -364,7 +365,7 @@ public final class RustStatusService: Sendable {
             )
 
         case .readyForReview:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Ready for Review",
                 glyph: "checkmark.circle.fill",
                 color: (r: 76, g: 196, b: 100),
@@ -372,7 +373,7 @@ public final class RustStatusService: Sendable {
             )
 
         case .crashed:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Crashed",
                 glyph: "exclamationmark.octagon.fill",
                 color: (r: 255, g: 118, b: 118),
@@ -380,7 +381,7 @@ public final class RustStatusService: Sendable {
             )
 
         case nil:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Starting",
                 glyph: "ellipsis",
                 color: (r: 142, g: 142, b: 147),
@@ -389,8 +390,8 @@ public final class RustStatusService: Sendable {
         }
     }
 
-    private func makeNeutralFallback() -> StatusPresentation {
-        StatusPresentation(
+    private func makeNeutralFallback() -> RustStatusPresentation {
+        RustStatusPresentation(
             label: "Unknown",
             glyph: "questionmark.circle",
             color: (r: 142, g: 142, b: 147),
@@ -423,11 +424,11 @@ public final class RustDiffStatService: Sendable {
     public func polledStat(
         sessionId: UUID,
         repoPath: String
-    ) async -> DiffStat {
+    ) async -> RustDiffStat {
         // ponytail: stub until Rust core provides poll_diff_stat().
         // Upgrade path: integrate with rust-core/src/lib.rs when available.
         logger("polledStat: \(sessionId.uuidString) at \(repoPath) (stubbed)")
-        return DiffStat(files: 0, additions: 0, deletions: 0)
+        return RustDiffStat(files: 0, additions: 0, deletions: 0)
     }
 }
 
@@ -435,7 +436,7 @@ public final class RustDiffStatService: Sendable {
 
 // MARK: - StatusPresentation Static Helpers
 
-extension StatusPresentation {
+extension RustStatusPresentation {
     /// Computes the display color for a session status.
     /// Calls `RustStatusService` for consistent presentation logic.
     static func color(for status: SessionStatus?) -> Color {
@@ -460,12 +461,11 @@ extension StatusPresentation {
     private static func computeStaticPresentation(
         status: SessionStatus?,
         waitingReason: SessionWaitingReason?
-    ) -> StatusPresentation {
-        let service = RustStatusService()
-        // This is synchronous locally; a future Rust integration will call the bridge
+    ) -> RustStatusPresentation {
+        // Compute presentation without async/MainActor isolation; static helper for extension methods
         switch status {
         case .working:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Working",
                 glyph: "bolt.fill",
                 color: (r: 255, g: 190, b: 76),
@@ -487,7 +487,7 @@ extension StatusPresentation {
                 waitLabel = "Waiting"
             }
 
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Waiting",
                 glyph: "hand.raised.fill",
                 color: (r: 255, g: 159, b: 68),
@@ -496,7 +496,7 @@ extension StatusPresentation {
             )
 
         case .readyForReview:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Ready for Review",
                 glyph: "checkmark.circle.fill",
                 color: (r: 76, g: 196, b: 100),
@@ -504,7 +504,7 @@ extension StatusPresentation {
             )
 
         case .crashed:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Crashed",
                 glyph: "exclamationmark.octagon.fill",
                 color: (r: 255, g: 118, b: 118),
@@ -512,7 +512,7 @@ extension StatusPresentation {
             )
 
         case nil:
-            return StatusPresentation(
+            return RustStatusPresentation(
                 label: "Starting",
                 glyph: "ellipsis",
                 color: (r: 142, g: 142, b: 147),
@@ -526,17 +526,17 @@ extension StatusPresentation {
 
 extension AppStore {
     /// Convenience property for accessing Rust fleet service.
-    nonisolated var rustFleetService: RustFleetService {
+    var rustFleetService: RustFleetService {
         RustFleetService()
     }
 
     /// Convenience property for accessing Rust status service.
-    nonisolated var rustStatusService: RustStatusService {
+    var rustStatusService: RustStatusService {
         RustStatusService()
     }
 
     /// Convenience property for accessing Rust diff stat service.
-    nonisolated var rustDiffStatService: RustDiffStatService {
+    var rustDiffStatService: RustDiffStatService {
         RustDiffStatService()
     }
 }
