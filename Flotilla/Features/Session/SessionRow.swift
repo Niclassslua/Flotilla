@@ -170,8 +170,14 @@ struct SessionRow: View {
             ForEach(StatusPresentation.attentionOrder, id: \.self) { status in
                 Text(StatusPresentation.label(for: status)).hidden()
             }
-            Text(StatusPresentation.label(for: session.status, waitingReason: session.waitingReason))
-                .foregroundStyle(statusColor)
+            if session.isUnreadable {
+                Text("Unreadable")
+                    .foregroundStyle(.secondary)
+                    .help(session.unreadableReason ?? "Session row requires a newer version of Flotilla")
+            } else {
+                Text(StatusPresentation.label(for: session.status, waitingReason: session.waitingReason))
+                    .foregroundStyle(statusColor)
+            }
         }
         .font(.caption2.weight(.semibold))
         .fixedSize()

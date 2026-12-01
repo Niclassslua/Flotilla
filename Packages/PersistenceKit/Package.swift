@@ -1,23 +1,20 @@
-// swift-tools-version: 6.0
+// swift-tools-version: 6.2
 import PackageDescription
 
 let package = Package(
     name: "PersistenceKit",
-    platforms: [.macOS(.v15)],
+    platforms: [.macOS(.v26)],
     products: [
         .library(name: "PersistenceKit", targets: ["PersistenceKit"])
     ],
     dependencies: [
         .package(path: "../SessionKit"),
-        .package(url: "https://github.com/groue/GRDB.swift.git", from: "6.29.0")
+        .package(path: "../FlotillaCore"),
     ],
     targets: [
         .target(
             name: "PersistenceKit",
-            dependencies: [
-                "SessionKit",
-                .product(name: "GRDB", package: "GRDB.swift")
-            ]
+            dependencies: ["SessionKit", "FlotillaCore"]
         )
     ]
 )

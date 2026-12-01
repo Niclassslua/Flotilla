@@ -29,55 +29,6 @@ final class ProjectIconTests: XCTestCase {
         XCTAssertEqual(customIcon, decodedCustom)
     }
 
-    func testProjectRecordConversion() throws {
-        let root = URL(fileURLWithPath: "/Users/dev/TestProject")
-
-        // 1. Symbol with Accent Color
-        let symbolProject = Project(name: "SymbolProj", rootPath: root, icon: .symbol(name: "star.fill"), accentColor: "#6366F1")
-        let symbolRecord = ProjectRecord(project: symbolProject)
-        XCTAssertEqual(symbolRecord.iconType, "symbol")
-        XCTAssertEqual(symbolRecord.iconValue, "star.fill")
-        XCTAssertNil(symbolRecord.iconData)
-        XCTAssertEqual(symbolRecord.accentColor, "#6366F1")
-        let symbolRestored = try symbolRecord.toDomain()
-        XCTAssertEqual(symbolRestored.icon, ProjectIcon.symbol(name: "star.fill"))
-        XCTAssertEqual(symbolRestored.accentColor, "#6366F1")
-
-        // 2. Emoji
-        let emojiProject = Project(name: "EmojiProj", rootPath: root, icon: .emoji("⚡"))
-        let emojiRecord = ProjectRecord(project: emojiProject)
-        XCTAssertEqual(emojiRecord.iconType, "emoji")
-        XCTAssertEqual(emojiRecord.iconValue, "⚡")
-        XCTAssertNil(emojiRecord.iconData)
-        XCTAssertNil(emojiRecord.accentColor)
-        let emojiRestored = try emojiRecord.toDomain()
-        XCTAssertEqual(emojiRestored.icon, ProjectIcon.emoji("⚡"))
-        XCTAssertNil(emojiRestored.accentColor)
-
-        // 3. Custom
-        let rawData = Data([1, 2, 3, 4, 5])
-        let customProject = Project(name: "CustomProj", rootPath: root, icon: .custom(data: rawData), accentColor: "#10B981")
-        let customRecord = ProjectRecord(project: customProject)
-        XCTAssertEqual(customRecord.iconType, "custom")
-        XCTAssertNil(customRecord.iconValue)
-        XCTAssertEqual(customRecord.iconData, rawData)
-        XCTAssertEqual(customRecord.accentColor, "#10B981")
-        let customRestored = try customRecord.toDomain()
-        XCTAssertEqual(customRestored.icon, ProjectIcon.custom(data: rawData))
-        XCTAssertEqual(customRestored.accentColor, "#10B981")
-
-        // 4. Nil
-        let nilProject = Project(name: "NilProj", rootPath: root, icon: nil)
-        let nilRecord = ProjectRecord(project: nilProject)
-        XCTAssertNil(nilRecord.iconType)
-        XCTAssertNil(nilRecord.iconValue)
-        XCTAssertNil(nilRecord.iconData)
-        XCTAssertNil(nilRecord.accentColor)
-        let nilRestored = try nilRecord.toDomain()
-        XCTAssertNil(nilRestored.icon)
-        XCTAssertNil(nilRestored.accentColor)
-    }
-
     func testGRDBSessionRepositoryMigrationV16V17AndPersistence() throws {
         let repo = try GRDBSessionRepository()
         let root = URL(fileURLWithPath: "/Users/dev/PersistenceProject")

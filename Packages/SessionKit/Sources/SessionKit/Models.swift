@@ -433,6 +433,17 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
     public var terminalScrollback: Data
     public var createdAt: Date
     public var lastActiveAt: Date
+    /// `true` when loaded from a row carrying an unknown status/agent/field
+    /// from a newer build, so startup keeps its ID out of orphan tmux reap.
+    public var isUnreadable: Bool = false
+    public var unreadableReason: String? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, goal, agent, model, effort, projectID, workingDirectory, worktree
+        case status, waitingReason, statusChangedAt, kanbanColumnID, workflowStage
+        case startingMode, agentSessionID, nativeTranscriptPath, pendingHandoff
+        case linkedIssue, terminalScrollback, createdAt, lastActiveAt
+    }
 
     public init(
         id: UUID = UUID(),
@@ -456,7 +467,9 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
         linkedIssue: IssueLink? = nil,
         terminalScrollback: Data = Data(),
         createdAt: Date = Date(),
-        lastActiveAt: Date = Date()
+        lastActiveAt: Date = Date(),
+        isUnreadable: Bool = false,
+        unreadableReason: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -480,5 +493,7 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
         self.terminalScrollback = terminalScrollback
         self.createdAt = createdAt
         self.lastActiveAt = lastActiveAt
+        self.isUnreadable = isUnreadable
+        self.unreadableReason = unreadableReason
     }
 }

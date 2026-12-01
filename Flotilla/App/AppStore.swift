@@ -275,6 +275,7 @@ final class AppStore {
         for id in initialSessionIDs {
             guard !Task.isCancelled else { return }
             guard let session = sessions.first(where: { $0.id == id }),
+                  !session.isUnreadable,
                   Self.shouldAutoRestore(session.status),
                   processManager.process(for: id) == nil,
                   lifecycleOperations.insert(id).inserted else { continue }

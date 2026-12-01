@@ -4,19 +4,22 @@ import SessionKit
 @testable import PersistenceKit
 
 /// Migrating a *fresh* database proves only that the final schema is reachable
-/// from nothing. It cannot catch a migration that was edited after it had
-/// already run somewhere: the migrator records each migration by name and skips
-/// what it has seen, so the edit reaches new installs and no existing one.
-///
-/// That is exactly how `handoffSourceSessionID` went missing — added to v8
-/// after v8 had run, so every new database looked correct while the developer's
-/// own failed on insert. These tests step a database part of the way and then
-/// forward, which is the only shape that catches it.
+/// from nothing. These tests step a database part of the way through the Rust
+/// `CoreSessionStore` migrations and then forward.
 final class MigrationUpgradePathTests: XCTestCase {
+    private func makeTempDB(_ name: String) -> (dir: URL, path: URL) {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("flotilla-mig-\(name)-\(UUID().uuidString)", isDirectory: true)
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return (dir, dir.appendingPathComponent("state.sqlite"))
+    }
+
     func testAttributionUpgradePreservesPromptCommitsAndLinks() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
-        try migrator.migrate(queue, upTo: "v12_addCommitAttribution")
+        let (dir, dbPath) = makeTempDB("attr")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v12_addCommitAttribution")
+        let queue = try DatabaseQueue(path: dbPath.path)
         try queue.write { db in
             try db.execute(sql: """
                 INSERT INTO attribution_session
@@ -28,12 +31,12 @@ final class MigrationUpgradePathTests: XCTestCase {
                 INSERT INTO attributed_commit_link VALUES ('commit', 'sha', 'recorded', '2026-09-11');
                 """)
         }
-        try migrator.migrate(queue)
+
+        try GRDBSessionRepository.migrateDatabase(at: dbPath)
         try queue.write { db in
             XCTAssertEqual(try String.fetchOne(db, sql: "SELECT prompt FROM attribution_session"), "Original prompt")
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM attributed_commit"), 1)
             XCTAssertEqual(try Int.fetchOne(db, sql: "SELECT COUNT(*) FROM attributed_commit_link"), 1)
-            // The upgraded key permits this same session in another repository.
             try db.execute(sql: """
                 INSERT INTO attribution_session
                 (sessionID, repositoryKey, agent, title, prompt, createdAt)
@@ -47,14 +50,12 @@ final class MigrationUpgradePathTests: XCTestCase {
         Set(try db.columns(in: table).map(\.name))
     }
 
-    /// Every column `SessionRecord` writes must exist after a full migration.
-    /// Written from the record's own insert statement rather than a hand-kept
-    /// list, so a future column cannot be added to one and forgotten in the
-    /// other.
     func testFullyMigratedSchemaCarriesEveryHandoffColumn() throws {
-        let queue = try DatabaseQueue()
-        try GRDBSessionRepository.migrator.migrate(queue)
+        let (dir, dbPath) = makeTempDB("handoff-cols")
+        defer { try? FileManager.default.removeItem(at: dir) }
+        try GRDBSessionRepository.migrateDatabase(at: dbPath)
 
+        let queue = try DatabaseQueue(path: dbPath.path)
         try queue.read { db in
             let columns = try self.columns(of: "session", in: db)
             for expected in [
@@ -71,75 +72,66 @@ final class MigrationUpgradePathTests: XCTestCase {
         }
     }
 
-    /// A database that stopped at v8 — the state every install that ran the
-    /// original v8 is in — must reach the current schema by migrating forward.
     func testADatabaseStoppedAtV8UpgradesToTheCurrentSchema() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
+        let (dir, dbPath) = makeTempDB("v8")
+        defer { try? FileManager.default.removeItem(at: dir) }
 
-        try migrator.migrate(queue, upTo: "v8_addHandoffOwnership")
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v8_addHandoffOwnership")
+        try DatabaseQueue(path: dbPath.path).read { db in
             let columns = try self.columns(of: "session", in: db)
             XCTAssertTrue(columns.contains("handoffSourceAgent"), "v8 should have landed")
-            XCTAssertFalse(
-                columns.contains("handoffSourceSessionID"),
-                "if v8 already adds this, the column has been folded back into an applied migration"
-            )
+            XCTAssertFalse(columns.contains("handoffSourceSessionID"))
         }
 
-        try migrator.migrate(queue)
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath)
+        try DatabaseQueue(path: dbPath.path).read { db in
             XCTAssertTrue(try self.columns(of: "session", in: db).contains("handoffSourceSessionID"))
         }
     }
 
-    /// Same shape as the v8 case, one migration later: a database that stopped
-    /// at v9 must still reach the current schema.
     func testADatabaseStoppedAtV9UpgradesToTheCurrentSchema() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
+        let (dir, dbPath) = makeTempDB("v9")
+        defer { try? FileManager.default.removeItem(at: dir) }
 
-        try migrator.migrate(queue, upTo: "v9_addHandoffSourceSessionID")
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v9_addHandoffSourceSessionID")
+        try DatabaseQueue(path: dbPath.path).read { db in
             let columns = try self.columns(of: "session", in: db)
             XCTAssertTrue(columns.contains("handoffSourceSessionID"))
-            XCTAssertFalse(
-                columns.contains("handoffSourceModel"),
-                "if v9 already adds this, a column has been folded back into an applied migration"
-            )
+            XCTAssertFalse(columns.contains("handoffSourceModel"))
         }
 
-        try migrator.migrate(queue)
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath)
+        try DatabaseQueue(path: dbPath.path).read { db in
             let columns = try self.columns(of: "session", in: db)
             XCTAssertTrue(columns.contains("handoffSourceModel"))
             XCTAssertTrue(columns.contains("handoffSourceEffort"))
         }
     }
 
-    /// The end state must be identical whether a database arrived in one step
-    /// or in two — otherwise an upgraded install and a fresh one diverge.
     func testUpgradedAndFreshDatabasesEndWithTheSameSchema() throws {
-        let stepwise = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
-        try migrator.migrate(stepwise, upTo: "v8_addHandoffOwnership")
-        try migrator.migrate(stepwise)
+        let (dir1, stepwisePath) = makeTempDB("stepwise")
+        let (dir2, freshPath) = makeTempDB("fresh")
+        defer {
+            try? FileManager.default.removeItem(at: dir1)
+            try? FileManager.default.removeItem(at: dir2)
+        }
 
-        let fresh = try DatabaseQueue()
-        try migrator.migrate(fresh)
+        try GRDBSessionRepository.migrateDatabase(at: stepwisePath, upTo: "v8_addHandoffOwnership")
+        try GRDBSessionRepository.migrateDatabase(at: stepwisePath)
+        try GRDBSessionRepository.migrateDatabase(at: freshPath)
 
-        let stepwiseColumns = try stepwise.read { try self.columns(of: "session", in: $0) }
-        let freshColumns = try fresh.read { try self.columns(of: "session", in: $0) }
-        XCTAssertEqual(stepwiseColumns, freshColumns)
+        let stepwiseCols = try DatabaseQueue(path: stepwisePath.path).read { try self.columns(of: "session", in: $0) }
+        let freshCols = try DatabaseQueue(path: freshPath.path).read { try self.columns(of: "session", in: $0) }
+        XCTAssertEqual(stepwiseCols, freshCols)
     }
 
-    /// Sessions saved before issue links existed must still load, and new ones
-    /// must keep their link across a save and read.
     func testV17DatabaseUpgradesAndCarriesIssueLinks() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
-        try migrator.migrate(queue, upTo: "v17_addProjectAccentColor")
+        let (dir, dbPath) = makeTempDB("v17")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v17_addProjectAccentColor")
         let old = Session(title: "Before issues", goal: "", agent: .claudeCode, projectID: nil, workingDirectory: URL(fileURLWithPath: "/tmp"))
+        let queue = try DatabaseQueue(path: dbPath.path)
         try queue.write { db in
             try db.execute(
                 sql: "INSERT INTO session (id, title, goal, agent, workingDirectory, status, terminalScrollback, createdAt, lastActiveAt) VALUES (?, ?, '', 'claudeCode', '/tmp', '', x'', ?, ?)",
@@ -147,25 +139,23 @@ final class MigrationUpgradePathTests: XCTestCase {
             )
         }
 
-        try migrator.migrate(queue)
-
+        let repo = try GRDBSessionRepository(path: dbPath)
         let link = IssueLink(number: 7, title: "Fix it", url: URL(string: "https://github.com/acme/app/issues/7")!)
         let linked = Session(title: "#7 Fix it", goal: "", agent: .codexCLI, projectID: nil, workingDirectory: URL(fileURLWithPath: "/tmp"), linkedIssue: link)
-        try queue.write { db in try SessionRecord(session: linked).insert(db) }
+        try repo.save(linked)
 
-        let restored = try queue.read { db in try SessionRecord.fetchAll(db).map { try $0.toDomain() } }
+        let (_, restored) = try repo.loadAll()
         XCTAssertNil(restored.first { $0.id == old.id }?.linkedIssue)
         XCTAssertEqual(restored.first { $0.id == old.id }?.title, "Before issues")
         XCTAssertEqual(restored.first { $0.id == linked.id }?.linkedIssue, link)
     }
 
-    /// The failure as the user met it: saving a session against a database that
-    /// only reached v8 must work once it is migrated forward.
     func testSavingASessionSucceedsAfterUpgradingFromV8() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
-        try migrator.migrate(queue, upTo: "v8_addHandoffOwnership")
-        try migrator.migrate(queue)
+        let (dir, dbPath) = makeTempDB("save-v8")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v8_addHandoffOwnership")
+        let repo = try GRDBSessionRepository(path: dbPath)
 
         let session = Session(
             title: "Upgraded",
@@ -175,12 +165,10 @@ final class MigrationUpgradePathTests: XCTestCase {
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: nil
         )
-        try queue.write { db in
-            try SessionRecord(session: session).insert(db)
-        }
+        try repo.save(session)
 
-        let restored = try queue.read { db in try SessionRecord.fetchAll(db) }
+        let (_, restored) = try repo.loadAll()
         XCTAssertEqual(restored.count, 1)
-        XCTAssertNil(restored.first?.handoffSourceSessionID)
+        XCTAssertNil(restored.first?.pendingHandoff)
     }
 }
