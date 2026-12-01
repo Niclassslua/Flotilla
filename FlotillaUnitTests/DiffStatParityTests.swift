@@ -16,8 +16,8 @@ final class DiffStatParityTests: XCTestCase {
         GitDiffStat(files: files, additions: additions, deletions: deletions)
     }
 
-    private func rustDiffStat(files: Int, additions: Int, deletions: Int) -> DiffStat {
-        DiffStat(files: files, additions: additions, deletions: deletions)
+    private func rustDiffStat(files: Int, additions: Int, deletions: Int) -> RustDiffStat {
+        RustDiffStat(files: files, additions: additions, deletions: deletions)
     }
 
     // MARK: - Conversion Tests
@@ -25,7 +25,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 1: Empty diff (no changes)
     func testEmptyDiffConversion() {
         let gitStat = gitDiffStat(files: 0, additions: 0, deletions: 0)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 0)
         XCTAssertEqual(rustStat.additions, 0)
@@ -35,7 +35,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 2: Single file, only additions
     func testSingleFileAdditionsOnly() {
         let gitStat = gitDiffStat(files: 1, additions: 50, deletions: 0)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 1)
         XCTAssertEqual(rustStat.additions, 50)
@@ -45,7 +45,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 3: Single file, only deletions
     func testSingleFileDeletionsOnly() {
         let gitStat = gitDiffStat(files: 1, additions: 0, deletions: 30)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 1)
         XCTAssertEqual(rustStat.additions, 0)
@@ -55,7 +55,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 4: Multiple files, balanced changes
     func testMultipleFilesBalanced() {
         let gitStat = gitDiffStat(files: 5, additions: 100, deletions: 100)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 5)
         XCTAssertEqual(rustStat.additions, 100)
@@ -65,7 +65,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 5: Many files, more additions than deletions
     func testManyFilesMoreAdditions() {
         let gitStat = gitDiffStat(files: 20, additions: 500, deletions: 150)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 20)
         XCTAssertEqual(rustStat.additions, 500)
@@ -75,7 +75,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 6: Large refactor (more deletions than additions)
     func testLargeRefactorMoreDeletions() {
         let gitStat = gitDiffStat(files: 15, additions: 200, deletions: 800)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 15)
         XCTAssertEqual(rustStat.additions, 200)
@@ -85,7 +85,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 7: Huge diff (feature branch)
     func testHugeDiff() {
         let gitStat = gitDiffStat(files: 100, additions: 5000, deletions: 2000)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 100)
         XCTAssertEqual(rustStat.additions, 5000)
@@ -95,7 +95,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 8: Minimal change (typo fix)
     func testMinimalChange() {
         let gitStat = gitDiffStat(files: 1, additions: 1, deletions: 1)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 1)
         XCTAssertEqual(rustStat.additions, 1)
@@ -105,7 +105,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 9: Medium diff (typical feature)
     func testMediumDiff() {
         let gitStat = gitDiffStat(files: 8, additions: 350, deletions: 120)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 8)
         XCTAssertEqual(rustStat.additions, 350)
@@ -115,7 +115,7 @@ final class DiffStatParityTests: XCTestCase {
     /// Test 10: Merge commit (high file count, moderate changes)
     func testMergeCommitDiff() {
         let gitStat = gitDiffStat(files: 50, additions: 1200, deletions: 1100)
-        let rustStat = DiffStat(from: gitStat)
+        let rustStat = RustDiffStat(from: gitStat)
 
         XCTAssertEqual(rustStat.files, 50)
         XCTAssertEqual(rustStat.additions, 1200)

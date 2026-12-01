@@ -29,13 +29,22 @@ final class StatusParityTests: XCTestCase {
     private func assertRGBEqual(
         _ lhs: (r: UInt8, g: UInt8, b: UInt8),
         _ rhs: (r: UInt8, g: UInt8, b: UInt8),
+        _ message: String = "",
         tolerance: Int = 3,
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
-        XCTAssertEqual(lhs.r, rhs.r, accuracy: tolerance, "Red mismatch", file: file, line: line)
-        XCTAssertEqual(lhs.g, rhs.g, accuracy: tolerance, "Green mismatch", file: file, line: line)
-        XCTAssertEqual(lhs.b, rhs.b, accuracy: tolerance, "Blue mismatch", file: file, line: line)
+        let lhsRed = Int(lhs.r)
+        let rhsRed = Int(rhs.r)
+        XCTAssertEqual(lhsRed, rhsRed, accuracy: tolerance, message, file: file, line: line)
+
+        let lhsGreen = Int(lhs.g)
+        let rhsGreen = Int(rhs.g)
+        XCTAssertEqual(lhsGreen, rhsGreen, accuracy: tolerance, message, file: file, line: line)
+
+        let lhsBlue = Int(lhs.b)
+        let rhsBlue = Int(rhs.b)
+        XCTAssertEqual(lhsBlue, rhsBlue, accuracy: tolerance, message, file: file, line: line)
     }
 
     // MARK: - Test Cases: All 5 Statuses
@@ -238,6 +247,8 @@ final class StatusParityTests: XCTestCase {
                 assertRGBEqual(
                     swiftRGB,
                     rustPresentation.color,
+                    "Color mismatch: status=\(status?.rawValue ?? "nil"), reason=\(reason?.rawValue ?? "nil")",
+                    tolerance: 3,
                     file: #filePath,
                     line: #line
                 )
