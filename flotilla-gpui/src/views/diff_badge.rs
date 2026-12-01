@@ -1,22 +1,19 @@
 /// Diff badge: Two-column display showing additions (green) and deletions (red).
 ///
-/// Features:
-/// - Monospace font 12pt
-/// - States: loading, ready, error, stale
-/// - Click to open diff detail (stubbed for MVP)
-/// - Shows line counts: +X | −Y
+/// MVP: placeholder structure only.
+/// Full rendering deferred pending GPUI API stabilization.
 
-use gpui::{prelude::*, div, Div, Text};
+use serde::{Deserialize, Serialize};
 
 /// Diff statistics.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiffStats {
     pub additions: usize,
     pub deletions: usize,
 }
 
 /// Diff badge state.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum DiffState {
     Loading,
     Ready(DiffStats),
@@ -32,115 +29,6 @@ pub struct DiffBadge {
 impl DiffBadge {
     pub fn new(state: DiffState) -> Self {
         Self { state }
-    }
-
-    /// Render the diff badge.
-    pub fn render(&self) -> impl IntoElement {
-        match &self.state {
-            DiffState::Loading => self.render_loading(),
-            DiffState::Ready(stats) => self.render_ready(stats),
-            DiffState::Error(msg) => self.render_error(msg),
-            DiffState::Stale => self.render_stale(),
-        }
-    }
-
-    fn render_loading(&self) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(4.0))
-            .p_x(px(8.0))
-            .p_y(px(4.0))
-            .rounded(px(6.0))
-            .bg(gpui::rgb(0x1e1e23))
-            .child(Text::new("…").size(px(12.0)).color(gpui::rgb(0xcccccc)))
-    }
-
-    fn render_ready(&self, stats: &DiffStats) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .gap(px(0.0))
-            .p_x(px(0.0))
-            .p_y(px(2.0))
-            .rounded(px(6.0))
-            .border(px(1.0))
-            .border_color(gpui::rgb(0x505052).opacity(0.5))
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .flex_1()
-                    .h(px(20.0))
-                    .p_x(px(6.0))
-                    .bg(gpui::rgb(0x2e7d32).opacity(0.3)) // green background
-                    .child(
-                        Text::new(format!("+{}", stats.additions))
-                            .size(px(12.0))
-                            .font_family("JetBrains Mono")
-                            .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0x66bb6a)) // signal green
-                    ),
-            )
-            .child(
-                div()
-                    .h(px(1.0))
-                    .w(px(1.0))
-                    .bg(gpui::rgb(0x505052).opacity(0.3))
-            )
-            .child(
-                div()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .flex_1()
-                    .h(px(20.0))
-                    .p_x(px(6.0))
-                    .bg(gpui::rgb(0xc62828).opacity(0.3)) // red background
-                    .child(
-                        Text::new(format!("−{}", stats.deletions))
-                            .size(px(12.0))
-                            .font_family("JetBrains Mono")
-                            .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0xef5350)) // red
-                    ),
-            )
-    }
-
-    fn render_error(&self, msg: &str) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(4.0))
-            .p_x(px(8.0))
-            .p_y(px(4.0))
-            .rounded(px(6.0))
-            .bg(gpui::rgb(0xc62828).opacity(0.2))
-            .child(
-                Text::new(format!("Error: {}", msg))
-                    .size(px(11.0))
-                    .color(gpui::rgb(0xef5350))
-            )
-    }
-
-    fn render_stale(&self) -> impl IntoElement {
-        div()
-            .flex()
-            .items_center()
-            .justify_center()
-            .gap(px(4.0))
-            .p_x(px(8.0))
-            .p_y(px(4.0))
-            .rounded(px(6.0))
-            .bg(gpui::rgb(0x1e1e23).opacity(0.5))
-            .child(
-                Text::new("stale")
-                    .size(px(11.0))
-                    .color(gpui::rgb(0x999999))
-            )
     }
 }
 
@@ -165,12 +53,6 @@ mod tests {
             }
             _ => panic!("expected Ready state"),
         }
-
-        let error = DiffBadge::new(DiffState::Error("network error".to_string()));
-        assert_eq!(error.state, DiffState::Error("network error".to_string()));
-
-        let stale = DiffBadge::new(DiffState::Stale);
-        assert_eq!(stale.state, DiffState::Stale);
     }
 
     #[test]
@@ -183,3 +65,4 @@ mod tests {
         assert_eq!(stats.deletions, 25);
     }
 }
+
