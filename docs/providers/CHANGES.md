@@ -23,6 +23,13 @@ provider page's verified rows and fixtures, then add one dated entry below.
   exits 1 with `No conversation found with session ID: <id>` on both hosts,
   which `is_missing_conversation_output` matches. Other rows were not
   re-verified, so `validThrough` stays at 2.1.291.
+- M2 manual check on macOS (`live_claude_create_hook_status_restart_resume_and_delete`
+  in `core/flotilla-core/tests/session_exit.rs`, opt-in via
+  `FLOTILLA_LIVE_PROVIDER=1 … -- --ignored`): through `Core`, the real CLI
+  emits `SessionStart` → `UserPromptSubmit` → `Stop` carrying the assigned
+  session ID, reaches Ready for Review, resumes the same conversation after
+  its tmux server is killed, and delete removes the pane and event file.
+  Linux: not run, because the VM's `claude` is not logged in.
 
 ### 2.1.291 — 2026-10-06
 

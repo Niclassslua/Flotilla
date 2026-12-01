@@ -714,13 +714,10 @@ impl SessionEngine {
             .filter(|s| matches!(s.status, None | Some(SessionStatus::Working) | Some(SessionStatus::WaitingForInput) | Some(SessionStatus::ReadyForReview)))
             .map(|s| s.id.clone())
             .collect();
-        let live_tmux: HashSet<String> = match (&self.config.tmux, &self.config.tmux_executable) {
-            (Some(cfg), Some(exe)) => tmux_list_sessions(exe.clone(), cfg.clone()).into_iter().collect(),
-            _ => HashSet::new(),
-        };
+        // Restoring always takes the reattach path: `start_session` reattaches a
+        // live pane, or relaunches a dead one with `--resume` (never fresh).
         for id in ids {
-            let reattach = live_tmux.contains(&tmux_session_name(id.clone()));
-            events.extend(self.start_session(&id, 120, 40, reattach));
+            events.extend(self.start_session(&id, 120, 40, true));
         }
         events
     }
