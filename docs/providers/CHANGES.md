@@ -29,7 +29,13 @@ provider page's verified rows and fixtures, then add one dated entry below.
   emits `SessionStart` → `UserPromptSubmit` → `Stop` carrying the assigned
   session ID, reaches Ready for Review, resumes the same conversation after
   its tmux server is killed, and delete removes the pane and event file.
-  Linux: not run, because the VM's `claude` is not logged in.
+  The same test passes on the Linux VM (2.1.333, Ubuntu 24.04 arm64).
+- Folder trust prompt on Linux reads "Is this a project you created or one
+  you trust?" with **"No, exit" preselected**; Enter there refuses the
+  folder and Claude exits. An arrow key sent before Claude reads input
+  arrives as a bare Esc, which also cancels. Anything that answers this
+  prompt automatically must select "Yes" first and wait for the prompt to
+  settle.
 
 ### 2.1.291 — 2026-10-06
 

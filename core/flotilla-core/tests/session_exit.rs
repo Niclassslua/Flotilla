@@ -548,10 +548,20 @@ fn live_claude_create_hook_status_restart_resume_and_delete() {
     // Poll hooks until `pred` holds, accepting the folder-trust prompt if it appears.
     let drive = |core: &Core, sink: &EventCollector, secs: u64, pred: &dyn Fn(&[Event]) -> bool| -> bool {
         let start = Instant::now();
+        let mut trust_seen = 0;
         while start.elapsed() < Duration::from_secs(secs) {
             if let Ok(out) = tmux(&["capture-pane", "-p", "-t", &pane]) {
-                if out.stdout.contains("trust this folder") || out.stdout.contains("Do you trust") {
+                // Claude's trust prompt preselects "No, exit" in some versions:
+                // move to the "Yes" row first, confirm only once it is selected.
+                if out.stdout.contains("❯ Yes, I trust this folder") || out.stdout.contains("❯ 1. Yes") {
                     let _ = tmux(&["send-keys", "-t", &pane, "Enter"]);
+                } else if out.stdout.contains("Yes, I trust this folder") {
+                    // An arrow sent before Claude reads input arrives as a bare Esc,
+                    // which cancels the prompt: wait until it has been up ~2s.
+                    trust_seen += 1;
+                    if trust_seen == 4 {
+                        let _ = tmux(&["send-keys", "-t", &pane, "Down"]);
+                    }
                 }
             }
             core.send(Command::PollHooks { session_id: sid.clone() });
