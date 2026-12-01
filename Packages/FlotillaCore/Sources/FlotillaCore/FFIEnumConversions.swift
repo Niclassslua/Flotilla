@@ -26,6 +26,30 @@ extension SessionKit.AgentKind {
     }
 }
 
+// MARK: - FFI SessionStatus Conversions
+
+extension FlotillaCore.SessionStatus {
+    var swift: SessionKit.SessionStatus {
+        switch self {
+        case .working: return .working
+        case .waitingForInput: return .waitingForInput
+        case .readyForReview: return .readyForReview
+        case .crashed: return .crashed
+        }
+    }
+}
+
+extension SessionKit.SessionStatus {
+    var ffi: FlotillaCore.SessionStatus {
+        switch self {
+        case .working: return .working
+        case .waitingForInput: return .waitingForInput
+        case .readyForReview: return .readyForReview
+        case .crashed: return .crashed
+        }
+    }
+}
+
 // MARK: - FFI SessionWaitingReason Conversions
 
 extension FlotillaCore.SessionWaitingReason {
