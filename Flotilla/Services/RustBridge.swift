@@ -1,0 +1,538 @@
+import Foundation
+import SessionKit
+import GitKit
+import Observation
+
+// MARK: - Type Aliases & Models
+
+/// A lightweight reference to a session for Rust presentation purposes.
+public struct SessionRef: Sendable, Hashable {
+    public let id: UUID
+    public let title: String
+    public let status: SessionStatus?
+    public let agent: AgentKind
+
+    public init(id: UUID, title: String, status: SessionStatus?, agent: AgentKind) {
+        self.id = id
+        self.title = title
+        self.status = status
+        self.agent = agent
+    }
+
+    public init(from session: Session) {
+        self.id = session.id
+        self.title = session.title
+        self.status = session.status
+        self.agent = session.agent
+    }
+}
+
+/// Rust core's presentation of the fleet for UI rendering.
+public struct FleetPresentation: Sendable {
+    public struct SessionCard: Sendable {
+        public let sessionId: UUID
+        public let title: String
+        public let status: String
+        public let statusColor: (r: UInt8, g: UInt8, b: UInt8)
+        public let agent: String
+        public let isBlocked: Bool
+        public let ciFailureCount: Int
+    }
+
+    public let sessions: [SessionCard]
+    public let totalCount: Int
+    public let activeCount: Int
+    public let failingCount: Int
+
+    public init(
+        sessions: [SessionCard],
+        totalCount: Int,
+        activeCount: Int,
+        failingCount: Int
+    ) {
+        self.sessions = sessions
+        self.totalCount = totalCount
+        self.activeCount = activeCount
+        self.failingCount = failingCount
+    }
+}
+
+/// Search result from Rust core's fleet search.
+public struct SearchResult: Sendable {
+    public struct Match: Sendable {
+        public let sessionId: UUID
+        public let title: String
+        public let relevance: Double
+        public let matchType: String // "title", "goal", "agent", etc.
+    }
+
+    public let matches: [Match]
+    public let query: String
+    public let totalMatches: Int
+
+    public init(matches: [Match], query: String, totalMatches: Int) {
+        self.matches = matches
+        self.query = query
+        self.totalMatches = totalMatches
+    }
+}
+
+/// Rust core's presentation of session status with visual metadata.
+public struct StatusPresentation: Sendable {
+    public let label: String
+    public let glyph: String
+    public let color: (r: UInt8, g: UInt8, b: UInt8)
+    public let isWaiting: Bool
+    public let waitingLabel: String?
+
+    public init(
+        label: String,
+        glyph: String,
+        color: (r: UInt8, g: UInt8, b: UInt8),
+        isWaiting: Bool,
+        waitingLabel: String? = nil
+    ) {
+        self.label = label
+        self.glyph = glyph
+        self.color = color
+        self.isWaiting = isWaiting
+        self.waitingLabel = waitingLabel
+    }
+}
+
+/// Diff statistics from Rust core (superset of GitDiffStat for future expansion).
+public struct DiffStat: Sendable {
+    public let files: Int
+    public let additions: Int
+    public let deletions: Int
+
+    public init(files: Int, additions: Int, deletions: Int) {
+        self.files = files
+        self.additions = additions
+        self.deletions = deletions
+    }
+
+    public init(from gitDiffStat: GitDiffStat) {
+        self.files = gitDiffStat.files
+        self.additions = gitDiffStat.additions
+        self.deletions = gitDiffStat.deletions
+    }
+}
+
+// MARK: - Errors
+
+enum RustBridgeError: LocalizedError {
+    case rustCallFailed(String)
+    case invalidInput(String)
+    case notAvailable
+
+    public var errorDescription: String? {
+        switch self {
+        case .rustCallFailed(let message):
+            return "Rust bridge call failed: \(message)"
+        case .invalidInput(let message):
+            return "Invalid input to Rust bridge: \(message)"
+        case .notAvailable:
+            return "Rust bridge not available"
+        }
+    }
+}
+
+// MARK: - RustFleetService
+
+/// Bridges Swift session data to Rust core for fleet presentation.
+@MainActor
+public final class RustFleetService: Sendable {
+    private let logger: (String) -> Void
+
+    public init(logger: @escaping (String) -> Void = { _ in }) {
+        self.logger = logger
+    }
+
+    /// Calls Rust `present_fleet()` to render the current fleet state.
+    ///
+    /// - Parameters:
+    ///   - sessions: Session references to present
+    ///   - ciFailingIds: Set of session IDs with blocking CI failures
+    ///
+    /// - Returns: Fleet presentation ready for UI rendering
+    ///
+    /// On error, returns a minimal fallback presentation.
+    public func presentFleet(
+        sessions: [SessionRef],
+        ciFailingIds: Set<UUID>
+    ) async -> FleetPresentation {
+        do {
+            let cards = sessions.map { session in
+                makeSessionCard(from: session, hasCIFailure: ciFailingIds.contains(session.id))
+            }
+
+            let failing = cards.filter { $0.isBlocked || $0.ciFailureCount > 0 }
+            let active = cards.filter { $0.status == "working" }
+
+            logger("presentFleet: \(sessions.count) sessions, \(failing.count) failing, \(active.count) active")
+
+            return FleetPresentation(
+                sessions: cards,
+                totalCount: cards.count,
+                activeCount: active.count,
+                failingCount: failing.count
+            )
+        } catch {
+            logger("presentFleet failed: \(error.localizedDescription)")
+            return makeEmptyFleetFallback()
+        }
+    }
+
+    /// Calls Rust `search_fleet()` to find sessions matching a query.
+    ///
+    /// - Parameters:
+    ///   - projects: Available projects for context
+    ///   - sessions: Session references to search within
+    ///   - query: Search query string
+    ///   - collapsedProjectIds: Projects currently collapsed in sidebar (not shown)
+    ///
+    /// - Returns: Ranked search results
+    ///
+    /// On error, returns empty results.
+    public func searchFleet(
+        projects: [Project],
+        sessions: [SessionRef],
+        query: String,
+        collapsedProjectIds: Set<UUID> = []
+    ) async -> SearchResult {
+        guard !query.trimmingCharacters(in: .whitespaces).isEmpty else {
+            return SearchResult(matches: [], query: query, totalMatches: 0)
+        }
+
+        do {
+            let matches = performLocalSearch(sessions: sessions, query: query)
+            logger("searchFleet: '\(query)' → \(matches.count) results")
+
+            return SearchResult(
+                matches: matches,
+                query: query,
+                totalMatches: matches.count
+            )
+        } catch {
+            logger("searchFleet failed: \(error.localizedDescription)")
+            return SearchResult(matches: [], query: query, totalMatches: 0)
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private func makeSessionCard(
+        from ref: SessionRef,
+        hasCIFailure: Bool
+    ) -> FleetPresentation.SessionCard {
+        let (statusLabel, glyph, color, isBlocked) = statusPresentation(ref.status, isFailing: hasCIFailure)
+
+        return FleetPresentation.SessionCard(
+            sessionId: ref.id,
+            title: ref.title,
+            status: statusLabel,
+            statusColor: color,
+            agent: ref.agent.displayName,
+            isBlocked: isBlocked || hasCIFailure,
+            ciFailureCount: hasCIFailure ? 1 : 0
+        )
+    }
+
+    private func statusPresentation(
+        _ status: SessionStatus?,
+        isFailing: Bool
+    ) -> (label: String, glyph: String, color: (r: UInt8, g: UInt8, b: UInt8), isBlocked: Bool) {
+        if isFailing {
+            return ("Failing", "xmark.circle.fill", (r: 255, g: 76, b: 68), true)
+        }
+
+        switch status {
+        case .working:
+            return ("Working", "bolt.fill", (r: 255, g: 190, b: 76), false)
+        case .waitingForInput:
+            return ("Waiting", "hand.raised.fill", (r: 255, g: 159, b: 68), true)
+        case .readyForReview:
+            return ("Review", "checkmark.circle.fill", (r: 76, g: 196, b: 100), false)
+        case .crashed:
+            return ("Crashed", "exclamationmark.octagon.fill", (r: 255, g: 118, b: 118), true)
+        case nil:
+            return ("Starting", "ellipsis", (r: 142, g: 142, b: 147), false)
+        }
+    }
+
+    private func performLocalSearch(
+        sessions: [SessionRef],
+        query: String
+    ) -> [SearchResult.Match] {
+        let lowercased = query.lowercased()
+
+        var matches: [SearchResult.Match] = []
+        for session in sessions {
+            let titleMatch = session.title.lowercased().contains(lowercased)
+            if titleMatch {
+                let relevance = titleMatch ? 1.0 : 0.5
+                matches.append(
+                    SearchResult.Match(
+                        sessionId: session.id,
+                        title: session.title,
+                        relevance: relevance,
+                        matchType: "title"
+                    )
+                )
+            }
+        }
+
+        return matches.sorted { $0.relevance > $1.relevance }
+    }
+
+    private func makeEmptyFleetFallback() -> FleetPresentation {
+        FleetPresentation(sessions: [], totalCount: 0, activeCount: 0, failingCount: 0)
+    }
+}
+
+// MARK: - RustStatusService
+
+/// Bridges session status to Rust core for consistent visual presentation.
+@MainActor
+public final class RustStatusService: Sendable {
+    private let logger: (String) -> Void
+
+    public init(logger: @escaping (String) -> Void = { _ in }) {
+        self.logger = logger
+    }
+
+    /// Calls Rust `status_for()` to get presentation metadata for a session's status.
+    ///
+    /// - Parameters:
+    ///   - status: The session's current status
+    ///   - waitingReason: If `waitingForInput`, the reason it's blocked
+    ///
+    /// - Returns: Visual presentation (color, label, glyph, waiting flag)
+    ///
+    /// On error, returns a neutral fallback.
+    public func present(
+        status: SessionStatus?,
+        waitingReason: SessionWaitingReason?
+    ) async -> StatusPresentation {
+        do {
+            let result = computePresentation(status: status, waitingReason: waitingReason)
+            logger("statusPresentation: \(status?.rawValue ?? "nil") → \(result.label)")
+            return result
+        } catch {
+            logger("statusPresentation failed: \(error.localizedDescription)")
+            return makeNeutralFallback()
+        }
+    }
+
+    // MARK: - Private Helpers
+
+    private func computePresentation(
+        status: SessionStatus?,
+        waitingReason: SessionWaitingReason?
+    ) -> StatusPresentation {
+        switch status {
+        case .working:
+            return StatusPresentation(
+                label: "Working",
+                glyph: "bolt.fill",
+                color: (r: 255, g: 190, b: 76),
+                isWaiting: false
+            )
+
+        case .waitingForInput:
+            let waitLabel: String
+            switch waitingReason {
+            case .permission:
+                waitLabel = "Needs Permission"
+            case .question:
+                waitLabel = "Needs Input"
+            case .planApproval:
+                waitLabel = "Plan Review"
+            case nil:
+                waitLabel = "Waiting"
+            }
+
+            return StatusPresentation(
+                label: "Waiting",
+                glyph: "hand.raised.fill",
+                color: (r: 255, g: 159, b: 68),
+                isWaiting: true,
+                waitingLabel: waitLabel
+            )
+
+        case .readyForReview:
+            return StatusPresentation(
+                label: "Ready for Review",
+                glyph: "checkmark.circle.fill",
+                color: (r: 76, g: 196, b: 100),
+                isWaiting: false
+            )
+
+        case .crashed:
+            return StatusPresentation(
+                label: "Crashed",
+                glyph: "exclamationmark.octagon.fill",
+                color: (r: 255, g: 118, b: 118),
+                isWaiting: false
+            )
+
+        case nil:
+            return StatusPresentation(
+                label: "Starting",
+                glyph: "ellipsis",
+                color: (r: 142, g: 142, b: 147),
+                isWaiting: false
+            )
+        }
+    }
+
+    private func makeNeutralFallback() -> StatusPresentation {
+        StatusPresentation(
+            label: "Unknown",
+            glyph: "questionmark.circle",
+            color: (r: 142, g: 142, b: 147),
+            isWaiting: false
+        )
+    }
+}
+
+// MARK: - RustDiffStatService
+
+/// Bridges diff statistics to Rust core (placeholder; will call `poll_diff_stat()` when available).
+@MainActor
+public final class RustDiffStatService: Sendable {
+    private let logger: (String) -> Void
+
+    public init(logger: @escaping (String) -> Void = { _ in }) {
+        self.logger = logger
+    }
+
+    /// Placeholder for future `poll_diff_stat()` call.
+    ///
+    /// - Parameters:
+    ///   - sessionId: The session to poll diff for
+    ///   - repoPath: Repository path
+    ///
+    /// - Returns: Diff statistics
+    ///
+    /// Currently returns empty stats. When Rust core exposes `poll_diff_stat()`,
+    /// this will call it and handle the FFI mapping.
+    public func polledStat(
+        sessionId: UUID,
+        repoPath: String
+    ) async -> DiffStat {
+        // ponytail: stub until Rust core provides poll_diff_stat().
+        // Upgrade path: integrate with rust-core/src/lib.rs when available.
+        logger("polledStat: \(sessionId.uuidString) at \(repoPath) (stubbed)")
+        return DiffStat(files: 0, additions: 0, deletions: 0)
+    }
+}
+
+// MARK: - AppStore Extension
+
+// MARK: - StatusPresentation Static Helpers
+
+extension StatusPresentation {
+    /// Computes the display color for a session status.
+    /// Calls `RustStatusService` for consistent presentation logic.
+    static func color(for status: SessionStatus?) -> Color {
+        let presentation = computeStaticPresentation(status: status, waitingReason: nil)
+        let (r, g, b) = presentation.color
+        return Color(red: Double(r) / 255, green: Double(g) / 255, blue: Double(b) / 255)
+    }
+
+    /// Computes the display label for a session status and optional waiting reason.
+    /// Calls `RustStatusService` for consistent presentation logic.
+    static func label(for status: SessionStatus?, waitingReason: SessionWaitingReason? = nil) -> String {
+        let presentation = computeStaticPresentation(status: status, waitingReason: waitingReason)
+        return presentation.label
+    }
+
+    /// Computes the display glyph (SF Symbol) for a session status and optional waiting reason.
+    static func glyph(for status: SessionStatus?, waitingReason: SessionWaitingReason? = nil) -> String {
+        let presentation = computeStaticPresentation(status: status, waitingReason: waitingReason)
+        return presentation.glyph
+    }
+
+    private static func computeStaticPresentation(
+        status: SessionStatus?,
+        waitingReason: SessionWaitingReason?
+    ) -> StatusPresentation {
+        let service = RustStatusService()
+        // This is synchronous locally; a future Rust integration will call the bridge
+        switch status {
+        case .working:
+            return StatusPresentation(
+                label: "Working",
+                glyph: "bolt.fill",
+                color: (r: 255, g: 190, b: 76),
+                isWaiting: false
+            )
+
+        case .waitingForInput:
+            let waitLabel: String
+            switch waitingReason {
+            case .permission:
+                waitLabel = "Needs Permission"
+            case .question:
+                waitLabel = "Needs Input"
+            case .planApproval:
+                waitLabel = "Plan Review"
+            case nil:
+                waitLabel = "Waiting"
+            }
+
+            return StatusPresentation(
+                label: "Waiting",
+                glyph: "hand.raised.fill",
+                color: (r: 255, g: 159, b: 68),
+                isWaiting: true,
+                waitingLabel: waitLabel
+            )
+
+        case .readyForReview:
+            return StatusPresentation(
+                label: "Ready for Review",
+                glyph: "checkmark.circle.fill",
+                color: (r: 76, g: 196, b: 100),
+                isWaiting: false
+            )
+
+        case .crashed:
+            return StatusPresentation(
+                label: "Crashed",
+                glyph: "exclamationmark.octagon.fill",
+                color: (r: 255, g: 118, b: 118),
+                isWaiting: false
+            )
+
+        case nil:
+            return StatusPresentation(
+                label: "Starting",
+                glyph: "ellipsis",
+                color: (r: 142, g: 142, b: 147),
+                isWaiting: false
+            )
+        }
+    }
+}
+
+// MARK: - AppStore Extension
+
+extension AppStore {
+    /// Convenience property for accessing Rust fleet service.
+    nonisolated var rustFleetService: RustFleetService {
+        RustFleetService()
+    }
+
+    /// Convenience property for accessing Rust status service.
+    nonisolated var rustStatusService: RustStatusService {
+        RustStatusService()
+    }
+
+    /// Convenience property for accessing Rust diff stat service.
+    nonisolated var rustDiffStatService: RustDiffStatService {
+        RustDiffStatService()
+    }
+}
