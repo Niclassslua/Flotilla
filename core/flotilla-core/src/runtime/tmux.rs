@@ -503,6 +503,29 @@ pub fn tmux_capture_pane(tmux_executable: String, config: TmuxConfig, session_na
     capture_pane(&tmux_executable, &config, &session_name, None)
 }
 
+/// Captures full history scrollback with ANSI SGR (`-e`) and joined wrapped lines (`-J`)
+/// from tmux (`-S -`), avoiding mid-UTF-8 or mid-escape splits (B13–B15).
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn tmux_capture_scrollback(tmux_executable: String, config: TmuxConfig, session_name: String) -> Option<Vec<u8>> {
+    if !Path::new(&tmux_socket_path(&config)).exists() {
+        return None;
+    }
+    let out = run_tmux(
+        &tmux_executable,
+        &config,
+        &["capture-pane", "-p", "-e", "-J", "-S", "-", "-t", &session_name],
+        None,
+        DEFAULT_TMUX_TIMEOUT_MS,
+        None,
+    )
+    .ok()?;
+    if out.exit_code != 0 || out.stdout.is_empty() {
+        None
+    } else {
+        Some(out.stdout.into_bytes())
+    }
+}
+
 fn capture_pane(
     tmux_executable: &str,
     config: &TmuxConfig,

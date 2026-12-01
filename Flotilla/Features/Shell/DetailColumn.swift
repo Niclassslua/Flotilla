@@ -305,9 +305,7 @@ struct DetailColumn: View {
                     scrollback: store.scrollback(for: session.id),
                     customReflowHandler: store.customReflowHandler(for: session.id),
                     onPTYResize: store.resizeHandler(for: session.id),
-                    outputHandler: { data in
-                        store.appendTerminalOutput(data, toSessionID: session.id)
-                    },
+                    outputHandler: { _ in },
                     inputHandler: {}
                 ),
                 presentation: .session,

@@ -6,6 +6,7 @@ pub mod domain;
 pub mod git;
 pub mod hooks;
 pub mod runtime;
+pub mod session;
 pub mod settings;
 pub mod store;
 pub mod transcript;

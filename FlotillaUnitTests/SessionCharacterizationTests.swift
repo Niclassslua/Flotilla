@@ -1121,12 +1121,11 @@ final class SessionCharacterizationTests: XCTestCase {
 
     // MARK: - Bug Reproductions (S0)
 
-    /// B12: `AppStore.restoreSession` clears and persists `agentSessionID` for
-    /// every launch error except `.conversationAlreadyActive`, including a
-    /// missing executable, protected-folder denial, PTY start failure, and
-    /// cancellation.
+    /// B12 (fixed in S3): `AppStore.restoreSession` preserves `agentSessionID`
+    /// on missing executable, PTY start failure, folder denial, cancellation, and
+    /// `conversationAlreadyActive`, clearing it only on explicit missing-conversation exit.
     @MainActor
-    func testReproB12_FailedRestoreClearsAgentSessionIDForNonConflictErrors() async throws {
+    func testB12_FailedRestorePreservesAgentSessionIDForNonConflictAndStartupErrors() async throws {
         // 1. Missing executable
         do {
             let repo = try GRDBSessionRepository()
@@ -1153,7 +1152,7 @@ final class SessionCharacterizationTests: XCTestCase {
                 worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/wt") }
             )
             await store.restorationTask?.value
-            XCTAssertNil(try repo.loadAll().sessions.first?.agentSessionID, "B12: missing executable currently wipes agentSessionID")
+            XCTAssertEqual(try repo.loadAll().sessions.first?.agentSessionID, "claude-conv-keep-1")
         }
 
         // 2. PTY start failure
@@ -1184,10 +1183,10 @@ final class SessionCharacterizationTests: XCTestCase {
                 worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/wt") }
             )
             await store.restorationTask?.value
-            XCTAssertNil(try repo.loadAll().sessions.first?.agentSessionID, "B12: PTY start failure currently wipes agentSessionID")
+            XCTAssertEqual(try repo.loadAll().sessions.first?.agentSessionID, "codex-thread-keep-2")
         }
 
-        // 3. Only Antigravity conversationAlreadyActive is spared today
+        // 3. Antigravity conversationAlreadyActive preserves agentSessionID too
         do {
             let repo = try GRDBSessionRepository()
             let session = Session(
@@ -1218,8 +1217,8 @@ final class SessionCharacterizationTests: XCTestCase {
         }
     }
 
-    /// B13 (fixed in S2 store half): Session `save(_:)` leaves stored scrollback
-    /// untouched, while `updateScrollback` persists trimmed shorter buffers unconditionally.
+    /// B13 (fixed in S2 store half + S3 capture half): Session `save(_:)` leaves stored
+    /// scrollback untouched, while `updateScrollback` persists trimmed buffers unconditionally.
     @MainActor
     func testB13_SavePreservesScrollbackAndUpdateScrollbackAcceptsTrimmedBuffer() throws {
         let repo = try GRDBSessionRepository()
@@ -1233,21 +1232,11 @@ final class SessionCharacterizationTests: XCTestCase {
         )
         try repo.save(session)
 
-        let scrollbackStore = SessionScrollbackStore()
-        // 300 KB saved before trim threshold (256 KB + 64 KB = 320 KB)
         let savedChunk = Data(repeating: UInt8(ascii: "A"), count: 300 * 1_024)
-        scrollbackStore.append(savedChunk, to: session.id) {}
-        try repo.updateScrollback(sessionID: session.id, scrollback: scrollbackStore.buffer(for: session.id)!)
+        try repo.updateScrollback(sessionID: session.id, scrollback: savedChunk)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 300 * 1_024)
 
-        // Append another 30 KB -> triggers trim down to 256 KB (262,144 bytes) of 'A'/'B'
-        let tailChunk = Data(repeating: UInt8(ascii: "B"), count: 30 * 1_024)
-        scrollbackStore.append(tailChunk, to: session.id) {}
-        let trimmed = try XCTUnwrap(scrollbackStore.buffer(for: session.id))
-        XCTAssertEqual(trimmed.count, 256 * 1_024)
-        XCTAssertEqual(trimmed.last, UInt8(ascii: "B"))
-
-        // Explicit updateScrollback persists the trimmed 256 KB buffer cleanly.
+        let trimmed = Data(repeating: UInt8(ascii: "B"), count: 256 * 1_024)
         try repo.updateScrollback(sessionID: session.id, scrollback: trimmed)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 256 * 1_024)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "B"))
@@ -1258,7 +1247,6 @@ final class SessionCharacterizationTests: XCTestCase {
         try repo.save(session)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 256 * 1_024)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "B"))
-        scrollbackStore.cancelPendingSaves()
     }
 
     /// B16 (fixed in S2): Undecodable session rows load as visible "unreadable"
@@ -1566,6 +1554,119 @@ final class SessionCharacterizationTests: XCTestCase {
         XCTAssertEqual(multiParsed.status?.status, .waitingForInput)
         XCTAssertEqual(multiParsed.status?.waitingReason, .question)
         XCTAssertEqual(multiParsed.status?.cause, "hook: PreToolUse ask_question | ask_question")
+    }
+
+    /// B12 (fixed in S3): Explicit provider missing-conversation exit errors trigger
+    /// retry only when exitCode != 0 and stdout/scrollback matches the fixture.
+    func testB12_MissingConversationOutputMatchesProviderFixtureOnlyOnNonZeroExit() throws {
+        XCTAssertTrue(
+            RustCoreSessionLifecycle.isMissingConversationOutput(
+                agent: .claudeCode,
+                exitCode: 1,
+                screenText: "No conversation found with session ID: 11111111-1111-1111-1111-111111111111"
+            )
+        )
+        XCTAssertTrue(
+            RustCoreSessionLifecycle.isMissingConversationOutput(
+                agent: .codexCLI,
+                exitCode: 1,
+                screenText: "No saved session found with ID abc"
+            )
+        )
+        XCTAssertTrue(
+            RustCoreSessionLifecycle.isMissingConversationOutput(
+                agent: .openCode,
+                exitCode: 1,
+                screenText: "Session not found: ses_missing"
+            )
+        )
+        XCTAssertFalse(
+            RustCoreSessionLifecycle.isMissingConversationOutput(
+                agent: .claudeCode,
+                exitCode: 0,
+                screenText: "No conversation found with session ID: 11111111-1111-1111-1111-111111111111"
+            )
+        )
+        XCTAssertFalse(
+            RustCoreSessionLifecycle.isMissingConversationOutput(
+                agent: .claudeCode,
+                exitCode: 1,
+                screenText: "401 Unauthorized"
+            )
+        )
+    }
+
+    /// B19/B20/B23 (fixed in S3): Metadata discovery passes injected `supportDirectory`,
+    /// clamps `since` to `max(createdAt, launchStartedAt)`, and stops once `adoptAgentSessionID` runs.
+    @MainActor
+    func testB19_B20_B23_MetadataDiscoverySupportDirLaunchBoundAndStopOnLiveIdentity() async throws {
+        // B20: launchStartedAt later than createdAt wins.
+        let created = Date(timeIntervalSince1970: 1_000)
+        let launched = Date(timeIntervalSince1970: 5_000)
+        XCTAssertEqual(
+            RustCoreSessionLifecycle.discoverySince(createdAt: created, launchStartedAt: launched),
+            launched
+        )
+        XCTAssertEqual(
+            RustCoreSessionLifecycle.discoverySince(createdAt: launched, launchStartedAt: created),
+            launched
+        )
+
+        // B19 & B23: injected supportDirectory + stopping poll once live identity is adopted.
+        let support = try makeTempDir("flotilla-b19-b23")
+        defer { try? FileManager.default.removeItem(at: support) }
+        let repo = try GRDBSessionRepository()
+        let session = Session(
+            title: "Meta",
+            goal: "Work",
+            agent: .codexCLI,
+            projectID: nil,
+            workingDirectory: support,
+            status: .working
+        )
+        try repo.save(session)
+
+        let discovered = Box(false)
+        let pollCount = Counter()
+        let monitor = SessionMetadataMonitor(
+            timing: SessionMetadataMonitor.Timing(
+                burstDelays: [.milliseconds(15)],
+                steadyInterval: .milliseconds(15),
+                giveUpAfter: .seconds(5),
+                fallbackAfter: .milliseconds(20),
+                pollChunk: .milliseconds(10)
+            ),
+            dependencies: .init(discover: { _ in
+                pollCount.increment()
+                discovered.value = true
+                return nil
+            }),
+            supportDirectory: support
+        )
+        let store = AppStore(
+            repository: repo,
+            gitService: MockGitService(),
+            processManager: SessionProcessManager(
+                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/bin/echo")),
+                processFactory: RecordingProcessFactory(),
+                hookSupportDirectory: support
+            ),
+            worktreeBaseDirectoryProvider: { support.appendingPathComponent("wt") },
+            metadataMonitor: monitor,
+            supportDirectory: support
+        )
+        await store.restorationTask?.value
+
+        store.scheduleTitleSync(forSessionID: session.id)
+        try await Task.sleep(for: .milliseconds(45))
+        XCTAssertTrue(discovered.value)
+
+        // Adopt identity as if hook SessionStart / Codex AppServer fired -> loop must stop (B23).
+        store.adoptAgentSessionID("thread-live-b23", forSessionID: session.id)
+        let countAtAdopt = pollCount.value
+        try await Task.sleep(for: .milliseconds(75))
+        XCTAssertLessThanOrEqual(pollCount.value, countAtAdopt + 1)
+        monitor.cancelAll()
     }
 
     // MARK: - Helpers

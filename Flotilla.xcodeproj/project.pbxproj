@@ -40,7 +40,6 @@
 		09BFEA9A5359B81F072FDC40 /* robot.svg in Resources */ = {isa = PBXBuildFile; fileRef = CC0DC025A4D1218E432748CD /* robot.svg */; };
 		0AE8349D00544B0EB9CD4DAA /* GridSelectionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3614758A6C675231C57A96AF /* GridSelectionEngine.swift */; };
 		0B9B4E4F1B1218511379856E /* ProviderCapabilities.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09F427E1215571CD448FC68B /* ProviderCapabilities.swift */; };
-		0BD9134B0D7B9407FCD8423E /* SessionScrollbackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDF3E0DEEB5F96FA1C459ACF /* SessionScrollbackStore.swift */; };
 		0BEC2BB12FD96581832D5D6B /* folder-config.svg in Resources */ = {isa = PBXBuildFile; fileRef = 574B82EAE6596EA2D265D335 /* folder-config.svg */; };
 		0BFC04E001C343E474DCDC70 /* ModelCatalogTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0FC0E7A5D4334D57338B01E /* ModelCatalogTests.swift */; };
 		0C1D59CFF72169F5A78716DD /* GridView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16781BC5824C1FFA14F302F5 /* GridView.swift */; };
@@ -215,7 +214,6 @@
 		3EE8A566425D10A1CACDBFA9 /* HomeWidgetView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 19E94E1AFE7B5D16F77AA292 /* HomeWidgetView.swift */; };
 		3F3691E5A9D184DE03C5614C /* WorkspaceFileDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 71BFFA35FF318BF4E181C0FE /* WorkspaceFileDiscovery.swift */; };
 		3F8C871B8FD16CEA3EE5FC5D /* SessionGitSidebarViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F7E6D3E8923F89B47F5C5A4 /* SessionGitSidebarViewModel.swift */; };
-		3FD1D7A44C78DD4C5F14C3A7 /* SessionScrollbackStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BDF3E0DEEB5F96FA1C459ACF /* SessionScrollbackStore.swift */; };
 		40D55747F5B1B96029268306 /* ProjectOverviewViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 359C3DC13E13F1E59F8BBC43 /* ProjectOverviewViewModel.swift */; };
 		40E4144C522F51072D9D5345 /* GridLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 620CED7B87823AB08CD08B83 /* GridLayoutEngine.swift */; };
 		410AA4AE51FDBB909BE561BF /* CompanionHostStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 081F4CCD57333F5F378F9464 /* CompanionHostStorage.swift */; };
@@ -1231,7 +1229,6 @@
 		BD24ACC6FE42CAC4547A58DE /* FlotillaUnitTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlotillaUnitTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDBFFC3F29C53DA1CFD3C166 /* FlotillaUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = FlotillaUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		BDE265177398E961FA34A01E /* WorkspaceCommandTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkspaceCommandTests.swift; sourceTree = "<group>"; };
-		BDF3E0DEEB5F96FA1C459ACF /* SessionScrollbackStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionScrollbackStore.swift; sourceTree = "<group>"; };
 		BECCD7A6308B107F37525D5D /* TerminalPipelineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalPipelineTests.swift; sourceTree = "<group>"; };
 		C038C5B8AB4AE5F31A21ECD0 /* TmuxSessionWrapping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TmuxSessionWrapping.swift; sourceTree = "<group>"; };
 		C0C823C7BD8BFB5B06166B1E /* GlassCompatibility.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassCompatibility.swift; sourceTree = "<group>"; };
@@ -1664,7 +1661,6 @@
 				79B95AAE4FB0499F7A4511CB /* SessionNameGenerator.swift */,
 				726F2E966A42B093C4E60D6D /* SessionProcessManager.swift */,
 				5A8B0B7570DC782018E724CE /* SessionProcessStarting.swift */,
-				BDF3E0DEEB5F96FA1C459ACF /* SessionScrollbackStore.swift */,
 				843F419F380054574BA3445D /* SessionStatusTrace.swift */,
 				CB4CCB1743F738EB7ACFAC00 /* TmuxServerSupervisor.swift */,
 				C038C5B8AB4AE5F31A21ECD0 /* TmuxSessionWrapping.swift */,
@@ -3010,7 +3006,6 @@
 				263DBDAA162522DB59A26683 /* SessionReviewWindow.swift in Sources */,
 				678D2222CE136BEC8F298729 /* SessionRow.swift in Sources */,
 				AEE447C2E562A713C06BAD40 /* SessionScreenReader.swift in Sources */,
-				0BD9134B0D7B9407FCD8423E /* SessionScrollbackStore.swift in Sources */,
 				3029A7D14134D80B9E962FA7 /* SessionStatusTrace.swift in Sources */,
 				C3E2115B298AEBA68D065BAF /* SessionTileChrome.swift in Sources */,
 				AA0F249899C7622B8B8848F7 /* SettingsView.swift in Sources */,
@@ -3379,7 +3374,6 @@
 				AD95EEEBBFC6032C90574E75 /* SessionReviewWindow.swift in Sources */,
 				7A12A2072075BB0ECD30B256 /* SessionRow.swift in Sources */,
 				F086E4FE605D679C303753C4 /* SessionScreenReader.swift in Sources */,
-				3FD1D7A44C78DD4C5F14C3A7 /* SessionScrollbackStore.swift in Sources */,
 				11B1B69B8A64FDBBEB5D47CE /* SessionStatusTrace.swift in Sources */,
 				086753F1FC0C729EB93423C4 /* SessionTileChrome.swift in Sources */,
 				2FFAFBA7EEDA9EE12049052F /* SettingsView.swift in Sources */,

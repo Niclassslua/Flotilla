@@ -47,6 +47,12 @@ typealias RustHookPermissionRequest = FlotillaCore.CoreHookPermissionRequest
 typealias RustHookSessionIdentity = FlotillaCore.CoreHookSessionIdentity
 typealias RustHookGlobalConfigPaths = FlotillaCore.CoreHookGlobalConfigPaths
 typealias RustCursorDialog = FlotillaCore.CoreCursorDialog
+typealias RustCoreSessionStatusCoordinator = FlotillaCore.CoreSessionStatusCoordinator
+typealias RustCoreSessionStatusObservation = FlotillaCore.CoreSessionStatusObservation
+typealias RustCoreSessionObservationSource = FlotillaCore.CoreSessionObservationSource
+typealias RustCoreSessionObservationOutcome = FlotillaCore.CoreSessionObservationOutcome
+typealias RustCoreRestoreFailureKind = FlotillaCore.CoreRestoreFailureKind
+typealias RustCoreSessionLifecycle = FlotillaCore.CoreSessionLifecycle
 
 extension FlotillaCore.CoreOpenCodeSubscription {
     init(_ subscription: SettingsKit.OpenCodeSubscription) {

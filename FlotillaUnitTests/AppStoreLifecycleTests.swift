@@ -469,39 +469,25 @@ final class AppStoreLifecycleTests: XCTestCase {
             status: .readyForReview
         )
         try repository.save(session)
+        let cap = 256 * 1_024
+        let tail = Data(repeating: 0x42, count: cap)
+        try repository.updateScrollback(sessionID: session.id, scrollback: tail)
+
         let store = AppStore(
             repository: repository,
             gitService: MockGitService(),
             processManager: manager(factory: RecordingProcessFactory()),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
-        let cap = 256 * 1_024
-        // Tail is large enough to push the buffer past cap + trim slack
-        // (64 KB) on its own, so the trim is guaranteed to run. Distinct
-        // head/tail bytes let the assertion below tell a suffix-preserving
-        // trim apart from one that merely gets the count right.
-        let head = Data(repeating: 0x41, count: cap)
-        let tail = Data(repeating: 0x42, count: 128 * 1_024)
-
-        store.appendTerminalOutput(head, toSessionID: session.id)
-        store.appendTerminalOutput(tail, toSessionID: session.id)
-        try await Task.sleep(for: .milliseconds(500))
 
         let inMemory = store.scrollback(for: session.id)
         XCTAssertEqual(inMemory.count, cap)
-        XCTAssertEqual(inMemory.suffix(tail.count), tail)
-        XCTAssertTrue(inMemory.prefix(cap - tail.count).allSatisfy { $0 == 0x41 })
-
-        // Debounced save fires 2 s after the last append.
-        try await Task.sleep(for: .milliseconds(2200))
+        XCTAssertEqual(inMemory, tail)
         let persisted = try repository.loadAll().sessions.first?.terminalScrollback
-        XCTAssertEqual(persisted, inMemory)
+        XCTAssertEqual(persisted, tail)
     }
 
-    /// Regression guard for the `@Observable` invalidation storm: terminal
-    /// output used to mutate `sessions` (an observed property) on every PTY
-    /// chunk, re-evaluating every view that reads `store.sessions` at PTY
-    /// frequency instead of display frequency. It must not do that anymore.
+    /// Regression guard for `@Observable` invalidation during PTY bursts.
     func testTerminalOutputDoesNotInvalidateObservedSessions() async throws {
         let repository = try GRDBSessionRepository()
         let session = Session(
@@ -520,9 +506,6 @@ final class AppStoreLifecycleTests: XCTestCase {
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
         )
 
-        // A single registration is enough: `onChange` fires at most once per
-        // registration, and this test only needs to know whether the 20
-        // appends below trigger it at all — not how many times.
         final class ChangeFlag: @unchecked Sendable {
             var changed = false
         }
@@ -536,12 +519,10 @@ final class AppStoreLifecycleTests: XCTestCase {
         for _ in 0..<20 {
             store.appendTerminalOutput(Data(repeating: 0x43, count: 64 * 1_024), toSessionID: session.id)
         }
-        try await Task.sleep(for: .milliseconds(100))
+        try await Task.sleep(for: .milliseconds(50))
 
         XCTAssertFalse(changeFlag.changed)
-        let scrollbackCount = store.scrollback(for: session.id).count
-        XCTAssertGreaterThan(scrollbackCount, 0)
-        XCTAssertLessThanOrEqual(scrollbackCount, 256 * 1_024 + 64 * 1_024)
+        XCTAssertTrue(store.scrollback(for: session.id).isEmpty, "non-tmux scrollback is dropped across restarts")
     }
     func testReloadRefreshesDataWithoutRestartingProcesses() async throws {
         let repository = try GRDBSessionRepository()
