@@ -327,7 +327,7 @@ final class AgentCharacterizationTests: XCTestCase {
         var recordedEntries: [ProcessManagerMatrixEntry] = []
         for spec in specs {
             let factory = RecordingProcessFactory()
-            let workingHookWriter = HookConfigurationWriter(
+            let hookGlobalPaths = RustHookGlobalConfigPaths(
                 antigravityGlobalHooksFile: tempRoot.appendingPathComponent("agy-hooks.json"),
                 cursorGlobalHooksFile: tempRoot.appendingPathComponent("cursor-hooks.json"),
                 openCodeGlobalPluginsDirectory: tempRoot.appendingPathComponent("opencode-plugins")
@@ -349,7 +349,7 @@ final class AgentCharacterizationTests: XCTestCase {
                 processFactory: factory,
                 environmentProvider: { ["PATH": "/usr/bin:/bin"] },
                 tmuxServerProbe: AppLayerTmuxServerProbe(usable: false),
-                hookConfigurationWriter: workingHookWriter,
+                hookGlobalPaths: hookGlobalPaths,
                 hookSupportDirectory: supportURL,
                 antigravityWorkspaceTruster: nil
             )
@@ -373,7 +373,7 @@ final class AgentCharacterizationTests: XCTestCase {
             )
             let mock = try XCTUnwrap(proc as? MockPTYProcess)
             let hookArgs = spec.hooksConfigured
-                ? workingHookWriter.launchArguments(for: spec.agent, supportDirectory: hookSupportDir)
+                ? RustCoreHooks.launchArguments(for: spec.agent, supportDirectory: hookSupportDir)
                 : []
             let input = ProcessManagerMatrixEntry.Input(
                 agent: spec.agent.rawValue,

@@ -27,7 +27,7 @@ final class AntigravityCompanionAdapter: CompanionSessionAdapter {
     init(session: Session, descriptor: CompanionRuntimeDescriptor, support: URL, screen: @escaping (UUID) async -> String?, send: @escaping (Data) -> Void) {
         self.session = session
         logURL = URL(fileURLWithPath: descriptor.endpoint)
-        eventsURL = HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support)
+        eventsURL = RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support)
         self.screen = screen
         self.send = send
     }

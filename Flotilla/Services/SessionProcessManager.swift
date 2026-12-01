@@ -31,8 +31,10 @@ final class SessionProcessManager {
     private let tmuxClientProbe: any TmuxClientProbing
     private let tmuxPaneProbe: any TmuxPaneProbing
     private let conversationOwnershipChecker: any AgentConversationOwnershipChecking
-    private let hookConfigurationWriter: HookConfigurationWriter
+    private let hookGlobalPaths: RustHookGlobalConfigPaths
     private let hookSupportDirectory: URL
+    private(set) var hookTailStarts: [UUID: RustHookTailStart] = [:]
+    var onHooksPrepared: ((UUID, RustHookTailStart) -> Void)?
     private let antigravityWorkspaceTruster: (@Sendable (URL) throws -> Void)?
     private var intentionallyTerminating = Set<UUID>()
     private let resizeVerification: ResizeVerificationPolicy
@@ -103,7 +105,7 @@ final class SessionProcessManager {
         tmuxClientProbe: (any TmuxClientProbing)? = nil,
         tmuxPaneProbe: (any TmuxPaneProbing)? = nil,
         conversationOwnershipChecker: any AgentConversationOwnershipChecking = ProcessAgentConversationOwnershipChecker(),
-        hookConfigurationWriter: HookConfigurationWriter = HookConfigurationWriter(),
+        hookGlobalPaths: RustHookGlobalConfigPaths = RustHookGlobalConfigPaths(),
         hookSupportDirectory: URL = TmuxSessionWrapping.defaultSupportDirectory(),
         antigravityWorkspaceTruster: (@Sendable (URL) throws -> Void)? = {
             try RustCoreAgents.ensureAntigravityWorkspaceTrusted(workspace: $0)
@@ -124,7 +126,7 @@ final class SessionProcessManager {
         self.tmuxClientProbe = tmuxClientProbe ?? ProcessTmuxClientProbe(config: tmuxConfig)
         self.tmuxPaneProbe = tmuxPaneProbe ?? ProcessTmuxPaneProbe(config: tmuxConfig)
         self.conversationOwnershipChecker = conversationOwnershipChecker
-        self.hookConfigurationWriter = hookConfigurationWriter
+        self.hookGlobalPaths = hookGlobalPaths
         self.hookSupportDirectory = hookSupportDirectory
         self.antigravityWorkspaceTruster = antigravityWorkspaceTruster
         self.resizeVerification = resizeVerification
@@ -146,6 +148,10 @@ final class SessionProcessManager {
 
     func process(for sessionID: UUID) -> PTYProcessProtocol? {
         processes[sessionID]
+    }
+
+    func isLaunching(sessionID: UUID) -> Bool {
+        starting[sessionID] != nil
     }
 
     /// Only called during startup. Include launches that have not been saved yet.
@@ -248,17 +254,21 @@ final class SessionProcessManager {
         }
 
         // Best-effort: a broken/read-only project directory must not block
-        // launch. When this succeeds, HookCoordinator's HookEventReceiver
+        // launch. When this succeeds, HookCoordinator's RustHookTailer
         // picks up structured status from the same session ID; when it
         // doesn't (or the agent kind isn't hook-capable), status still
-        // comes from TerminalScreenHeuristic as before.
-        let hooksConfigured = hookConfigurationWriter.configureHooks(
+        // comes from the Rust screen heuristic as before.
+        let hookPrep = RustCoreHooks.prepareHooks(
             for: session.agent,
             sessionID: session.id,
             workingDirectory: session.workingDirectory,
-            supportDirectory: hookSupportDirectory
+            supportDirectory: hookSupportDirectory,
+            paths: hookGlobalPaths,
+            reattaching: hasLiveTmuxSession
         )
-        if HookConfigurationWriter.supportsHooks(for: session.agent), !hooksConfigured {
+        let hooksConfigured = hookPrep.succeeded
+        hookTailStarts[session.id] = hookPrep.tailStart
+        if RustCoreHooks.supportsHooks(for: session.agent), !hooksConfigured {
             eventHandler?(.hooksConfigurationFailed(sessionID: session.id))
         }
 
@@ -279,8 +289,8 @@ final class SessionProcessManager {
         var baseEnvironment = ChildProcessEnvironment.sanitized(inheritedEnvironment)
         baseEnvironment[HostAppAwareness.environmentKey] = HostAppAwareness.Host.current.bundleIdentifier
         if hooksConfigured {
-            baseEnvironment[HookConfigurationWriter.eventFileEnvironmentKey] =
-                HookConfigurationWriter.eventFilePath(
+            baseEnvironment[RustCoreHooks.eventFileEnvironmentKey] =
+                RustCoreHooks.eventFilePath(
                     for: session.id,
                     supportDirectory: hookSupportDirectory
                 ).path
@@ -307,7 +317,7 @@ final class SessionProcessManager {
         }
 
         let hookArguments = hooksConfigured
-            ? hookConfigurationWriter.launchArguments(
+            ? RustCoreHooks.launchArguments(
                 for: session.agent,
                 supportDirectory: hookSupportDirectory
             )
@@ -400,6 +410,9 @@ final class SessionProcessManager {
         // (`TmuxServerSupervisor`), so this no longer forks a launchd-orphaned
         // daemon whose cwd could pin to a deleted worktree.
         let ptyWorkingDirectory = tmuxExecutable == nil ? session.workingDirectory : URL(fileURLWithPath: "/")
+        if hooksConfigured {
+            onHooksPrepared?(session.id, hookPrep.tailStart)
+        }
         do {
             try process.start(
                 executable: launch.executable,

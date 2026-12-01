@@ -2,30 +2,7 @@ import XCTest
 import SessionKit
 import ProcessKit
 @testable import HooksKit
-
-final class SessionStatusHeuristicTests: XCTestCase {
-    private let heuristic = SessionStatusHeuristic()
-
-    func testDetectStatusPhrasesAndNonMatches() {
-        let waiting = [
-            "Do you want to proceed?",
-            "Continue? (y/n)",
-            "Permission required to write file",
-        ]
-        for phrase in waiting {
-            XCTAssertEqual(heuristic.detectStatus(in: phrase), .waitingForInput, phrase)
-        }
-
-        let ignored = [
-            "Compiling module SessionKit...",
-            "Permission accepted; continuing",
-            "",
-        ]
-        for phrase in ignored {
-            XCTAssertNil(heuristic.detectStatus(in: phrase), phrase)
-        }
-    }
-}
+@testable import Flotilla
 
 final class WaitingNotificationGateTests: XCTestCase {
     func testNotifiesOnlyOnTransitionIntoWaiting() {
@@ -43,7 +20,11 @@ final class WaitingNotificationGateTests: XCTestCase {
 }
 
 final class TerminalScreenHeuristicTests: XCTestCase {
-    private let heuristic = TerminalScreenHeuristic()
+    private func observe(_ screen: String, agent: AgentKind? = nil) -> SessionStatusObservation? {
+        RustCoreHooks.observeScreen(screen, agent: agent).map {
+            SessionStatusObservation($0.status, waitingReason: $0.waitingReason, cause: $0.cause, suggestsAgentExit: $0.suggestsAgentExit, endsTurn: $0.endsTurn)
+        }
+    }
 
     /// What Claude Code draws while it is actually doing something: the
     /// interrupt hint is present precisely for the duration of the work.
@@ -203,7 +184,7 @@ final class TerminalScreenHeuristicTests: XCTestCase {
         ]
 
         for entry in cases {
-            XCTAssertEqual(heuristic.status(forScreen: entry.screen), entry.expected, entry.name)
+            XCTAssertEqual(observe(entry.screen)?.status, entry.expected, entry.name)
         }
     }
 
@@ -228,7 +209,7 @@ final class TerminalScreenHeuristicTests: XCTestCase {
         ]
 
         for entry in cases {
-            XCTAssertEqual(heuristic.observation(forScreen: entry.screen), entry.expected, entry.name)
+            XCTAssertEqual(observe(entry.screen), entry.expected, entry.name)
         }
     }
 
@@ -238,11 +219,11 @@ final class TerminalScreenHeuristicTests: XCTestCase {
     func testDeadPaneBannerOutranksAStalePromptAboveIt() {
         let screen = permissionScreen + "\n\n[Agent exited with status 1]"
 
-        let observation = heuristic.observation(forScreen: screen)
+        let observation = observe(screen)
 
         XCTAssertEqual(observation?.status, .readyForReview)
         XCTAssertEqual(observation?.suggestsAgentExit, true)
-        XCTAssertEqual(heuristic.observation(forScreen: permissionScreen)?.suggestsAgentExit, false)
+        XCTAssertEqual(observe(permissionScreen)?.suggestsAgentExit, false)
     }
 }
 
@@ -393,12 +374,14 @@ final class HookEventReceiverTests: XCTestCase {
     }
 
     private func collect(
-        from receiver: HookEventReceiver,
+        from receiver: RustHookTailer,
         settling: Duration = .milliseconds(500)
     ) async -> [SessionStatusObservation] {
         let statuses = ObservationBox()
         let collector = Task {
-            for await observation in receiver.observationStream { await statuses.append(observation) }
+            for await obs in receiver.observationStream {
+                await statuses.append(SessionStatusObservation(obs.status, waitingReason: obs.waitingReason, cause: obs.cause))
+            }
         }
         receiver.start()
         try? await Task.sleep(for: settling)
@@ -424,10 +407,12 @@ final class HookEventReceiverTests: XCTestCase {
         FileManager.default.createFile(atPath: file.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: file) }
 
-        let receiver = HookEventReceiver(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
         let statuses = ObservationBox()
         let collector = Task {
-            for await observation in receiver.observationStream { await statuses.append(observation) }
+            for await obs in receiver.observationStream {
+                await statuses.append(SessionStatusObservation(obs.status, waitingReason: obs.waitingReason, cause: obs.cause))
+            }
         }
         receiver.start()
         try await Task.sleep(for: .milliseconds(60))
@@ -457,14 +442,14 @@ final class HookEventReceiverTests: XCTestCase {
         try append("not json at all", to: file)
         try append(#"{"hook_event_name":"Stop"}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [SessionStatusObservation(.readyForReview)])
     }
 
     func testMissingFileYieldsNothingRatherThanCrashing() async {
-        let receiver = HookEventReceiver(
+        let receiver = RustHookTailer(
             filePath: FileManager.default.temporaryDirectory.appendingPathComponent("flotilla-hook-tests-does-not-exist.jsonl"),
             agent: .claudeCode,
             pollInterval: .milliseconds(30)
@@ -478,10 +463,12 @@ final class HookEventReceiverTests: XCTestCase {
         FileManager.default.createFile(atPath: file.path, contents: nil)
         defer { try? FileManager.default.removeItem(at: file) }
 
-        let receiver = HookEventReceiver(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
         let statuses = ObservationBox()
         let collector = Task {
-            for await observation in receiver.observationStream { await statuses.append(observation) }
+            for await obs in receiver.observationStream {
+                await statuses.append(SessionStatusObservation(obs.status, waitingReason: obs.waitingReason, cause: obs.cause))
+            }
         }
         receiver.start()
 
@@ -505,10 +492,12 @@ final class HookEventReceiverTests: XCTestCase {
         try Data((String(repeating: "x", count: 80) + "\n").utf8).write(to: file)
         defer { try? FileManager.default.removeItem(at: file) }
 
-        let receiver = HookEventReceiver(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
         let statuses = ObservationBox()
         let collector = Task {
-            for await observation in receiver.observationStream { await statuses.append(observation) }
+            for await obs in receiver.observationStream {
+                await statuses.append(SessionStatusObservation(obs.status, waitingReason: obs.waitingReason, cause: obs.cause))
+            }
         }
         receiver.start()
         try await Task.sleep(for: .milliseconds(80))
@@ -534,7 +523,7 @@ final class HookEventReceiverTests: XCTestCase {
         try append(#"{"event":"PreToolUse","payload":{"toolCall":{"name":"run_command"}}}"#, to: file)
         try append(#"{"event":"PostToolUse","payload":{"toolCall":{"name":"ask_question"}}}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [
@@ -552,7 +541,7 @@ final class HookEventReceiverTests: XCTestCase {
         try append(#"{"event":"Stop","payload":{"fullyIdle":false}}"#, to: file)
         try append(#"{"event":"Stop","payload":{"fullyIdle":true}}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [SessionStatusObservation(.readyForReview)], "fullyIdle: false must not emit any status")
@@ -568,7 +557,7 @@ final class HookEventReceiverTests: XCTestCase {
             to: file
         )
 
-        let receiver = HookEventReceiver(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .antigravity, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(
@@ -587,7 +576,7 @@ final class HookEventReceiverTests: XCTestCase {
         try append(#"{"hook_event_name":"PreToolUse","tool_name":"AskUserQuestion"}"#, to: file)
         try append(#"{"hook_event_name":"PreToolUse","tool_name":"ExitPlanMode"}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .claudeCode, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [
@@ -609,7 +598,7 @@ final class HookEventReceiverTests: XCTestCase {
         try append(#"{"hook_event_name":"Stop","last_assistant_message":null}"#, to: file)
         try append(#"{"hook_event_name":"Stop","last_assistant_message":"Done"}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .codexCLI, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .codexCLI, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [
@@ -629,11 +618,10 @@ final class HookEventReceiverTests: XCTestCase {
         try append(#"{"event":"tool.execute.after"}"#, to: file)
         try append(#"{"event":"permission.asked"}"#, to: file)
         try append(#"{"event":"question.asked"}"#, to: file)
-        // session.idle means Flotilla's .ready, not .idle — see
-        // HookConfigurationWriter's top-level doc comment.
+        // session.idle means Flotilla's .ready, not .idle
         try append(#"{"event":"session.idle"}"#, to: file)
 
-        let receiver = HookEventReceiver(filePath: file, agent: .openCode, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .openCode, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [
@@ -644,9 +632,6 @@ final class HookEventReceiverTests: XCTestCase {
         ])
     }
 
-    /// Cursor's interactive CLI ends a turn with `afterAgentResponse` then
-    /// `stop` (verified against agent 2026.10.01). Either must land Ready
-    /// for Review; `beforeSubmitPrompt` starts the next working turn.
     func testCursorMapsTurnLifecycleToReadyForReview() async throws {
         let file = tempFile()
         FileManager.default.createFile(atPath: file.path, contents: nil)
@@ -669,7 +654,7 @@ final class HookEventReceiverTests: XCTestCase {
             to: file
         )
 
-        let receiver = HookEventReceiver(filePath: file, agent: .cursorAgent, pollInterval: .milliseconds(30))
+        let receiver = RustHookTailer(filePath: file, agent: .cursorAgent, pollInterval: .milliseconds(30))
         let observed = await collect(from: receiver, settling: .milliseconds(200))
 
         XCTAssertEqual(observed, [
@@ -827,7 +812,7 @@ final class HookConfigurationWriterTests: XCTestCase {
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
         process.arguments = [script.path] + arguments
         var environment = ProcessInfo.processInfo.environment
-        environment[HookConfigurationWriter.eventFileEnvironmentKey] = eventFile.path
+        environment[RustCoreHooks.eventFileEnvironmentKey] = eventFile.path
         process.environment = environment
         let input = Pipe()
         let output = Pipe()
@@ -840,15 +825,15 @@ final class HookConfigurationWriterTests: XCTestCase {
         XCTAssertEqual(process.terminationStatus, 0)
         return String(decoding: output.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
     }
+
     func testConfigureHooksNeverTouchesSharedSettingsFile() {
-        let writer = HookConfigurationWriter()
         let sessionID = UUID()
-        let succeeded = writer.configureHooks(
+        let succeeded = RustCoreHooks.prepareHooks(
             for: .claudeCode,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        )
+        ).succeeded
 
         XCTAssertTrue(succeeded)
         XCTAssertFalse(
@@ -856,28 +841,43 @@ final class HookConfigurationWriterTests: XCTestCase {
             "hook wiring travels via launch arguments now, not a file every session in this project shares"
         )
 
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
         XCTAssertTrue(FileManager.default.fileExists(atPath: eventFile.path))
     }
 
-    func testConfigureHooksTruncatesStaleEventFileOnRelaunch() throws {
-        let writer = HookConfigurationWriter()
+    func testConfigureHooksTruncatesStaleEventFileOnFreshLaunchButPreservesOnReattach() throws {
         let sessionID = UUID()
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
         try FileManager.default.createDirectory(at: eventFile.deletingLastPathComponent(), withIntermediateDirectories: true)
         try Data("stale from a previous launch\n".utf8).write(to: eventFile)
-        let followup = URL(fileURLWithPath: eventFile.path + HookConfigurationWriter.cursorFollowupSuffix)
-        let queue = URL(fileURLWithPath: eventFile.path + HookConfigurationWriter.antigravityQueueSuffix)
+        let followup = URL(fileURLWithPath: eventFile.path + RustCoreHooks.cursorFollowupSuffix)
+        let queue = URL(fileURLWithPath: eventFile.path + RustCoreHooks.antigravityQueueSuffix)
         try Data("queued phone prompt\n".utf8).write(to: followup)
         try Data(#"{"injectSteps":[]}"#.utf8).write(to: queue)
 
-        _ = writer.configureHooks(
+        // Reattaching to a live pane keeps side files intact and starts tailing at EOF (B11).
+        let reattach = RustCoreHooks.prepareHooks(
             for: .claudeCode,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
-            supportDirectory: supportDirectory
+            supportDirectory: supportDirectory,
+            reattaching: true
         )
+        XCTAssertTrue(reattach.succeeded)
+        XCTAssertGreaterThan(reattach.tailStart.offset, 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: followup.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: queue.path))
 
+        // Fresh launch truncates event file and removes queued prompts.
+        let fresh = RustCoreHooks.prepareHooks(
+            for: .claudeCode,
+            sessionID: sessionID,
+            workingDirectory: workingDirectory,
+            supportDirectory: supportDirectory,
+            reattaching: false
+        )
+        XCTAssertTrue(fresh.succeeded)
+        XCTAssertEqual(fresh.tailStart.offset, 0)
         let contents = try String(contentsOf: eventFile, encoding: .utf8)
         XCTAssertTrue(contents.isEmpty)
         XCTAssertFalse(FileManager.default.fileExists(atPath: followup.path))
@@ -885,7 +885,6 @@ final class HookConfigurationWriterTests: XCTestCase {
     }
 
     func testConfigureHooksCleansLegacyFixedPathClaudeHookGroups() throws {
-        let writer = HookConfigurationWriter()
         let claudeDir = workingDirectory.appendingPathComponent(".claude", isDirectory: true)
         try FileManager.default.createDirectory(at: claudeDir, withIntermediateDirectories: true)
         let settingsFile = claudeDir.appendingPathComponent("settings.json", isDirectory: false)
@@ -914,15 +913,14 @@ final class HookConfigurationWriterTests: XCTestCase {
         try data.write(to: settingsFile)
 
         let sessionID = UUID()
-        let succeeded = writer.configureHooks(
+        let succeeded = RustCoreHooks.prepareHooks(
             for: .claudeCode,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        )
+        ).succeeded
         XCTAssertTrue(succeeded)
 
-        // Verify the file was cleaned
         let updatedData = try Data(contentsOf: settingsFile)
         let updatedSettings = try XCTUnwrap(JSONSerialization.jsonObject(with: updatedData) as? [String: Any])
 
@@ -930,16 +928,13 @@ final class HookConfigurationWriterTests: XCTestCase {
         XCTAssertEqual(updatedSettings["autoUpdaterStatus"] as? String, "disabled")
 
         let updatedHooks = try XCTUnwrap(updatedSettings["hooks"] as? [String: Any])
-        // Notification should have only the modern hook
         let notificationGroups = try XCTUnwrap(updatedHooks["Notification"] as? [[String: Any]])
         XCTAssertEqual(notificationGroups.count, 1)
         let notifCmd = ((notificationGroups.first?["hooks"] as? [[String: Any]])?.first)?["command"] as? String
         XCTAssertEqual(notifCmd, modernCommand)
 
-        // Stop had only the legacy hook, so Stop should be removed
         XCTAssertNil(updatedHooks["Stop"])
 
-        // PostToolUse had user custom hook, so it should remain
         let postToolGroups = try XCTUnwrap(updatedHooks["PostToolUse"] as? [[String: Any]])
         XCTAssertEqual(postToolGroups.count, 1)
         let postToolCmd = ((postToolGroups.first?["hooks"] as? [[String: Any]])?.first)?["command"] as? String
@@ -947,7 +942,6 @@ final class HookConfigurationWriterTests: XCTestCase {
     }
 
     func testConfigureHooksRemovesEmptyHooksObjectWhenAllLegacy() throws {
-        let writer = HookConfigurationWriter()
         let claudeDir = workingDirectory.appendingPathComponent(".claude", isDirectory: true)
         try FileManager.default.createDirectory(at: claudeDir, withIntermediateDirectories: true)
         let settingsFile = claudeDir.appendingPathComponent("settings.json", isDirectory: false)
@@ -965,13 +959,12 @@ final class HookConfigurationWriterTests: XCTestCase {
         let data = try JSONSerialization.data(withJSONObject: initialSettings, options: [.prettyPrinted])
         try data.write(to: settingsFile)
 
-        let sessionID = UUID()
-        let succeeded = writer.configureHooks(
+        let succeeded = RustCoreHooks.prepareHooks(
             for: .claudeCode,
-            sessionID: sessionID,
+            sessionID: UUID(),
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        )
+        ).succeeded
         XCTAssertTrue(succeeded)
 
         let updatedData = try Data(contentsOf: settingsFile)
@@ -980,7 +973,7 @@ final class HookConfigurationWriterTests: XCTestCase {
     }
 
     func testLaunchArgumentsCarryOnlyThisSessionsHookGroups() throws {
-        let arguments = HookConfigurationWriter.launchArguments(
+        let arguments = RustCoreHooks.launchArguments(
             for: .claudeCode,
             supportDirectory: supportDirectory
         )
@@ -991,14 +984,13 @@ final class HookConfigurationWriterTests: XCTestCase {
             JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any]
         )
         let hooks = try XCTUnwrap(settings["hooks"] as? [String: Any])
-        let events = HookConfigurationWriter.claudeObservedEvents + ["PreToolUse", "PermissionRequest", "MessageDisplay"]
+        let events = RustCoreHooks.claudeObservedEvents + ["PreToolUse", "PermissionRequest", "MessageDisplay"]
         XCTAssertEqual(Set(hooks.keys), Set(events))
         for event in events {
             let groups = try XCTUnwrap(hooks[event] as? [[String: Any]], "\(event) must be present")
             let handler = try XCTUnwrap((groups.first?["hooks"] as? [[String: Any]])?.first)
             let command = try XCTUnwrap(handler["command"] as? String)
-            XCTAssertTrue(command.contains(HookConfigurationWriter.eventFileEnvironmentKey), event)
-            // Only the decision hook may hold Claude up; recording runs in the background.
+            XCTAssertTrue(command.contains(RustCoreHooks.eventFileEnvironmentKey), event)
             XCTAssertEqual(handler["async"] as? Bool, event == "PermissionRequest" ? nil : true, event)
         }
         let preToolGroups = try XCTUnwrap(hooks["PreToolUse"] as? [[String: Any]])
@@ -1006,10 +998,8 @@ final class HookConfigurationWriterTests: XCTestCase {
         XCTAssertNil(hooks["SubagentStop"], "Claude's helpers fire SubagentStop after the turn's Stop")
     }
 
-    /// Runs the generated commands the way Claude does — JSON on stdin, the
-    /// event file in the environment — and checks where each line lands.
     func testClaudeHookCommandsRecordStatusAndDisplaySeparately() throws {
-        let arguments = HookConfigurationWriter.launchArguments(for: .claudeCode, supportDirectory: supportDirectory)
+        let arguments = RustCoreHooks.launchArguments(for: .claudeCode, supportDirectory: supportDirectory)
         let settings = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(arguments[1].utf8)) as? [String: Any])
         let hooks = try XCTUnwrap(settings["hooks"] as? [String: Any])
         func command(_ event: String) throws -> String {
@@ -1017,15 +1007,15 @@ final class HookConfigurationWriterTests: XCTestCase {
             return try XCTUnwrap(((groups.first?["hooks"] as? [[String: Any]])?.first)?["command"] as? String)
         }
         let sessionID = UUID()
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
-        let displayFile = HookConfigurationWriter.displayFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let displayFile = RustCoreHooks.displayFilePath(for: sessionID, supportDirectory: supportDirectory)
         try FileManager.default.createDirectory(at: eventFile.deletingLastPathComponent(), withIntermediateDirectories: true)
 
         func run(_ command: String, input: String) throws {
             let process = Process()
             process.executableURL = URL(fileURLWithPath: "/bin/sh")
             process.arguments = ["-c", command]
-            process.environment = [HookConfigurationWriter.eventFileEnvironmentKey: eventFile.path]
+            process.environment = [RustCoreHooks.eventFileEnvironmentKey: eventFile.path]
             let stdin = Pipe()
             process.standardInput = stdin
             try process.run()
@@ -1051,11 +1041,11 @@ final class HookConfigurationWriterTests: XCTestCase {
     func testClaudeSessionStartReportsTheConversationTheProcessIsIn() {
         let clear = #"{"hook_event_name":"SessionStart","session_id":"bb6257b4","source":"clear"}"#
         XCTAssertEqual(
-            HookEventReceiver.sessionIdentityEvent(forLine: clear, agent: .claudeCode),
-            HookSessionIdentityEvent(agent: .claudeCode, nativeSessionID: "bb6257b4", source: "clear")
+            RustCoreHooks.parseHookLine(clear, agent: .claudeCode).identity,
+            RustHookSessionIdentity(agent: .claudeCode, nativeSessionID: "bb6257b4", source: "clear")
         )
-        XCTAssertNil(HookEventReceiver.sessionIdentityEvent(forLine: #"{"hook_event_name":"Stop","session_id":"x"}"#, agent: .claudeCode))
-        XCTAssertNil(HookEventReceiver.sessionIdentityEvent(forLine: clear, agent: .codexCLI))
+        XCTAssertNil(RustCoreHooks.parseHookLine(#"{"hook_event_name":"Stop","session_id":"x"}"#, agent: .claudeCode).identity)
+        XCTAssertNil(RustCoreHooks.parseHookLine(clear, agent: .codexCLI).identity)
     }
 
     func testInterruptOnScreenEndsAHookHeldWorkingEpisode() {
@@ -1073,7 +1063,6 @@ final class HookConfigurationWriterTests: XCTestCase {
         )
     }
 
-    /// Cursor approvals fire no clearing hook; a free composer must end the wait.
     func testCursorComposerEndsTurnClearsHookHeldWaiting() {
         let cursorScreen = """
         ● Done.
@@ -1081,7 +1070,10 @@ final class HookConfigurationWriterTests: XCTestCase {
         │ > follow up            │
         └────────────────────────┘
         """
-        let observation = TerminalScreenHeuristic(agent: .cursorAgent).observation(forScreen: cursorScreen)
+        let coreObs = RustCoreHooks.observeScreen(cursorScreen, agent: .cursorAgent)
+        let observation = coreObs.map {
+            SessionStatusObservation($0.status, waitingReason: $0.waitingReason, cause: $0.cause, suggestsAgentExit: $0.suggestsAgentExit, endsTurn: $0.endsTurn)
+        }
         XCTAssertEqual(observation?.status, .readyForReview)
         XCTAssertEqual(observation?.endsTurn, true, "Cursor free composer must end a hook-held wait")
 
@@ -1098,9 +1090,9 @@ final class HookConfigurationWriterTests: XCTestCase {
                 .appendingPathComponent("ProviderFixtures/claude-code/screens/working-thinking.txt"),
             encoding: .utf8
         )
-        let observation = TerminalScreenHeuristic(agent: .claudeCode).observation(forScreen: screen)
+        let observation = RustCoreHooks.observeScreen(screen, agent: .claudeCode)
         XCTAssertEqual(observation?.status, .working)
-        XCTAssertTrue(observation?.cause?.contains("thought for") == true)
+        XCTAssertTrue(observation?.cause.contains("thought for") == true)
     }
 
     func testStaleThoughtForWithoutSpinnerDoesNotBlockReadyComposer() {
@@ -1110,7 +1102,7 @@ final class HookConfigurationWriterTests: XCTestCase {
         ❯
         """
         XCTAssertEqual(
-            TerminalScreenHeuristic(agent: .claudeCode).status(forScreen: screen),
+            RustCoreHooks.observeScreen(screen, agent: .claudeCode)?.status,
             .readyForReview,
             "bare 'thought for' in transcript must not outrank a free composer"
         )
@@ -1123,34 +1115,26 @@ final class HookConfigurationWriterTests: XCTestCase {
         ❯
         """
         XCTAssertEqual(
-            TerminalScreenHeuristic().status(forScreen: screen),
+            RustCoreHooks.observeScreen(screen, agent: nil)?.status,
             .readyForReview,
             "quoted help must not outrank a free composer"
         )
     }
 
-    // OpenCode and Antigravity are hook-capable but their wiring travels through
-    // configureHooks's stable project-plugin write, not launchArguments.
     func testLaunchArgumentsEmptyForPluginWiredProviders() {
         for agent in [AgentKind.openCode, .antigravity] {
-            XCTAssertTrue(HookConfigurationWriter.supportsHooks(for: agent), "\(agent)")
+            XCTAssertTrue(RustCoreHooks.supportsHooks(for: agent), "\(agent)")
             XCTAssertTrue(
-                HookConfigurationWriter.launchArguments(for: agent, supportDirectory: supportDirectory).isEmpty,
+                RustCoreHooks.launchArguments(for: agent, supportDirectory: supportDirectory).isEmpty,
                 "\(agent)"
             )
         }
     }
 
-    /// Never the real `~/.config/opencode/plugins`.
     private var openCodePluginsDirectory: URL {
         workingDirectory.deletingLastPathComponent().appendingPathComponent("opencode-plugins", isDirectory: true)
     }
 
-    private var openCodeWriter: HookConfigurationWriter {
-        HookConfigurationWriter(openCodeGlobalPluginsDirectory: openCodePluginsDirectory)
-    }
-
-    /// Never the real `~/.gemini/config/hooks.json`.
     private var antigravityHooksFile: URL {
         workingDirectory.deletingLastPathComponent().appendingPathComponent("gemini-config/hooks.json")
     }
@@ -1159,17 +1143,21 @@ final class HookConfigurationWriterTests: XCTestCase {
         workingDirectory.appendingPathComponent(".agents/hooks.json")
     }
 
-    private var antigravityWriter: HookConfigurationWriter {
-        HookConfigurationWriter(antigravityGlobalHooksFile: antigravityHooksFile)
+    private var hookGlobalPaths: RustHookGlobalConfigPaths {
+        RustHookGlobalConfigPaths(
+            antigravityGlobalHooksFile: antigravityHooksFile,
+            openCodeGlobalPluginsDirectory: openCodePluginsDirectory
+        )
     }
 
     private func configureAntigravity(sessionID: UUID = UUID()) -> Bool {
-        antigravityWriter.configureHooks(
+        RustCoreHooks.prepareHooks(
             for: .antigravity,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
-            supportDirectory: supportDirectory
-        )
+            supportDirectory: supportDirectory,
+            paths: hookGlobalPaths
+        ).succeeded
     }
 
     private func readAntigravityHooks() throws -> [String: Any] {
@@ -1185,7 +1173,6 @@ final class HookConfigurationWriterTests: XCTestCase {
         return try XCTUnwrap(handler["command"] as? String)
     }
 
-    /// Runs a hooks-file command the way agy does: `sh -c`, JSON on stdin.
     private func runShellCommand(_ command: String, stdin: String, environment: [String: String]) throws -> String {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -1229,12 +1216,12 @@ final class HookConfigurationWriterTests: XCTestCase {
     func testAntigravityHookRecordsThroughTheSessionsEventFileAndDecidesNothing() throws {
         let sessionID = UUID()
         XCTAssertTrue(configureAntigravity(sessionID: sessionID))
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
 
         let stdout = try runShellCommand(
             try antigravityCommand("PreToolUse"),
             stdin: #"{"toolCall":{"name":"ask_question"}}"#,
-            environment: [HookConfigurationWriter.eventFileEnvironmentKey: eventFile.path]
+            environment: [RustCoreHooks.eventFileEnvironmentKey: eventFile.path]
         )
 
         XCTAssertEqual(stdout, "", "agy 1.3.0 treats a silent PreToolUse like no hook; an allow never skips its picker")
@@ -1251,15 +1238,13 @@ final class HookConfigurationWriterTests: XCTestCase {
         }
     }
 
-    /// A phone prompt sent mid-turn waits in the queue file until Antigravity's
-    /// next `PreInvocation`, which must inject it exactly once.
     func testAntigravityPreInvocationInjectsQueuedPromptsOnce() throws {
         let sessionID = UUID()
         XCTAssertTrue(configureAntigravity(sessionID: sessionID))
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
         let queued = #"{"injectSteps":[{"userMessage":"Also update the README"}]}"#
         try Data(queued.utf8).write(to: URL(fileURLWithPath: eventFile.path + ".queue"))
-        let environment = [HookConfigurationWriter.eventFileEnvironmentKey: eventFile.path]
+        let environment = [RustCoreHooks.eventFileEnvironmentKey: eventFile.path]
 
         let first = try runShellCommand(try antigravityCommand("PreInvocation"), stdin: "{}", environment: environment)
         let second = try runShellCommand(try antigravityCommand("PreInvocation"), stdin: "{}", environment: environment)
@@ -1313,12 +1298,10 @@ final class HookConfigurationWriterTests: XCTestCase {
         let root = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: legacyProjectHooksFile)) as? [String: Any])
         XCTAssertEqual(Set(root.keys), ["user-hook"])
 
-        // A file that held only Flotilla's group goes away entirely.
         try JSONSerialization.data(withJSONObject: ["flotilla-status": [:] as [String: Any]]).write(to: legacyProjectHooksFile)
         XCTAssertTrue(configureAntigravity())
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacyProjectHooksFile.path))
 
-        // Unparseable project JSON is never rewritten.
         let malformed = Data("not json".utf8)
         try malformed.write(to: legacyProjectHooksFile)
         XCTAssertTrue(configureAntigravity(), "a project file Flotilla can't clean must not block the launch")
@@ -1326,14 +1309,13 @@ final class HookConfigurationWriterTests: XCTestCase {
     }
 
     func testCodexWritesWrapperScriptAndBuildsInlineHookArguments() throws {
-        let writer = HookConfigurationWriter()
         let sessionID = UUID()
-        let succeeded = writer.configureHooks(
+        let succeeded = RustCoreHooks.prepareHooks(
             for: .codexCLI,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        )
+        ).succeeded
         XCTAssertTrue(succeeded)
 
         let scriptPath = supportDirectory
@@ -1344,13 +1326,11 @@ final class HookConfigurationWriterTests: XCTestCase {
         let permissions = try XCTUnwrap(attributes[.posixPermissions] as? Int)
         XCTAssertEqual(permissions & 0o111, 0o111, "the wrapper script must be executable")
 
-        // Codex's script is observational: no output means the provider's
-        // normal approval prompt remains in control.
         let scriptContents = try String(contentsOf: scriptPath, encoding: .utf8)
         XCTAssertFalse(scriptContents.contains("decision"))
-        XCTAssertTrue(scriptContents.contains(HookConfigurationWriter.eventFileEnvironmentKey))
+        XCTAssertTrue(scriptContents.contains(RustCoreHooks.eventFileEnvironmentKey))
 
-        let arguments = HookConfigurationWriter.launchArguments(
+        let arguments = RustCoreHooks.launchArguments(
             for: .codexCLI,
             supportDirectory: supportDirectory
         )
@@ -1364,14 +1344,14 @@ final class HookConfigurationWriterTests: XCTestCase {
 
     func testCodexWrapperCopiesSelfDescribingPayloadWithoutDecision() throws {
         let sessionID = UUID()
-        XCTAssertTrue(HookConfigurationWriter().configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .codexCLI,
             sessionID: sessionID,
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        ))
+        ).succeeded)
         let script = supportDirectory.appendingPathComponent("hooks/flotilla-codex.sh")
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
         let payload = #"{"hook_event_name":"PermissionRequest"}"#
 
         let stdout = try runScript(at: script, stdin: payload, eventFile: eventFile)
@@ -1387,12 +1367,13 @@ final class HookConfigurationWriterTests: XCTestCase {
         let results = await withTaskGroup(of: Bool.self, returning: [Bool].self) { group in
             for _ in 0..<12 {
                 group.addTask {
-                    HookConfigurationWriter(antigravityGlobalHooksFile: globalHooksFile).configureHooks(
+                    RustCoreHooks.prepareHooks(
                         for: .antigravity,
                         sessionID: UUID(),
                         workingDirectory: workingDirectory,
-                        supportDirectory: supportDirectory
-                    )
+                        supportDirectory: supportDirectory,
+                        paths: RustHookGlobalConfigPaths(antigravityGlobalHooksFile: globalHooksFile)
+                    ).succeeded
                 }
             }
             var values: [Bool] = []
@@ -1414,24 +1395,25 @@ final class HookConfigurationWriterTests: XCTestCase {
         let existing = Data("user-owned, even if malformed".utf8)
         try existing.write(to: configFile)
 
-        XCTAssertTrue(HookConfigurationWriter().configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .codexCLI,
             sessionID: UUID(),
             workingDirectory: workingDirectory,
             supportDirectory: supportDirectory
-        ))
+        ).succeeded)
 
         XCTAssertEqual(try Data(contentsOf: configFile), existing)
     }
+
     func testOpenCodeRelaunchOverwritesRatherThanAccumulating() throws {
-        let writer = openCodeWriter
         let sessionID = UUID()
         for _ in 0..<3 {
-            _ = writer.configureHooks(
+            _ = RustCoreHooks.prepareHooks(
                 for: .openCode,
                 sessionID: sessionID,
                 workingDirectory: workingDirectory,
-                supportDirectory: supportDirectory
+                supportDirectory: supportDirectory,
+                paths: hookGlobalPaths
             )
         }
 
@@ -1440,18 +1422,19 @@ final class HookConfigurationWriterTests: XCTestCase {
     }
 
     func testOpenCodeTwoSessionsShareOneEnvironmentRoutedPlugin() throws {
-        let writer = openCodeWriter
-        _ = writer.configureHooks(
+        _ = RustCoreHooks.prepareHooks(
             for: .openCode,
             sessionID: UUID(),
             workingDirectory: workingDirectory,
-            supportDirectory: supportDirectory
+            supportDirectory: supportDirectory,
+            paths: hookGlobalPaths
         )
-        _ = writer.configureHooks(
+        _ = RustCoreHooks.prepareHooks(
             for: .openCode,
             sessionID: UUID(),
             workingDirectory: workingDirectory,
-            supportDirectory: supportDirectory
+            supportDirectory: supportDirectory,
+            paths: hookGlobalPaths
         )
 
         let entries = try FileManager.default.contentsOfDirectory(atPath: openCodePluginsDirectory.path)
@@ -1465,12 +1448,13 @@ final class HookConfigurationWriterTests: XCTestCase {
         let results = await withTaskGroup(of: Bool.self, returning: [Bool].self) { group in
             for _ in 0..<12 {
                 group.addTask {
-                    HookConfigurationWriter(openCodeGlobalPluginsDirectory: pluginsDirectory).configureHooks(
+                    RustCoreHooks.prepareHooks(
                         for: .openCode,
                         sessionID: UUID(),
                         workingDirectory: workingDirectory,
-                        supportDirectory: supportDirectory
-                    )
+                        supportDirectory: supportDirectory,
+                        paths: RustHookGlobalConfigPaths(openCodeGlobalPluginsDirectory: pluginsDirectory)
+                    ).succeeded
                 }
             }
             var values: [Bool] = []
@@ -1489,12 +1473,13 @@ final class HookConfigurationWriterTests: XCTestCase {
         try Data().write(to: legacy)
         try Data().write(to: userPlugin)
 
-        XCTAssertTrue(openCodeWriter.configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .openCode,
             sessionID: UUID(),
             workingDirectory: workingDirectory,
-            supportDirectory: supportDirectory
-        ))
+            supportDirectory: supportDirectory,
+            paths: hookGlobalPaths
+        ).succeeded)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: legacy.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: userPlugin.path))

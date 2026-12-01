@@ -134,7 +134,7 @@ final class CompanionHost {
         self.openCodeSubscription = openCodeSubscription
         cachedCatalog = CompanionSnapshotBuilder.catalog(openCodeSubscription: openCodeSubscription())
 
-        socketURL = HookConfigurationWriter.companionSocketPath(supportDirectory: supportDirectory)
+        socketURL = RustCoreHooks.companionSocketPath(supportDirectory: supportDirectory)
         let adapters = CompanionAdapterRegistry(support: supportDirectory)
         self.adapters = adapters
         router = CompanionCommandRouter(store: store, gitService: gitService, bridge: bridge, adapters: adapters)
@@ -189,7 +189,7 @@ final class CompanionHost {
         #if FLOTILLA_EPHEMERAL
         let liveSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
             .appendingPathComponent("Flotilla", isDirectory: true)
-        let liveSocket = HookConfigurationWriter.companionSocketPath(supportDirectory: liveSupport)
+        let liveSocket = RustCoreHooks.companionSocketPath(supportDirectory: liveSupport)
         guard socketURL.resolvingSymlinksInPath() != liveSocket.resolvingSymlinksInPath() else {
             setupError = "Ephemeral refused to use the running Flotilla app's companion socket."
             status = .failed(setupError!)

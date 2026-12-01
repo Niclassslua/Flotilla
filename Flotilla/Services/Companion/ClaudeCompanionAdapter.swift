@@ -24,8 +24,8 @@ final class ClaudeCompanionAdapter: CompanionSessionAdapter {
 
     init(session: Session, bridge: ClaudePermissionBridge, support: URL, screen: @escaping (UUID) async -> String?, send: @escaping (Data) -> Void) {
         self.session = session; self.bridge = bridge
-        events = HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support)
-        display = HookConfigurationWriter.displayFilePath(for: session.id, supportDirectory: support)
+        events = RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support)
+        display = RustCoreHooks.displayFilePath(for: session.id, supportDirectory: support)
         self.screen = screen; self.send = send
     }
 

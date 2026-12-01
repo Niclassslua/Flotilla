@@ -6,16 +6,10 @@ import SessionKit
 import ProcessKit
 import HooksKit
 
-/// Wires one `SessionScreenMonitor` per running session to the app's
-/// `AppStore` (status updates) and a `NotificationDispatching` (macOS
-/// notifications), via `WaitingNotificationGate` so a notification fires
-/// only on the transition into waiting, not on every poll that still sees
-/// the prompt.
-///
-/// Status comes from what each agent draws on its screen. Inferring it from
-/// output volume instead — the previous approach — could not distinguish an
-/// agent doing work from a terminal redrawing itself, so merely opening a
-/// session's tab was enough to mark it "Working".
+/// Wires one `SessionScreenMonitor` and one Rust `RustHookTailer` per running
+/// session to the app's `AppStore` (status updates) and a
+/// `NotificationDispatching` (macOS notifications), via `WaitingNotificationGate`
+/// so a notification fires only on the transition into waiting.
 @Observable
 @MainActor
 final class HookCoordinator {
@@ -25,7 +19,8 @@ final class HookCoordinator {
     private let notificationsEnabled: @MainActor () -> Bool
     private let hookSupportDirectory: URL
     private var monitors: [UUID: SessionScreenMonitor] = [:]
-    private var hookReceivers: [UUID: HookEventReceiver] = [:]
+    private var hookTailers: [UUID: RustHookTailer] = [:]
+    private var hookTasks: [UUID: Task<Void, Never>] = [:]
     private var codexStatusObservers: [UUID: CodexAppServerStatusObserver] = [:]
     private var gates: [UUID: WaitingNotificationGate] = [:]
     private var arbiters: [UUID: SessionStatusObservationArbiter] = [:]
@@ -36,12 +31,6 @@ final class HookCoordinator {
     /// to inspect the real, out-of-process system Notification Center.
     private(set) var lastNotifiedSessionTitle: String?
 
-    /// `requestsAuthorization` is false under `UI_TESTING`: the real
-    /// `UNUserNotificationCenter` authorization prompt is a genuine system
-    /// TCC dialog (ad-hoc/local code signing means it can re-prompt on
-    /// every fresh build, since macOS keys the decision to the code
-    /// signature), and it can block the app's main window from ever
-    /// appearing until dismissed — automated tests must never risk that.
     init(
         store: AppStore,
         screenReader: any SessionScreenReading,
@@ -59,18 +48,22 @@ final class HookCoordinator {
         store.onAgentChanged = { [weak self] sessionID in
             self?.resync(sessionID: sessionID)
         }
+        let shouldObserve = !ProcessInfo.processInfo.environment.keys.contains("UI_TESTING")
+            || ProcessInfo.processInfo.environment["UI_TESTING_SIMULATE_WAITING_SESSION"] != nil
+        if shouldObserve {
+            store.onHooksPrepared = { [weak self] sessionID, tailStart in
+                self?.armHookTailer(sessionID: sessionID, tailStart: tailStart)
+            }
+        }
         let shouldRequestAuth = isConfiguredToNotify?() ?? notificationsEnabled()
         if requestsAuthorization, shouldRequestAuth, ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
             Task { await Self.requestAuthorizationIfUndetermined() }
         }
-        if !ProcessInfo.processInfo.environment.keys.contains("UI_TESTING") || ProcessInfo.processInfo.environment["UI_TESTING_SIMULATE_WAITING_SESSION"] != nil {
+        if shouldObserve {
             observeAll()
         }
     }
 
-    /// Asks macOS for permission only when it has never been asked; a no-op
-    /// once the user has answered. Notifications silently fail to post
-    /// without this, so call it whenever delivery becomes configured.
     static func requestAuthorizationIfUndetermined() async {
         guard ProcessInfo.processInfo.environment["UI_TESTING"] != "1" else { return }
         let center = UNUserNotificationCenter.current()
@@ -84,66 +77,102 @@ final class HookCoordinator {
     }
 
     /// Starts watching any session that isn't being watched yet — safe to
-    /// call again whenever the session list changes (idempotent per session
-    /// via the `monitors` dictionary check in `observe`).
+    /// call again whenever the session list changes.
     func observeAll() {
         let activeIDs = Set(store.sessions.map(\.id))
-        for sessionID in monitors.keys where !activeIDs.contains(sessionID) || store.process(for: sessionID) == nil {
-            monitors[sessionID]?.stop()
-            hookReceivers[sessionID]?.stop()
-            codexStatusObservers[sessionID]?.stop()
-            tasks[sessionID]?.cancel()
-            monitors[sessionID] = nil
-            hookReceivers[sessionID] = nil
-            codexStatusObservers[sessionID] = nil
-            tasks[sessionID] = nil
-            gates[sessionID] = nil
-            arbiters[sessionID] = nil
+        let trackedIDs = Set(monitors.keys).union(hookTailers.keys)
+        for sessionID in trackedIDs where !activeIDs.contains(sessionID) || (store.process(for: sessionID) == nil && !store.isLaunching(sessionID)) {
+            stopObservation(for: sessionID)
         }
         for session in store.sessions where store.process(for: session.id) != nil {
             observe(sessionID: session.id)
         }
     }
 
-    /// Runs `SessionScreenMonitor` for every session, and — for agent kinds
-    /// `HookConfigurationWriter` supports — a `HookEventReceiver` alongside
-    /// it. Codex additionally gets a private app-server status observer. All
-    /// feeds enter the same `handle` funnel. This is deliberately
-    /// "both, always" rather than "hook primary, screen fallback on
-    /// timeout": a broken hook pipe (event-file creation failure, agent
-    /// restyle) then degrades to exactly today's screen-only behavior
-    /// instead of to no status at all, with no timeout/cutover logic to get
-    /// wrong.
-    /// `applyObservedStatus`'s existing no-op-on-unchanged-status guard
-    /// keeps two agreeing sources from being noisier than one.
-    /// Rebuilds this session's observation against the agent it is running
-    /// *now*.
-    ///
-    /// `observe(sessionID:)` is idempotent by design and returns early when a
-    /// monitor already exists, and the `HookEventReceiver` it builds captures
-    /// the session's `AgentKind` for its lifetime — `observation(forLine:agent:)`
-    /// branches its entire JSON schema on that value. After a handoff the
-    /// session is a different agent writing a different hook format, so the
-    /// receiver must be replaced rather than reused; left alone it parses the
-    /// new agent's events against the old agent's schema and silently drops
-    /// them, degrading status to the screen heuristic alone.
-    ///
-    /// `observeAll()`'s teardown cannot cover this: it keys off
-    /// `store.process(for:) == nil`, and `SessionProcessManager.terminate`
-    /// deliberately leaves the process entry in place until the exit handler
-    /// fires, so that condition is not yet true when the move happens.
     func resync(sessionID: UUID) {
+        stopObservation(for: sessionID)
+        observe(sessionID: sessionID)
+    }
+
+    private func stopObservation(for sessionID: UUID) {
         monitors[sessionID]?.stop()
-        hookReceivers[sessionID]?.stop()
+        hookTailers[sessionID]?.stop()
         codexStatusObservers[sessionID]?.stop()
         tasks[sessionID]?.cancel()
+        hookTasks[sessionID]?.cancel()
         monitors[sessionID] = nil
-        hookReceivers[sessionID] = nil
+        hookTailers[sessionID] = nil
         codexStatusObservers[sessionID] = nil
         tasks[sessionID] = nil
+        hookTasks[sessionID] = nil
         gates[sessionID] = nil
         arbiters[sessionID] = nil
-        observe(sessionID: sessionID)
+    }
+
+    private func ensureGateAndArbiter(for session: Session) -> WaitingNotificationGate {
+        if let existing = gates[session.id] {
+            if arbiters[session.id] == nil {
+                arbiters[session.id] = SessionStatusObservationArbiter(sessionHasProgressed: session.status != nil)
+            }
+            return existing
+        }
+        let gate = WaitingNotificationGate()
+        gates[session.id] = gate
+        arbiters[session.id] = SessionStatusObservationArbiter(sessionHasProgressed: session.status != nil)
+        return gate
+    }
+
+    /// Arms and starts the Rust hook tailer before the provider process launches,
+    /// using the exact start offset returned by `RustCoreHooks.prepareHooks` (B11).
+    private func armHookTailer(sessionID: UUID, tailStart: RustHookTailStart) {
+        guard let session = store.sessions.first(where: { $0.id == sessionID }),
+              RustCoreHooks.supportsHooks(for: session.agent) else { return }
+
+        hookTailers[sessionID]?.stop()
+        hookTasks[sessionID]?.cancel()
+        hookTailers[sessionID] = nil
+        hookTasks[sessionID] = nil
+
+        let gate = ensureGateAndArbiter(for: session)
+        let tailer = RustHookTailer(
+            filePath: RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: hookSupportDirectory),
+            agent: session.agent,
+            start: tailStart
+        )
+        hookTailers[sessionID] = tailer
+        hookTasks[sessionID] = Task { [weak self] in
+            tailer.start()
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask {
+                    for await status in tailer.observationStream {
+                        let observation = SessionStatusObservation(
+                            status.status,
+                            waitingReason: status.waitingReason,
+                            cause: status.cause
+                        )
+                        await self?.handle(
+                            observation: observation,
+                            source: .hook,
+                            sessionID: sessionID,
+                            gate: gate
+                        )
+                    }
+                }
+                group.addTask {
+                    for await event in tailer.permissionRequestStream {
+                        await self?.recordPermissionRequest(event, sessionID: sessionID)
+                    }
+                }
+                group.addTask {
+                    for await event in tailer.sessionIdentityStream {
+                        await self?.store.adoptAgentSessionID(
+                            event.nativeSessionID,
+                            forSessionID: sessionID
+                        )
+                    }
+                }
+            }
+        }
     }
 
     private func observe(sessionID: UUID) {
@@ -153,27 +182,13 @@ final class HookCoordinator {
         let monitor = SessionScreenMonitor(
             sessionID: sessionID,
             reader: screenReader,
-            heuristic: TerminalScreenHeuristic(agent: session.agent)
+            agent: session.agent
         )
-        let gate = WaitingNotificationGate()
+        let gate = ensureGateAndArbiter(for: session)
         monitors[sessionID] = monitor
-        gates[sessionID] = gate
-        // A session that already carries a persisted status has a history —
-        // its screen-derived `.readyForReview` is not the boot-screen misread
-        // the arbiter guards against, so it starts un-gated. A brand-new
-        // session (`nil` status) must earn `.readyForReview`.
-        arbiters[sessionID] = SessionStatusObservationArbiter(
-            sessionHasProgressed: session.status != nil
-        )
 
-        var hookReceiver: HookEventReceiver?
-        if HookConfigurationWriter.supportsHooks(for: session.agent) {
-            let receiver = HookEventReceiver(
-                filePath: HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: hookSupportDirectory),
-                agent: session.agent
-            )
-            hookReceivers[sessionID] = receiver
-            hookReceiver = receiver
+        if hookTailers[sessionID] == nil && RustCoreHooks.supportsHooks(for: session.agent) {
+            armHookTailer(sessionID: sessionID, tailStart: store.hookTailStart(for: sessionID))
         }
 
         var codexObserver: CodexAppServerStatusObserver?
@@ -190,7 +205,6 @@ final class HookCoordinator {
 
         tasks[sessionID] = Task { [weak self] in
             monitor.start()
-            hookReceiver?.start()
             codexObserver?.start()
             await withTaskGroup(of: Void.self) { group in
                 group.addTask {
@@ -201,31 +215,6 @@ final class HookCoordinator {
                             sessionID: sessionID,
                             gate: gate
                         )
-                    }
-                }
-                if let hookReceiver {
-                    group.addTask {
-                        for await observation in hookReceiver.observationStream {
-                            await self?.handle(
-                                observation: observation,
-                                source: .hook,
-                                sessionID: sessionID,
-                                gate: gate
-                            )
-                        }
-                    }
-                    group.addTask {
-                        for await event in hookReceiver.permissionRequestStream {
-                            await self?.recordPermissionRequest(event, sessionID: sessionID)
-                        }
-                    }
-                    group.addTask {
-                        for await event in hookReceiver.sessionIdentityStream {
-                            await self?.store.adoptAgentSessionID(
-                                event.nativeSessionID,
-                                forSessionID: sessionID
-                            )
-                        }
                     }
                 }
                 if let codexObserver {
@@ -250,10 +239,6 @@ final class HookCoordinator {
         sessionID: UUID,
         gate: WaitingNotificationGate
     ) async {
-        // A dead agent's pane stays open under `remain-on-exit`, so its exit
-        // is only visible on screen. Once tmux confirms it, the store has
-        // settled the status from the real exit code and the screen has
-        // nothing further to say.
         if source == .screen,
            observation.suggestsAgentExit,
            await store.confirmAgentExit(sessionID: sessionID) {
@@ -305,10 +290,7 @@ final class HookCoordinator {
         }
     }
 
-    /// Logs one permission ask for Home's Top permissions widget. Never
-    /// throws into the caller — a write failure here must not disrupt
-    /// status tracking, which shares this same event stream's task group.
-    private func recordPermissionRequest(_ event: HookPermissionRequestEvent, sessionID: UUID) async {
+    private func recordPermissionRequest(_ event: RustHookPermissionRequest, sessionID: UUID) async {
         let pattern = PermissionPattern.normalize(event: event)
         try? store.permissionLogStore.record(
             sessionID: sessionID.uuidString,

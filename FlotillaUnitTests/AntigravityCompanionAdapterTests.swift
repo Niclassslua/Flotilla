@@ -30,7 +30,7 @@ final class AntigravityCompanionAdapterTests: XCTestCase {
     }
 
     private var logFile: URL { support.appendingPathComponent("agy.log") }
-    private var eventFile: URL { HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support) }
+    private var eventFile: URL { RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support) }
 
     private func makeAdapter() -> AntigravityCompanionAdapter {
         AntigravityCompanionAdapter(

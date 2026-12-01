@@ -43,8 +43,8 @@ final class ClaudeCompanionAdapterTests: XCTestCase {
         }
     }
 
-    private var displayFile: URL { HookConfigurationWriter.displayFilePath(for: session.id, supportDirectory: support) }
-    private var eventFile: URL { HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support) }
+    private var displayFile: URL { RustCoreHooks.displayFilePath(for: session.id, supportDirectory: support) }
+    private var eventFile: URL { RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support) }
 
     private func chunk(_ message: String, _ index: Int, _ delta: String, final: Bool = false) -> String {
         #"{"hook_event_name":"MessageDisplay","message_id":"\#(message)","index":\#(index),"final":\#(final),"delta":"\#(delta)"}"#

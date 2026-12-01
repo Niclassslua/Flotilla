@@ -295,8 +295,8 @@ final class CursorCompanionAdapterTests: XCTestCase {
     }
 
     private func followupQueue(for session: Session) -> URL {
-        URL(fileURLWithPath: HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support).path
-            + HookConfigurationWriter.cursorFollowupSuffix)
+        URL(fileURLWithPath: RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support).path
+            + RustCoreHooks.cursorFollowupSuffix)
     }
 
     /// Mid-turn, a phone prompt waits for the turn's `stop` hook, which

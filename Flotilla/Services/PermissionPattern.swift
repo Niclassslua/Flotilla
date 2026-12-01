@@ -1,5 +1,4 @@
 import Foundation
-import HooksKit
 
 /// Groups a raw permission ask into the pattern Home's Top permissions
 /// widget counts against — coarse enough that "ran `npm install` 11 times"
@@ -22,7 +21,7 @@ enum PermissionPattern {
     /// - Edit/Write: the top-level path component plus `/**`.
     /// - WebFetch: the host.
     /// - Anything else: the tool name alone.
-    static func normalize(event: HookPermissionRequestEvent) -> String {
+    static func normalize(event: RustHookPermissionRequest) -> String {
         let tool = event.toolName
         guard let argument = event.primaryArgument, !argument.isEmpty else { return tool }
         switch tool.lowercased() {
