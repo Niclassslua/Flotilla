@@ -3,6 +3,7 @@ mod api;
 use flotilla_core::{
     domain::{AgentKind, SessionMode, SessionStatus},
     git::{FileDiff, Git, GitChangesSnapshot},
+    runtime::tmux::{tmux_capture_pane, tmux_dead_pane_exit, tmux_session_name},
     session::lifecycle::{CreateSessionInput, LifecycleEvent, SessionEngine},
     store::CoreSessionRecord,
 };
@@ -10,7 +11,7 @@ use rune::{col, row, text, text_input, tok, AppSpec, Cx, El, Key, KeyEvent, Text
 use std::{
     collections::HashMap,
     sync::mpsc::{self, Receiver},
-    time::Duration,
+    time::{Duration, Instant},
 };
 struct AppState {
     engine: Option<SessionEngine>,
@@ -23,6 +24,7 @@ struct AppState {
     message: Option<String>,
     diff: Option<Result<GitChangesSnapshot, String>>,
     diff_rx: Option<Receiver<(String, Result<GitChangesSnapshot, String>)>>,
+    launch_checks: Vec<(String, Instant)>,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -45,6 +47,7 @@ impl Default for AppState {
             message,
             diff: None,
             diff_rx: None,
+            launch_checks: Vec::new(),
         }
     }
 }
@@ -130,6 +133,10 @@ impl AppState {
         });
         if let Some(id) = created {
             self.creating = false;
+            if started {
+                self.launch_checks
+                    .push((id.clone(), Instant::now() + Duration::from_secs(2)));
+            }
             self.select(id);
         }
     }
@@ -154,17 +161,62 @@ impl AppState {
     }
 }
 fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
-    if let Some(rx) = &s.diff_rx {
-        if let Ok((id, result)) = rx.try_recv() {
-            if s.selected.as_deref() == Some(&id) {
-                s.diff = Some(result);
+    let mut changed = false;
+    if let Some(engine) = &mut s.engine {
+        if let (Some(config), Some(executable)) =
+            (&engine.config.tmux, &engine.config.tmux_executable)
+        {
+            let mut exited = Vec::new();
+            s.launch_checks.retain(|(id, until)| {
+                let name = tmux_session_name(id.clone());
+                if let Some(exit) =
+                    tmux_dead_pane_exit(executable.clone(), config.clone(), name.clone())
+                {
+                    let output = tmux_capture_pane(executable.clone(), config.clone(), name)
+                        .unwrap_or_default();
+                    let output: String = output.trim().chars().take(500).collect();
+                    exited.push((
+                        id.clone(),
+                        format!("Agent exited during startup ({exit:?}). {output}"),
+                    ));
+                    false
+                } else {
+                    Instant::now() < *until
+                }
+            });
+            for (id, message) in exited {
+                engine.capture_scrollback(&id);
+                engine.transition_direct(&id, SessionStatus::Crashed);
+                s.message = Some(message);
+                changed = true;
             }
-            s.diff_rx = None;
-            return true;
+        }
+    }
+    if changed {
+        s.refresh();
+    }
+    if !s.launch_checks.is_empty() {
+        tx.wake_after(Duration::from_millis(250));
+    }
+    if let Some(rx) = &s.diff_rx {
+        match rx.try_recv() {
+            Ok((id, result)) => {
+                if s.selected.as_deref() == Some(&id) {
+                    s.diff = Some(result);
+                }
+                s.diff_rx = None;
+                return true;
+            }
+            Err(mpsc::TryRecvError::Disconnected) => {
+                s.diff = Some(Err("Git worker stopped unexpectedly".into()));
+                s.diff_rx = None;
+                return true;
+            }
+            Err(mpsc::TryRecvError::Empty) => {}
         }
         tx.wake_after(Duration::from_millis(100));
     }
-    false
+    changed
 }
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if ev.is_command('n') {
@@ -274,8 +326,15 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
     for session in &s.sessions {
         if !format!(
             "{} {} {} {} {}",
-            session.title, session.goal, session.id, session.working_directory,
-            session.worktree.as_ref().map(|w| w.branch_name.as_str()).unwrap_or("")
+            session.title,
+            session.goal,
+            session.id,
+            session.working_directory,
+            session
+                .worktree
+                .as_ref()
+                .map(|w| w.branch_name.as_str())
+                .unwrap_or("")
         )
         .to_lowercase()
         .contains(&query)
@@ -347,16 +406,23 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
                 .color(t.text_secondary),
             )
             .child(text(&format!("Goal: {}", session.goal)).color(t.text))
-            .child(text("Scrollback").color(t.text))
-            .child(
-                text(
-                    String::from_utf8_lossy(&session.terminal_scrollback)
-                        .trim_end()
-                        .to_owned(),
-                )
-                .color(t.text_secondary),
-            )
-            .child(text("Changes").color(t.text));
+            .child(text("Scrollback").color(t.text));
+        if session.terminal_scrollback.is_empty() {
+            detail = detail.child(text("No scrollback available").color(t.text_secondary));
+        } else {
+            detail = detail.child(
+                col()
+                    .w_full()
+                    .h(140.0)
+                    .min_h(140.0)
+                    .scroll(rune::ScrollSpec::default())
+                    .child(
+                        text(String::from_utf8_lossy(&session.terminal_scrollback).into_owned())
+                            .color(t.text_secondary),
+                    ),
+            );
+        }
+        detail = detail.child(text("Changes").color(t.text));
         match &s.diff {
             None => detail = detail.child(text("Loading changes…").color(t.text_secondary)),
             Some(Err(error)) => {
