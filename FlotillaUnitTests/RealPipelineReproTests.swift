@@ -388,7 +388,7 @@ final class RealPipelineReproTests: XCTestCase {
             Wrapped: \(manager.isTmuxWrapped(sessionID: created.id)); app error: \(store.lastOperationError ?? "none").
             """)
         XCTAssertEqual(
-            TerminalScreenHeuristic().observation(forScreen: banner)?.suggestsAgentExit,
+            RustCoreHooks.observeScreen(banner, agent: nil)?.suggestsAgentExit,
             true,
             "the banner tmux actually draws must be one the screen heuristic recognises"
         )

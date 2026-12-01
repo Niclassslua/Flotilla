@@ -144,9 +144,10 @@ final class SessionCharacterizationTests: XCTestCase {
 
         for entry in corpus.cases {
             let agent = try XCTUnwrap(AgentKind(rawValue: entry.agent), "Unknown agent \(entry.agent)")
-            let observation = HookEventReceiver.observation(forLine: entry.line, agent: agent)
-            let permission = HookEventReceiver.permissionRequestEvent(forLine: entry.line, agent: agent)
-            let identity = HookEventReceiver.sessionIdentityEvent(forLine: entry.line, agent: agent)
+            let parsed = RustCoreHooks.parseHookLine(entry.line, agent: agent)
+            let observation = parsed.status
+            let permission = parsed.permission
+            let identity = parsed.identity
 
             XCTAssertEqual(observation?.status.rawValue, entry.expectedStatus, "status mismatch for \(entry.name)")
             XCTAssertEqual(observation?.waitingReason?.rawValue, entry.expectedWaitingReason, "waitingReason mismatch for \(entry.name)")
@@ -298,9 +299,10 @@ final class SessionCharacterizationTests: XCTestCase {
         rawCases.append(contentsOf: synthetic)
 
         let built: [HookCorpus.Case] = rawCases.map { name, agent, line in
-            let obs = HookEventReceiver.observation(forLine: line, agent: agent)
-            let perm = HookEventReceiver.permissionRequestEvent(forLine: line, agent: agent)
-            let ident = HookEventReceiver.sessionIdentityEvent(forLine: line, agent: agent)
+            let parsed = RustCoreHooks.parseHookLine(line, agent: agent)
+            let obs = parsed.status
+            let perm = parsed.permission
+            let ident = parsed.identity
             return HookCorpus.Case(
                 name: name,
                 agent: agent.rawValue,
@@ -330,7 +332,7 @@ final class SessionCharacterizationTests: XCTestCase {
         // Launch arguments
         for expected in matrix.launchArguments {
             let agent = try XCTUnwrap(AgentKind(rawValue: expected.agent))
-            let actual = HookConfigurationWriter.launchArguments(for: agent, supportDirectory: supportDir)
+            let actual = RustCoreHooks.launchArguments(for: agent, supportDirectory: supportDir)
             XCTAssertEqual(actual, expected.arguments, "launchArguments mismatch for \(agent.rawValue)")
             if let expectedParsed = expected.parsedClaudeSettings {
                 XCTAssertEqual(actual.count, 2)
@@ -350,12 +352,20 @@ final class SessionCharacterizationTests: XCTestCase {
             let tempPlugins = tempRoot.appendingPathComponent("opencode/plugins", isDirectory: true)
             try FileManager.default.createDirectory(at: tempWork, withIntermediateDirectories: true)
 
-            let writer = HookConfigurationWriter(
+            let paths = RustHookGlobalConfigPaths(
                 antigravityGlobalHooksFile: tempRoot.appendingPathComponent("gemini/hooks.json"),
                 cursorGlobalHooksFile: tempRoot.appendingPathComponent("cursor/hooks.json"),
                 openCodeGlobalPluginsDirectory: tempPlugins
             )
-            XCTAssertTrue(writer.configureHooks(for: agent, sessionID: UUID(), workingDirectory: tempWork, supportDirectory: tempSupport))
+            XCTAssertTrue(
+                RustCoreHooks.prepareHooks(
+                    for: agent,
+                    sessionID: UUID(),
+                    workingDirectory: tempWork,
+                    supportDirectory: tempSupport,
+                    paths: paths
+                ).succeeded
+            )
 
             let baseDir = agent == .openCode ? tempPlugins : tempSupport
             let fileURL = baseDir.appendingPathComponent(script.relativePath)
@@ -389,12 +399,18 @@ final class SessionCharacterizationTests: XCTestCase {
                 legacyURL = target
             }
 
-            let writer = HookConfigurationWriter(
+            let paths = RustHookGlobalConfigPaths(
                 antigravityGlobalHooksFile: agent == .antigravity ? globalURL : tempRoot.appendingPathComponent("unused-agy.json"),
                 cursorGlobalHooksFile: agent == .cursorAgent ? globalURL : tempRoot.appendingPathComponent("unused-cursor.json"),
                 openCodeGlobalPluginsDirectory: tempRoot.appendingPathComponent("unused-opencode", isDirectory: true)
             )
-            let ok = writer.configureHooks(for: agent, sessionID: UUID(), workingDirectory: tempWork, supportDirectory: tempSupport)
+            let ok = RustCoreHooks.prepareHooks(
+                for: agent,
+                sessionID: UUID(),
+                workingDirectory: tempWork,
+                supportDirectory: tempSupport,
+                paths: paths
+            ).succeeded
             XCTAssertEqual(ok, merge.expectedConfigureResult, merge.name)
 
             if let expectedGlobal = merge.expectedGlobalJSON {
@@ -422,9 +438,9 @@ final class SessionCharacterizationTests: XCTestCase {
             let changed: Bool?
             switch cleanup.kind {
             case "claudeLegacyProject":
-                changed = HookConfigurationWriter.removeLegacyClaudeHookGroups(in: tempWork)
+                changed = RustCoreHooks.removeLegacyClaudeHookGroups(in: tempWork)
             case "openCodeLegacyProject":
-                HookConfigurationWriter.removeLegacyOpenCodeProjectPlugins(in: tempWork)
+                RustCoreHooks.removeLegacyOpenCodeProjectPlugins(in: tempWork)
                 changed = nil
             default:
                 XCTFail("Unknown cleanup kind \(cleanup.kind)")
@@ -442,12 +458,12 @@ final class SessionCharacterizationTests: XCTestCase {
         let supportPlaceholderURL = URL(fileURLWithPath: placeholder, isDirectory: true)
 
         let launchCases: [ProviderConfigMatrix.LaunchArgumentsCase] = try AgentKind.allCases.map { agent in
-            let args = HookConfigurationWriter.launchArguments(for: agent, supportDirectory: supportPlaceholderURL)
+            let args = RustCoreHooks.launchArguments(for: agent, supportDirectory: supportPlaceholderURL)
             let parsedClaude: String? = (agent == .claudeCode && args.count == 2) ? try canonicalSortedJSON(args[1]) : nil
             return .init(agent: agent.rawValue, arguments: args, parsedClaudeSettings: parsedClaude)
         }
 
-        // Capture scripts written by configureHooks
+        // Capture scripts written by prepareHooks
         var scripts: [ProviderConfigMatrix.ScriptCase] = []
         let scriptSpecs: [(AgentKind, String, Bool)] = [
             (.codexCLI, "hooks/flotilla-codex.sh", true),
@@ -463,12 +479,20 @@ final class SessionCharacterizationTests: XCTestCase {
             let tempPlugins = tempRoot.appendingPathComponent("opencode/plugins", isDirectory: true)
             try FileManager.default.createDirectory(at: tempWork, withIntermediateDirectories: true)
 
-            let writer = HookConfigurationWriter(
+            let paths = RustHookGlobalConfigPaths(
                 antigravityGlobalHooksFile: tempRoot.appendingPathComponent("gemini/hooks.json"),
                 cursorGlobalHooksFile: tempRoot.appendingPathComponent("cursor/hooks.json"),
                 openCodeGlobalPluginsDirectory: tempPlugins
             )
-            XCTAssertTrue(writer.configureHooks(for: agent, sessionID: UUID(), workingDirectory: tempWork, supportDirectory: tempSupport))
+            XCTAssertTrue(
+                RustCoreHooks.prepareHooks(
+                    for: agent,
+                    sessionID: UUID(),
+                    workingDirectory: tempWork,
+                    supportDirectory: tempSupport,
+                    paths: paths
+                ).succeeded
+            )
             let base = agent == .openCode ? tempPlugins : tempSupport
             let target = base.appendingPathComponent(relPath)
             let raw = try String(contentsOf: target, encoding: .utf8)
@@ -514,12 +538,18 @@ final class SessionCharacterizationTests: XCTestCase {
                 try Data(l.utf8).write(to: target)
                 legacyURL = target
             }
-            let writer = HookConfigurationWriter(
+            let paths = RustHookGlobalConfigPaths(
                 antigravityGlobalHooksFile: spec.agent == .antigravity ? globalURL : tempRoot.appendingPathComponent("unused-agy.json"),
                 cursorGlobalHooksFile: spec.agent == .cursorAgent ? globalURL : tempRoot.appendingPathComponent("unused-cursor.json"),
                 openCodeGlobalPluginsDirectory: tempRoot.appendingPathComponent("unused-opencode", isDirectory: true)
             )
-            let ok = writer.configureHooks(for: spec.agent, sessionID: UUID(), workingDirectory: tempWork, supportDirectory: tempSupport)
+            let ok = RustCoreHooks.prepareHooks(
+                for: spec.agent,
+                sessionID: UUID(),
+                workingDirectory: tempWork,
+                supportDirectory: tempSupport,
+                paths: paths
+            ).succeeded
             let outGlobal = try? String(contentsOf: globalURL, encoding: .utf8)
             let legacyExists = legacyURL.map { FileManager.default.fileExists(atPath: $0.path) } ?? false
             let outLegacy = legacyURL.flatMap { try? String(contentsOf: $0, encoding: .utf8) }
@@ -583,9 +613,9 @@ final class SessionCharacterizationTests: XCTestCase {
             }
             let changed: Bool?
             if kind == "claudeLegacyProject" {
-                changed = HookConfigurationWriter.removeLegacyClaudeHookGroups(in: tempWork)
+                changed = RustCoreHooks.removeLegacyClaudeHookGroups(in: tempWork)
             } else {
-                HookConfigurationWriter.removeLegacyOpenCodeProjectPlugins(in: tempWork)
+                RustCoreHooks.removeLegacyOpenCodeProjectPlugins(in: tempWork)
                 changed = nil
             }
             let remaining = try collectRelativeFiles(under: tempWork)
@@ -1328,31 +1358,122 @@ final class SessionCharacterizationTests: XCTestCase {
         XCTAssertNil(object["futureUnknownFlag"], "B18: save overwrote stored payload and dropped unknown keys")
     }
 
-    /// B21: Concurrent async hook appends of ~200 KB payloads using shell
-    /// `printf '%s\n' "$input" >> "$event_file"` split writes and interleave lines.
-    func testReproB21_ConcurrentLargePrintfPayloadsInterleaveAndCorruptJSONL() throws {
+    /// B11 (fixed in S1): Reattaching to a live tmux pane preserves side files
+    /// (followups/queue/existing JSONL) and starts tailing at the current EOF.
+    @MainActor
+    func testB11_ReattachToLiveTmuxPanePreservesQueuedPromptsAndTailsFromEnd() async throws {
+        let dir = try makeTempDir("flotilla-b11")
+        defer { try? FileManager.default.removeItem(at: dir) }
+
+        let sessionID = UUID()
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: dir)
+        let queueFile = URL(fileURLWithPath: eventFile.path + RustCoreHooks.antigravityQueueSuffix)
+        try FileManager.default.createDirectory(at: eventFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let priorLine = #"{"event":"Stop","payload":{"fullyIdle":true,"terminationReason":"done"}}"# + "\n"
+        try Data(priorLine.utf8).write(to: eventFile)
+        try Data("queued prompt\n".utf8).write(to: queueFile)
+
+        let terminator = MockTmuxSessionTerminator()
+        terminator.stubbedSessions = [TmuxSessionWrapping.sessionName(for: sessionID)]
+        let workDir = dir.appendingPathComponent("work", isDirectory: true)
+        try FileManager.default.createDirectory(at: workDir, withIntermediateDirectories: true)
+        let globalRoot = dir.appendingPathComponent("global", isDirectory: true)
+        let manager = SessionProcessManager(
+            locator: AppLayerExecutableLocator(
+                executable: URL(fileURLWithPath: "/usr/bin/env"),
+                tmuxExecutable: URL(fileURLWithPath: "/usr/local/bin/tmux")
+            ),
+            processFactory: RecordingProcessFactory(),
+            tmuxTerminator: terminator,
+            tmuxServerProbe: AppLayerTmuxServerProbe(usable: true),
+            hookGlobalPaths: RustHookGlobalConfigPaths(
+                antigravityGlobalHooksFile: globalRoot.appendingPathComponent("agy/hooks.json"),
+                cursorGlobalHooksFile: globalRoot.appendingPathComponent("cursor/hooks.json"),
+                openCodeGlobalPluginsDirectory: globalRoot.appendingPathComponent("opencode/plugins", isDirectory: true)
+            ),
+            hookSupportDirectory: dir
+        )
+
+        var recordedStart: RustHookTailStart?
+        manager.onHooksPrepared = { (id: UUID, start: RustHookTailStart) in
+            if id == sessionID { recordedStart = start }
+        }
+
+        let session = Session(
+            id: sessionID,
+            title: "Reattach",
+            goal: "Keep working",
+            agent: .antigravity,
+            projectID: nil,
+            workingDirectory: workDir
+        )
+        _ = try await manager.start(session: session, deliverGoal: false)
+
+        let start = try XCTUnwrap(recordedStart)
+        XCTAssertEqual(start.offset, UInt64(priorLine.utf8.count))
+        XCTAssertNotNil(start.fileIdentity)
+        XCTAssertEqual(try String(contentsOf: queueFile, encoding: .utf8), "queued prompt\n")
+        XCTAssertEqual(try String(contentsOf: eventFile, encoding: .utf8), priorLine)
+
+        let tailer = RustHookTailer(filePath: eventFile, agent: .antigravity, start: start, pollInterval: .milliseconds(20))
+        tailer.start()
+        defer { tailer.stop() }
+
+        let handle = try FileHandle(forWritingTo: eventFile)
+        try handle.seekToEnd()
+        try handle.write(contentsOf: Data((#"{"event":"PreToolUse","payload":{"toolCall":{"name":"Edit"}}}"# + "\n").utf8))
+        try handle.close()
+
+        let firstObs: (SessionStatus, String)? = await withTaskGroup(of: (SessionStatus, String)?.self) { group in
+            group.addTask {
+                for await obs in tailer.observationStream {
+                    return (obs.status, obs.cause)
+                }
+                return nil
+            }
+            group.addTask {
+                try? await Task.sleep(for: .seconds(3))
+                return nil
+            }
+            let result = await group.next() ?? nil
+            group.cancelAll()
+            return result
+        }
+        let obs = try XCTUnwrap(firstObs)
+        XCTAssertEqual(obs.0, .working)
+        XCTAssertEqual(obs.1, "hook: PreToolUse tool=Edit | Edit")
+    }
+
+    /// B21 (fixed in S1): Claude/Codex/Cursor hook forwarding uses advisory flock
+    /// and a full write loop via Python, preventing 200 KB interleaved JSONL corruption.
+    func testB21_ConcurrentLargeClaudeHookPayloadsStayValidJSONL() throws {
         let dir = try makeTempDir("flotilla-b21")
         defer { try? FileManager.default.removeItem(at: dir) }
         let eventFile = dir.appendingPathComponent("events.jsonl")
-        FileManager.default.createFile(atPath: eventFile.path, contents: nil)
+
+        let args = RustCoreHooks.launchArguments(for: .claudeCode, supportDirectory: dir)
+        XCTAssertEqual(args.count, 2)
+        let settingsData = Data(args[1].utf8)
+        let settings = try XCTUnwrap(try JSONSerialization.jsonObject(with: settingsData) as? [String: Any])
+        let hooks = try XCTUnwrap(settings["hooks"] as? [String: Any])
+        let postToolGroups = try XCTUnwrap(hooks["PostToolUse"] as? [[String: Any]])
+        let hookEntries = try XCTUnwrap(postToolGroups.first?["hooks"] as? [[String: Any]])
+        let command = try XCTUnwrap(hookEntries.first?["command"] as? String)
 
         let largePayload = #"{"hook_event_name":"PostToolUse","tool_name":"Write","tool_input":{"content":""#
             + String(repeating: "A", count: 200_000) + #""}}"#
         let smallPayload = #"{"hook_event_name":"Stop","session_id":"s1"}"#
 
-        var corruptedObserved = false
-        for _ in 0..<5 where !corruptedObserved {
+        for _ in 0..<3 {
             try Data().write(to: eventFile)
             var procs: [Process] = []
             for idx in 0..<10 {
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/bin/sh")
-                p.arguments = [
-                    "-c",
-                    #"event_file="$1"; input=$(cat); printf '%s\n' "$input" >> "$event_file""#,
-                    "sh",
-                    eventFile.path,
-                ]
+                p.arguments = ["-c", command]
+                var env = ProcessInfo.processInfo.environment
+                env[RustCoreHooks.eventFileEnvironmentKey] = eventFile.path
+                p.environment = env
                 let pipe = Pipe()
                 p.standardInput = pipe
                 try p.run()
@@ -1363,34 +1484,48 @@ final class SessionCharacterizationTests: XCTestCase {
                 }
                 procs.append(p)
             }
-            for p in procs { p.waitUntilExit() }
+            for p in procs {
+                p.waitUntilExit()
+                XCTAssertEqual(p.terminationStatus, 0)
+            }
 
             let text = try String(contentsOf: eventFile, encoding: .utf8)
             let lines = text.split(separator: "\n", omittingEmptySubsequences: true).map(String.init)
-            let validCount = lines.filter { HookEventReceiver.observation(forLine: $0, agent: .claudeCode) != nil }.count
-            if validCount < 10 {
-                corruptedObserved = true
-            }
+            XCTAssertEqual(lines.count, 10)
+            let validCount = lines.filter { RustCoreHooks.parseHookLine($0, agent: .claudeCode).status != nil }.count
+            XCTAssertEqual(validCount, 10, "B21: every concurrent 200 KB hook payload must stay intact")
         }
-        XCTAssertTrue(corruptedObserved, "B21: concurrent 200 KB shell printf >> appends interleaved and dropped events")
     }
 
-    /// B22: `HookConfigurationWriter.antigravityWrapperScriptContents` formats
-    /// `{"event":"%s","payload":%s}\n`, which produces invalid or multi-line JSON
-    /// when stdin is empty or pretty-printed across lines.
-    func testReproB22_AntigravityWrapperBreaksOnEmptyAndMultilineStdin() throws {
+    /// B22 (fixed in S1): Antigravity hook wrapper parses stdin via json.loads
+    /// and emits compact single-line JSON even for empty or multiline payloads.
+    func testB22_AntigravityWrapperProducesValidSingleLineJSONForEmptyAndMultilineStdin() throws {
         let dir = try makeTempDir("flotilla-b22")
         defer { try? FileManager.default.removeItem(at: dir) }
-        let wrapperURL = dir.appendingPathComponent("flotilla-antigravity.sh")
-        try Data(HookConfigurationWriter.antigravityWrapperScriptContents.utf8).write(to: wrapperURL)
-        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: wrapperURL.path)
+        let tempWork = dir.appendingPathComponent("work", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempWork, withIntermediateDirectories: true)
+        let paths = RustHookGlobalConfigPaths(
+            antigravityGlobalHooksFile: dir.appendingPathComponent("gemini/hooks.json"),
+            cursorGlobalHooksFile: dir.appendingPathComponent("cursor/hooks.json"),
+            openCodeGlobalPluginsDirectory: dir.appendingPathComponent("opencode/plugins", isDirectory: true)
+        )
+        XCTAssertTrue(
+            RustCoreHooks.prepareHooks(
+                for: .antigravity,
+                sessionID: UUID(),
+                workingDirectory: tempWork,
+                supportDirectory: dir,
+                paths: paths
+            ).succeeded
+        )
+        let wrapperURL = dir.appendingPathComponent("hooks/flotilla-antigravity.sh")
 
         func runWrapper(stdin: String, eventFile: URL) throws {
             let p = Process()
             p.executableURL = wrapperURL
             p.arguments = ["PreToolUse"]
             var env = ProcessInfo.processInfo.environment
-            env["FLOTILLA_HOOK_EVENT_FILE"] = eventFile.path
+            env[RustCoreHooks.eventFileEnvironmentKey] = eventFile.path
             p.environment = env
             let pipe = Pipe()
             p.standardInput = pipe
@@ -1401,21 +1536,28 @@ final class SessionCharacterizationTests: XCTestCase {
             XCTAssertEqual(p.terminationStatus, 0)
         }
 
-        // Empty stdin
+        // Empty stdin -> valid single-line JSON with payload:{}
         let emptyOut = dir.appendingPathComponent("empty.jsonl")
         try runWrapper(stdin: "", eventFile: emptyOut)
-        let emptyLine = try String(contentsOf: emptyOut, encoding: .utf8).trimmingCharacters(in: .newlines)
-        XCTAssertEqual(emptyLine, #"{"event":"PreToolUse","payload":}"#)
-        XCTAssertNil(HookEventReceiver.observation(forLine: emptyLine, agent: .antigravity))
-
-        // Multi-line JSON stdin
-        let multilineOut = dir.appendingPathComponent("multiline.jsonl")
-        try runWrapper(stdin: "{\n  \"toolCall\": {\n    \"name\": \"ask_question\"\n  }\n}", eventFile: multilineOut)
-        let lines = try String(contentsOf: multilineOut, encoding: .utf8)
+        let emptyLines = try String(contentsOf: emptyOut, encoding: .utf8)
             .split(separator: "\n", omittingEmptySubsequences: true)
             .map(String.init)
-        XCTAssertGreaterThan(lines.count, 1)
-        XCTAssertTrue(lines.allSatisfy { HookEventReceiver.observation(forLine: $0, agent: .antigravity) == nil })
+        XCTAssertEqual(emptyLines.count, 1)
+        let emptyParsed = RustCoreHooks.parseHookLine(emptyLines[0], agent: .antigravity)
+        XCTAssertEqual(emptyParsed.status?.status, .working)
+        XCTAssertEqual(emptyParsed.status?.cause, "hook: PreToolUse tool=unknown")
+
+        // Multi-line JSON stdin -> compacted to valid single-line JSON with payload preserved
+        let multilineOut = dir.appendingPathComponent("multiline.jsonl")
+        try runWrapper(stdin: "{\n  \"toolCall\": {\n    \"name\": \"ask_question\"\n  }\n}", eventFile: multilineOut)
+        let multilineLines = try String(contentsOf: multilineOut, encoding: .utf8)
+            .split(separator: "\n", omittingEmptySubsequences: true)
+            .map(String.init)
+        XCTAssertEqual(multilineLines.count, 1)
+        let multiParsed = RustCoreHooks.parseHookLine(multilineLines[0], agent: .antigravity)
+        XCTAssertEqual(multiParsed.status?.status, .waitingForInput)
+        XCTAssertEqual(multiParsed.status?.waitingReason, .question)
+        XCTAssertEqual(multiParsed.status?.cause, "hook: PreToolUse ask_question | ask_question")
     }
 
     // MARK: - Helpers

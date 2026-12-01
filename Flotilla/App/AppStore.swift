@@ -31,10 +31,13 @@ final class AppStore {
     var onSessionFinished: ((Session) -> Void)?
     /// Fires when a session's agent changes under it, so status observation can
     /// be rebuilt against the new agent. Hook event schemas differ per agent and
-    /// a `HookEventReceiver` binds to one for its lifetime, so a receiver that
+    /// a `RustHookTailer` binds to one for its lifetime, so a tailer that
     /// outlives the change parses the new agent's output against the old
     /// agent's format. Same plain-closure rationale as `onSessionFinished`.
     var onAgentChanged: ((UUID) -> Void)?
+    /// Fires right after `RustCoreHooks.prepareHooks` and before process launch
+    /// so `HookCoordinator` can arm the Rust tailer from the exact start offset.
+    var onHooksPrepared: ((UUID, RustHookTailStart) -> Void)?
 
     let repository: SessionRepository
     let gitService: GitServiceProtocol
@@ -140,6 +143,9 @@ final class AppStore {
         commitAttribution.startIngesting()
         processManager.commitAttributionEnvironment = { session, base in
             commitAttribution.environment(for: session, base: base)
+        }
+        processManager.onHooksPrepared = { [weak self] sessionID, start in
+            self?.onHooksPrepared?(sessionID, start)
         }
         processManager.eventHandler = { [weak self] event in
             self?.handleProcessEvent(event)
@@ -440,6 +446,14 @@ final class AppStore {
     /// The live process backing a session, if one has been started.
     func process(for sessionID: UUID) -> PTYProcessProtocol? {
         processManager.process(for: sessionID)
+    }
+
+    func isLaunching(_ sessionID: UUID) -> Bool {
+        processManager.isLaunching(sessionID: sessionID)
+    }
+
+    func hookTailStart(for sessionID: UUID) -> RustHookTailStart {
+        processManager.hookTailStarts[sessionID] ?? RustHookTailStart()
     }
 
     /// How this session's agent exited, while its dead pane is still what
@@ -1342,11 +1356,7 @@ final class AppStore {
         metadataMonitor.cancel(sessionID)
         scrollbackStore.remove(sessionID)
 
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: supportDirectory)
-        try? FileManager.default.removeItem(at: eventFile)
-        try? FileManager.default.removeItem(at: URL(fileURLWithPath: eventFile.path + HookConfigurationWriter.cursorFollowupSuffix))
-        try? FileManager.default.removeItem(at: URL(fileURLWithPath: eventFile.path + HookConfigurationWriter.antigravityQueueSuffix))
-        try? FileManager.default.removeItem(at: HookConfigurationWriter.displayFilePath(for: sessionID, supportDirectory: supportDirectory))
+        RustCoreHooks.cleanupSessionFiles(sessionID: sessionID, supportDirectory: supportDirectory)
         try? FileManager.default.removeItem(at: SessionAttachment.directory(for: sessionID, supportDirectory: supportDirectory))
         try? FileManager.default.removeItem(at: AgentScreenshotStore.directory(for: sessionID, supportDirectory: supportDirectory))
 

@@ -9,12 +9,13 @@ let package = Package(
     ],
     dependencies: [
         .package(path: "../SessionKit"),
-        .package(path: "../ProcessKit")
+        .package(path: "../ProcessKit"),
+        .package(path: "../FlotillaCore"),
     ],
     targets: [
         .target(
             name: "HooksKit",
-            dependencies: ["SessionKit", "ProcessKit"]
+            dependencies: ["SessionKit", "ProcessKit", "FlotillaCore"]
         )
     ]
 )

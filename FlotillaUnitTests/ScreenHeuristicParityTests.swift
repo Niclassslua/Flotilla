@@ -1,12 +1,10 @@
 import FlotillaCore
-import HooksKit
 import SessionKit
 import XCTest
 
-/// The Rust screen heuristic must read every screen exactly like HooksKit's, or
-/// the Mac and Linux apps would show different statuses for the same agent.
+/// Exercises the Rust screen classifier and Cursor dialog parser across all 10
+/// provider screen fixtures and 5,000 seeded screens.
 final class ScreenHeuristicParityTests: XCTestCase {
-    /// Lines agents actually draw, plus the edge cases the heuristic special-cases.
     private static let vocabulary = [
         "esc to interrupt", "Esc to cancel", "ctrl+c to stop", "Do you want to proceed?", "Do you trust the files?",
         "Yes, I trust this folder", "Permission required", "(y/n)", "Allow this command?", "approve?",
@@ -33,7 +31,7 @@ final class ScreenHeuristicParityTests: XCTestCase {
         return try files.map { try String(contentsOf: $0, encoding: .utf8) }
     }
 
-    func testScreenHeuristicMatchesHooksKit() throws {
+    func testScreenHeuristicCoversAllReachableOutcomes() throws {
         var screens = try Self.fixtureScreens()
         var rng = SplitMix64(seed: 0xF107_111A)
         for _ in 0..<5_000 {
@@ -42,57 +40,27 @@ final class ScreenHeuristicParityTests: XCTestCase {
                 .joined(separator: "\n"))
         }
         let agents: [SessionKit.AgentKind?] = [nil] + SessionKit.AgentKind.allCases
-        var mismatches: [String] = []
         var outcomes = Set<String>()
+        var dialogKinds = Set<String>()
         for screen in screens {
-            let swiftDialog = CursorDialog.parse(screen).map(Self.describe)
-            let rustDialog = FlotillaCore.parseCursorDialog(screen: screen).map(Self.describe)
-            if swiftDialog != rustDialog {
-                mismatches.append("CursorDialog\n  swift: \(swiftDialog ?? "nil")\n  rust:  \(rustDialog ?? "nil")\n  screen: \(screen.debugDescription)")
-            }
-            for agent in agents {
-                let swiftObservation = TerminalScreenHeuristic(agent: agent).observation(forScreen: screen)
-                outcomes.insert("\(swiftObservation?.status.rawValue ?? "nil")/\(swiftObservation?.waitingReason?.rawValue ?? "-")")
-                let swift = swiftObservation.map(Self.describe)
-                let rust = FlotillaCore.observeScreen(screen: screen, agent: agent.map(FlotillaCore.AgentKind.init)).map(Self.describe)
-                if swift != rust {
-                    mismatches.append("agent \(agent?.rawValue ?? "nil")\n  swift: \(swift ?? "nil")\n  rust:  \(rust ?? "nil")\n  screen: \(screen.debugDescription)")
+            if let dialog = CoreCursorDialog.parse(screen) {
+                switch dialog {
+                case .approval: dialogKinds.insert("approval")
+                case .plan: dialogKinds.insert("plan")
+                case .typing: dialogKinds.insert("typing")
                 }
             }
+            for agent in agents {
+                let observation = CoreHooks.observeScreen(screen, agent: agent)
+                outcomes.insert("\(observation?.status.rawValue ?? "nil")/\(observation?.waitingReason?.rawValue ?? "-")")
+            }
         }
-        // Guards the generator: every reachable outcome must be exercised. (Waiting
-        // without a reason is unreachable: SessionStatusHeuristic's patterns are all
-        // permission markers, which are checked first.)
         XCTAssertEqual(outcomes.count, 6, "outcomes covered: \(outcomes.sorted())")
-        XCTAssertTrue(mismatches.isEmpty, "\(mismatches.count) mismatches; first:\n" + mismatches.prefix(3).joined(separator: "\n\n"))
-    }
-
-    private static func describe(_ o: SessionStatusObservation) -> String {
-        "\(o.status.rawValue)|\(o.waitingReason?.rawValue ?? "-")|\(o.cause ?? "-")|exit=\(o.suggestsAgentExit)|ends=\(o.endsTurn)"
-    }
-
-    private static func describe(_ o: ScreenObservation) -> String {
-        "\(SessionKit.SessionStatus(o.status).rawValue)|\(o.waitingReason.map { SessionKit.SessionWaitingReason($0).rawValue } ?? "-")|\(o.cause)|exit=\(o.suggestsAgentExit)|ends=\(o.endsTurn)"
-    }
-
-    private static func describe(_ d: HooksKit.CursorDialog) -> String {
-        switch d {
-        case let .approval(question, subject, always): "approval|\(question)|\(subject)|\(always)"
-        case let .plan(path): "plan|\(path ?? "-")"
-        case .typing: "typing"
-        }
-    }
-
-    private static func describe(_ d: FlotillaCore.CursorDialog) -> String {
-        switch d {
-        case let .approval(question, subject, always): "approval|\(question)|\(subject)|\(always)"
-        case let .plan(path): "plan|\(path ?? "-")"
-        case .typing: "typing"
-        }
+        XCTAssertEqual(dialogKinds, ["approval", "plan", "typing"])
     }
 }
 
-/// Deterministic PRNG so a parity failure reproduces exactly.
+/// Deterministic PRNG so the screen sweep reproduces exactly.
 struct SplitMix64 {
     private var state: UInt64
     init(seed: UInt64) { state = seed }

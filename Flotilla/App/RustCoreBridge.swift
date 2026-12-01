@@ -40,6 +40,13 @@ typealias RustCoreTmuxPaneExit = FlotillaCore.CoreTmuxPaneExit
 typealias RustCoreTmuxEnsureStatus = FlotillaCore.CoreTmuxEnsureStatus
 typealias RustCoreTmuxEnsureResult = FlotillaCore.CoreTmuxEnsureResult
 typealias RustCoreTmuxSupervisor = FlotillaCore.CoreTmuxSupervisor
+typealias RustCoreHooks = FlotillaCore.CoreHooks
+typealias RustHookTailer = FlotillaCore.CoreHookTailerBridge
+typealias RustHookTailStart = FlotillaCore.CoreHookTailStart
+typealias RustHookPermissionRequest = FlotillaCore.CoreHookPermissionRequest
+typealias RustHookSessionIdentity = FlotillaCore.CoreHookSessionIdentity
+typealias RustHookGlobalConfigPaths = FlotillaCore.CoreHookGlobalConfigPaths
+typealias RustCursorDialog = FlotillaCore.CoreCursorDialog
 
 extension FlotillaCore.CoreOpenCodeSubscription {
     init(_ subscription: SettingsKit.OpenCodeSubscription) {

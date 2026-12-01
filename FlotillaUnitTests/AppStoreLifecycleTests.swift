@@ -73,8 +73,8 @@ final class AppStoreLifecycleTests: XCTestCase {
             HostAppAwareness.launchArguments(for: .claudeCode)
         )
         XCTAssertEqual(
-            factory.processes.first?.startedEnvironment[HookConfigurationWriter.eventFileEnvironmentKey],
-            HookConfigurationWriter.eventFilePath(
+            factory.processes.first?.startedEnvironment[RustCoreHooks.eventFileEnvironmentKey],
+            RustCoreHooks.eventFilePath(
                 for: createdSession.id,
                 supportDirectory: TmuxSessionWrapping.defaultSupportDirectory()
             ).path
@@ -300,7 +300,7 @@ final class AppStoreLifecycleTests: XCTestCase {
         )
 
         let session = try XCTUnwrap(store.sessions.first)
-        let eventFile = HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: supportDir)
+        let eventFile = RustCoreHooks.eventFilePath(for: session.id, supportDirectory: supportDir)
         XCTAssertTrue(FileManager.default.fileExists(atPath: eventFile.path), "Event file must be created on session launch")
 
         await store.deleteSession(sessionID: session.id, deleteWorktree: false)

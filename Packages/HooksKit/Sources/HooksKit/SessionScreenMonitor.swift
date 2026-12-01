@@ -1,20 +1,15 @@
+import FlotillaCore
 import Foundation
 import SessionKit
 
-/// Watches one session's screen and reports what it says the session is
-/// doing. Polls rather than reacting to output, because the screen is a
-/// level: re-reading it is always safe and always current, whereas an event
-/// stream forces guesses about what each event meant.
-///
-/// Two cheap filters keep this quiet. An unchanged screen is not
-/// reclassified at all, so a finished session costs one string comparison
-/// per tick; and a classification identical to the last one is not emitted,
-/// so an animating spinner produces exactly one `.working` for the whole
-/// duration of the work.
+/// Watches one session's screen via the Rust screen classifier and reports
+/// what it says the session is doing. Polls rather than reacting to output,
+/// because the screen is a level: re-reading it is always safe and always
+/// current.
 public final class SessionScreenMonitor: @unchecked Sendable {
     private let sessionID: UUID
     private let reader: SessionScreenReading
-    private let heuristic: TerminalScreenHeuristic
+    private let agent: SessionKit.AgentKind?
     private let pollInterval: Duration
     private let maximumPollInterval: Duration
     private let continuation: AsyncStream<SessionStatusObservation>.Continuation
@@ -25,13 +20,13 @@ public final class SessionScreenMonitor: @unchecked Sendable {
     public init(
         sessionID: UUID,
         reader: SessionScreenReading,
-        heuristic: TerminalScreenHeuristic = TerminalScreenHeuristic(),
+        agent: SessionKit.AgentKind? = nil,
         pollInterval: Duration = .milliseconds(900),
         maximumPollInterval: Duration = .milliseconds(3600)
     ) {
         self.sessionID = sessionID
         self.reader = reader
-        self.heuristic = heuristic
+        self.agent = agent
         self.pollInterval = pollInterval
         self.maximumPollInterval = maximumPollInterval
         var continuation: AsyncStream<SessionStatusObservation>.Continuation!
@@ -45,7 +40,7 @@ public final class SessionScreenMonitor: @unchecked Sendable {
         guard task == nil else { return }
         let sessionID = self.sessionID
         let reader = self.reader
-        let heuristic = self.heuristic
+        let agent = self.agent
         let pollInterval = self.pollInterval
         let maximumPollInterval = self.maximumPollInterval
         let continuation = self.continuation
@@ -53,28 +48,21 @@ public final class SessionScreenMonitor: @unchecked Sendable {
         task = Task {
             var previousScreen: String?
             var previousObservation: SessionStatusObservation?
-            // Backs off while nothing on screen is moving, and snaps straight
-            // back to the base interval the moment something does.
-            //
-            // Reading a screen is not free: for a session whose terminal is
-            // mounted it serializes the emulator buffer on the main actor, and
-            // for one that has never been opened it spawns a `tmux
-            // capture-pane` subprocess. At a fixed 900 ms that is a permanent
-            // per-session cost paid mostly to observe that an idle agent is
-            // still idle. An agent that is working redraws constantly, so the
-            // case this slows down is exactly the case where there is nothing
-            // to report.
             var interval = pollInterval
 
             while !Task.isCancelled {
                 if let screen = await reader.readScreen(for: sessionID) {
-                    // An unreadable screen leaves the status untouched: the
-                    // renderer may simply not be mounted yet, which says
-                    // nothing about what the agent is doing.
                     if screen != previousScreen {
                         previousScreen = screen
                         interval = pollInterval
-                        if let observation = heuristic.observation(forScreen: screen) {
+                        if let coreObs = CoreHooks.observeScreen(screen, agent: agent) {
+                            let observation = SessionStatusObservation(
+                                coreObs.status,
+                                waitingReason: coreObs.waitingReason,
+                                cause: coreObs.cause,
+                                suggestsAgentExit: coreObs.suggestsAgentExit,
+                                endsTurn: coreObs.endsTurn
+                            )
                             if observation != previousObservation {
                                 previousObservation = observation
                                 continuation.yield(observation)

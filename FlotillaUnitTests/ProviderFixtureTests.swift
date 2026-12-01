@@ -1,6 +1,7 @@
 import XCTest
 import SessionKit
-@testable import HooksKit
+import HooksKit
+@testable import Flotilla
 
 /// Replays sanitized hook payloads and terminal screens captured from the real
 /// provider CLIs (`FlotillaUnitTests/ProviderFixtures/<provider>/`) through the
@@ -86,7 +87,9 @@ final class ProviderFixtureTests: XCTestCase {
                 // fixture is pretty-printed for review.
                 let object = try JSONSerialization.jsonObject(with: data)
                 let line = String(decoding: try JSONSerialization.data(withJSONObject: object), as: UTF8.self)
-                let observation = HookEventReceiver.observation(forLine: line, agent: manifest.agent)
+                let observation = RustCoreHooks.parseHookLine(line, agent: manifest.agent).status.map {
+                    SessionStatusObservation($0.status, waitingReason: $0.waitingReason, cause: $0.cause)
+                }
                 check(observation, against: fixture, agent: manifest.agent)
             }
         }
@@ -94,10 +97,12 @@ final class ProviderFixtureTests: XCTestCase {
 
     func testCapturedScreensClassifyAsDocumented() throws {
         for (directory, manifest) in try manifests() {
-            let heuristic = TerminalScreenHeuristic(agent: manifest.agent)
             for fixture in manifest.fixtures where fixture.source == .screen {
                 let screen = try String(contentsOf: directory.appendingPathComponent(fixture.file), encoding: .utf8)
-                check(heuristic.observation(forScreen: screen), against: fixture, agent: manifest.agent)
+                let observation = RustCoreHooks.observeScreen(screen, agent: manifest.agent).map {
+                    SessionStatusObservation($0.status, waitingReason: $0.waitingReason, cause: $0.cause, suggestsAgentExit: $0.suggestsAgentExit, endsTurn: $0.endsTurn)
+                }
+                check(observation, against: fixture, agent: manifest.agent)
             }
         }
     }

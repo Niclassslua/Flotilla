@@ -91,8 +91,8 @@ final class SessionProcessManagerTests: XCTestCase {
             XCTAssertTrue(mock.startedArguments.contains { $0.hasPrefix("hooks.\(event)=") })
         }
         XCTAssertEqual(
-            mock.startedEnvironment[HookConfigurationWriter.eventFileEnvironmentKey],
-            HookConfigurationWriter.eventFilePath(
+            mock.startedEnvironment[RustCoreHooks.eventFileEnvironmentKey],
+            RustCoreHooks.eventFilePath(
                 for: model.id,
                 supportDirectory: TmuxSessionWrapping.defaultSupportDirectory()
             ).path

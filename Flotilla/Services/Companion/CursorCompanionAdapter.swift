@@ -41,8 +41,8 @@ final class CursorCompanionAdapter: CompanionSessionAdapter {
         deliver: @escaping (String) async throws -> Void
     ) {
         self.session = session
-        followupQueue = URL(fileURLWithPath: HookConfigurationWriter.eventFilePath(for: session.id, supportDirectory: support).path
-            + HookConfigurationWriter.cursorFollowupSuffix)
+        followupQueue = URL(fileURLWithPath: RustCoreHooks.eventFilePath(for: session.id, supportDirectory: support).path
+            + RustCoreHooks.cursorFollowupSuffix)
         self.plans = plans
         self.screen = screen
         self.send = send
@@ -52,14 +52,14 @@ final class CursorCompanionAdapter: CompanionSessionAdapter {
     // MARK: - Screen
 
     /// What Cursor is waiting on — shared with the board's status path.
-    typealias Dialog = CursorDialog
+    typealias Dialog = RustCursorDialog
 
     nonisolated static func dialog(in screen: String) -> Dialog? {
-        CursorDialog.parse(screen)
+        RustCursorDialog.parse(screen)
     }
 
     nonisolated static func planPath(in lines: [String]) -> String? {
-        CursorDialog.planPath(in: lines)
+        RustCursorDialog.planPath(in: lines)
     }
 
     /// The composer row — the last `→` line — while no dialog covers it.

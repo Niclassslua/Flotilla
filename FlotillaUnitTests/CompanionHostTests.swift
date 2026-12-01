@@ -690,7 +690,7 @@ final class CompanionBridgeHookTests: XCTestCase {
     /// straight after `start` can run first and never reach the bridge.
     @MainActor
     private func startAndAwaitSocket(_ bridge: ClaudePermissionBridge) async {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         bridge.start(socketURL: socket)
         await awaitSocket(socket)
     }
@@ -705,7 +705,7 @@ final class CompanionBridgeHookTests: XCTestCase {
     }
 
     private func permissionCommand() throws -> String {
-        let arguments = HookConfigurationWriter.launchArguments(for: .claudeCode, supportDirectory: directory)
+        let arguments = RustCoreHooks.launchArguments(for: .claudeCode, supportDirectory: directory)
         let json = try XCTUnwrap(arguments.last)
         let settings = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
         let hooks = try XCTUnwrap(settings["hooks"] as? [String: Any])
@@ -739,7 +739,7 @@ final class CompanionBridgeHookTests: XCTestCase {
     }
 
     func testAStaleSocketFileFailsOpen() throws {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         let bridge = ClaudeBridgeHarness()
         try bridge.listen(at: socket)
         bridge.close()
@@ -750,7 +750,7 @@ final class CompanionBridgeHookTests: XCTestCase {
 
     @MainActor
     func testSecondBridgeCannotReplaceLiveSocketButCanRecoverItAfterShutdown() async throws {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         let first = ClaudePermissionBridge()
         let second = ClaudePermissionBridge()
         XCTAssertTrue(first.start(socketURL: socket))
@@ -782,7 +782,7 @@ final class CompanionBridgeHookTests: XCTestCase {
 
     @MainActor
     func testBridgeRecoversALockLeakedIntoAProcessThatServesNoSocket() async throws {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         // Stands in for a tmux server that inherited an older build's lock,
         // which records no owner.
         let leaked = open(socket.path + ".lock", O_CREAT | O_RDWR, 0o600)
@@ -812,7 +812,7 @@ final class CompanionBridgeHookTests: XCTestCase {
 
     @MainActor
     func testBridgeReportsWhenItsSocketStopsAnsweringAndRestartsCleanly() async throws {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         let bridge = ClaudePermissionBridge()
         defer { bridge.stop() }
         XCTAssertFalse(bridge.isServing, "a bridge that never started serves nothing")
@@ -847,7 +847,7 @@ final class CompanionBridgeHookTests: XCTestCase {
 
     @MainActor
     func testBridgeRecoversALockWhoseOwnerExited() throws {
-        let socket = HookConfigurationWriter.companionSocketPath(supportDirectory: directory)
+        let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         let exited = Process()
         exited.executableURL = URL(fileURLWithPath: "/usr/bin/true")
         try exited.run()
@@ -893,10 +893,10 @@ final class CompanionBridgeHookTests: XCTestCase {
     func testCodexApprovalTravelsThroughTheGeneratedHookAndPhoneBridge() async throws {
         let sessionID = UUID()
         let eventFile = directory.appendingPathComponent("\(sessionID.uuidString).jsonl")
-        XCTAssertTrue(HookConfigurationWriter().configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .codexCLI, sessionID: sessionID, workingDirectory: directory, supportDirectory: directory
-        ))
-        let arguments = HookConfigurationWriter.launchArguments(for: .codexCLI, supportDirectory: directory)
+        ).succeeded)
+        let arguments = RustCoreHooks.launchArguments(for: .codexCLI, supportDirectory: directory)
         let config = try XCTUnwrap(arguments.first { $0.hasPrefix("hooks.PermissionRequest=") })
         XCTAssertTrue(config.contains(" PermissionRequest"))
         XCTAssertTrue(config.contains("timeout=86400"))
@@ -932,9 +932,9 @@ final class CompanionBridgeHookTests: XCTestCase {
     func testCodexApprovalUnderTheRemoteRuntimeIsLeftToThePeerClient() async throws {
         let sessionID = UUID()
         let eventFile = directory.appendingPathComponent("\(sessionID.uuidString).jsonl")
-        XCTAssertTrue(HookConfigurationWriter().configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .codexCLI, sessionID: sessionID, workingDirectory: directory, supportDirectory: directory
-        ))
+        ).succeeded)
         let bridge = ClaudePermissionBridge()
         await startAndAwaitSocket(bridge)
         defer { bridge.stop() }
@@ -955,9 +955,9 @@ final class CompanionBridgeHookTests: XCTestCase {
     }
 
     func testCodexApprovalWithoutCompanionRemainsInTheTerminal() throws {
-        XCTAssertTrue(HookConfigurationWriter().configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .codexCLI, sessionID: UUID(), workingDirectory: directory, supportDirectory: directory
-        ))
+        ).succeeded)
         let script = directory.appendingPathComponent("hooks/flotilla-codex.sh")
         let eventFile = directory.appendingPathComponent("event.jsonl")
         let payload = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch title.json"}}"#
@@ -1098,17 +1098,18 @@ final class CursorHookTests: XCTestCase {
 
     @discardableResult
     private func installCursorHooks(sessionID: UUID = UUID()) throws -> URL {
-        let writer = HookConfigurationWriter(
+        let paths = RustHookGlobalConfigPaths(
             antigravityGlobalHooksFile: directory.appendingPathComponent("gemini/hooks.json"),
             cursorGlobalHooksFile: userHooksFile
         )
-        XCTAssertTrue(writer.configureHooks(
+        XCTAssertTrue(RustCoreHooks.prepareHooks(
             for: .cursorAgent,
             sessionID: sessionID,
             workingDirectory: worktree,
-            supportDirectory: directory
-        ))
-        let script = HookConfigurationWriter.cursorWrapperScriptPath(supportDirectory: directory)
+            supportDirectory: directory,
+            paths: paths
+        ).succeeded)
+        let script = RustCoreHooks.cursorWrapperScriptPath(supportDirectory: directory)
         XCTAssertTrue(FileManager.default.fileExists(atPath: script.path))
         return script
     }
@@ -1146,7 +1147,7 @@ final class CursorHookTests: XCTestCase {
     func testHookRecordsWithoutDecidingOrBlocking() throws {
         let sessionID = UUID()
         try installCursorHooks(sessionID: sessionID)
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: directory)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: directory)
         let started = Date()
         let result = try Self.run(
             command: try command(),
@@ -1173,8 +1174,8 @@ final class CursorHookTests: XCTestCase {
     func testCompletedStopHandsQueuedPhonePromptsToCursorOnce() throws {
         let sessionID = UUID()
         try installCursorHooks(sessionID: sessionID)
-        let eventFile = HookConfigurationWriter.eventFilePath(for: sessionID, supportDirectory: directory)
-        let queue = URL(fileURLWithPath: eventFile.path + HookConfigurationWriter.cursorFollowupSuffix)
+        let eventFile = RustCoreHooks.eventFilePath(for: sessionID, supportDirectory: directory)
+        let queue = URL(fileURLWithPath: eventFile.path + RustCoreHooks.cursorFollowupSuffix)
         try Data("Also run the tests\n\nThen commit".utf8).write(to: queue)
 
         let aborted = try Self.run(command: try command(), input: #"{"hook_event_name":"stop","status":"aborted"}"#, eventFile: eventFile)
@@ -1203,7 +1204,7 @@ final class CursorHookTests: XCTestCase {
         try installCursorHooks()
 
         let hooks = try userHooks()
-        XCTAssertEqual(Set(hooks.keys), Set(HookConfigurationWriter.cursorHookEvents))
+        XCTAssertEqual(Set(hooks.keys), Set(RustCoreHooks.cursorHookEvents))
         let stop = try XCTUnwrap(hooks["stop"])
         XCTAssertEqual(stop.count, 2, "CodeIsland's entry stays beside exactly one of ours")
         XCTAssertTrue(stop.contains { ($0["command"] as? String)?.contains("codeisland") == true })
