@@ -273,8 +273,9 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
     let query = s.search.text.to_lowercase();
     for session in &s.sessions {
         if !format!(
-            "{} {} {} {}",
-            session.title, session.goal, session.id, session.working_directory
+            "{} {} {} {} {}",
+            session.title, session.goal, session.id, session.working_directory,
+            session.worktree.as_ref().map(|w| w.branch_name.as_str()).unwrap_or("")
         )
         .to_lowercase()
         .contains(&query)
@@ -312,8 +313,29 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             )
             .child(
                 text(&format!(
+                    "Agent: {:?}  Model: {}  Effort: {:?}",
+                    session.agent,
+                    session.model.as_deref().unwrap_or("default"),
+                    session.effort
+                ))
+                .color(t.text_secondary),
+            )
+            .child(
+                text(&format!(
+                    "Branch: {}",
+                    session
+                        .worktree
+                        .as_ref()
+                        .map(|worktree| worktree.branch_name.as_str())
+                        .unwrap_or("current checkout")
+                ))
+                .color(t.text_secondary),
+            )
+            .child(
+                text(&format!(
                     "Status: {}  Reason: {:?}",
-                    status_label(session), session.waiting_reason
+                    status_label(session),
+                    session.waiting_reason
                 ))
                 .color(t.text_secondary),
             )
@@ -327,8 +349,12 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             .child(text(&format!("Goal: {}", session.goal)).color(t.text))
             .child(text("Scrollback").color(t.text))
             .child(
-                text(String::from_utf8_lossy(&session.terminal_scrollback).trim_end().to_owned())
-                    .color(t.text_secondary),
+                text(
+                    String::from_utf8_lossy(&session.terminal_scrollback)
+                        .trim_end()
+                        .to_owned(),
+                )
+                .color(t.text_secondary),
             )
             .child(text("Changes").color(t.text));
         match &s.diff {
