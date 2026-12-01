@@ -78,7 +78,7 @@ public struct SearchResult: Sendable {
 }
 
 /// Rust core's presentation of session status with visual metadata.
-public struct StatusPresentation: Sendable {
+public struct RustStatusPresentation: Sendable {
     public let label: String
     public let glyph: String
     public let color: (r: UInt8, g: UInt8, b: UInt8)
