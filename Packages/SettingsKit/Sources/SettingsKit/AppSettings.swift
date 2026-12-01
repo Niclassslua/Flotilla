@@ -1,124 +1,22 @@
 import Foundation
+import FlotillaCore
 
-/// Explicit per-agent binary path and argument overrides, keyed by the agent's
-/// raw value string so SettingsKit stays independent of SessionKit.
 public struct AgentOverrides: Codable, Equatable, Sendable {
     public var paths: [String: String]
     public var arguments: [String: [String]]
 
-    public init(
-        paths: [String: String] = [:],
-        arguments: [String: [String]] = [:]
-    ) {
+    public init(paths: [String: String] = [:], arguments: [String: [String]] = [:]) {
         self.paths = paths
         self.arguments = arguments
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case paths
-        case arguments
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        paths = try container.decodeIfPresent([String: String].self, forKey: .paths) ?? [:]
-        arguments = try container.decodeIfPresent([String: [String]].self, forKey: .arguments) ?? [:]
-    }
-}
-
-/// Explicit per-agent binary path overrides (legacy DTO kept for migration and compatibility).
-public struct AgentPathOverrides: Codable, Equatable, Sendable {
-    public var claudeCodePath: String
-    public var codexCLIPath: String
-    public var openCodePath: String
-    public var antigravityPath: String
-    public var cursorAgentPath: String
-
-    public init(
-        claudeCodePath: String = "",
-        codexCLIPath: String = "",
-        openCodePath: String = "",
-        antigravityPath: String = "",
-        cursorAgentPath: String = ""
-    ) {
-        self.claudeCodePath = claudeCodePath
-        self.codexCLIPath = codexCLIPath
-        self.openCodePath = openCodePath
-        self.antigravityPath = antigravityPath
-        self.cursorAgentPath = cursorAgentPath
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case claudeCodePath
-        case codexCLIPath
-        case openCodePath
-        case antigravityPath
-        case cursorAgentPath
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        claudeCodePath = try container.decodeIfPresent(String.self, forKey: .claudeCodePath) ?? ""
-        codexCLIPath = try container.decodeIfPresent(String.self, forKey: .codexCLIPath) ?? ""
-        openCodePath = try container.decodeIfPresent(String.self, forKey: .openCodePath) ?? ""
-        antigravityPath = try container.decodeIfPresent(String.self, forKey: .antigravityPath) ?? ""
-        cursorAgentPath = try container.decodeIfPresent(String.self, forKey: .cursorAgentPath) ?? ""
-    }
-}
-
-/// Legacy DTO kept for migration and compatibility.
-public struct AgentArgumentOverrides: Codable, Equatable, Sendable {
-    public var claudeCodeArguments: [String]
-    public var codexCLIArguments: [String]
-    public var openCodeArguments: [String]
-    public var antigravityArguments: [String]
-    public var cursorAgentArguments: [String]
-
-    public init(
-        claudeCodeArguments: [String] = [],
-        codexCLIArguments: [String] = [],
-        openCodeArguments: [String] = [],
-        antigravityArguments: [String] = [],
-        cursorAgentArguments: [String] = []
-    ) {
-        self.claudeCodeArguments = claudeCodeArguments
-        self.codexCLIArguments = codexCLIArguments
-        self.openCodeArguments = openCodeArguments
-        self.antigravityArguments = antigravityArguments
-        self.cursorAgentArguments = cursorAgentArguments
-    }
-
-    private enum CodingKeys: String, CodingKey {
-        case claudeCodeArguments
-        case codexCLIArguments
-        case openCodeArguments
-        case antigravityArguments
-        case cursorAgentArguments
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        claudeCodeArguments = try container.decodeIfPresent([String].self, forKey: .claudeCodeArguments) ?? []
-        codexCLIArguments = try container.decodeIfPresent([String].self, forKey: .codexCLIArguments) ?? []
-        openCodeArguments = try container.decodeIfPresent([String].self, forKey: .openCodeArguments) ?? []
-        antigravityArguments = try container.decodeIfPresent([String].self, forKey: .antigravityArguments) ?? []
-        cursorAgentArguments = try container.decodeIfPresent([String].self, forKey: .cursorAgentArguments) ?? []
     }
 }
 
 public enum AppearanceMode: String, Codable, CaseIterable, Sendable {
-    case system
-    case light
-    case dark
+    case system, light, dark
 }
 
-/// The OpenCode plan the user subscribes to. Determines which provider's
-/// models are listed when creating a session: `flotilla-core` enumerates them with
-/// `opencode models <providerID>`. `.none` keeps the built-in static list.
 public enum OpenCodeSubscription: String, Codable, CaseIterable, Sendable, Identifiable {
-    case none
-    case zen
-    case go
+    case none, zen, go
 
     public var id: Self { self }
 
@@ -130,8 +28,6 @@ public enum OpenCodeSubscription: String, Codable, CaseIterable, Sendable, Ident
         }
     }
 
-    /// The provider slug passed to `opencode models <provider>`, or nil when
-    /// no subscription is configured and model discovery stays static.
     public var providerID: String? {
         switch self {
         case .none: nil
@@ -139,25 +35,10 @@ public enum OpenCodeSubscription: String, Codable, CaseIterable, Sendable, Ident
         case .go: "opencode-go"
         }
     }
-
 }
 
-/// Where a session's title, branch name, and worktree path all come from.
-///
-/// These three used to be two independently-configured settings (title vs.
-/// worktree/branch). Splitting them let a session end up with, say, an
-/// Apple-Intelligence title but an agent-managed worktree — Flotilla would
-/// resolve the title synchronously before spawning the agent, then throw it
-/// away and have the agent invent an unrelated slug for the worktree it
-/// created itself. One setting drives all three together so that never
-/// happens: `.appleIntelligence`/`.promptDerived` always resolve a name
-/// synchronously and let Flotilla create the worktree from it before the
-/// agent is spawned; only `.agentManaged` defers naming (of the title, and
-/// the worktree/branch when one is being created) to the agent itself.
 public enum SessionNamingSource: String, Codable, CaseIterable, Sendable, Identifiable {
-    case appleIntelligence
-    case promptDerived
-    case agentManaged
+    case appleIntelligence, promptDerived, agentManaged
 
     public var id: Self { self }
 
@@ -170,15 +51,8 @@ public enum SessionNamingSource: String, Codable, CaseIterable, Sendable, Identi
     }
 }
 
-/// Where Flotilla records which agent session made a commit.
-///
-/// `local` keeps the record in Flotilla's own database and never writes into
-/// the repository. `shared` commits a small marker with each agent commit, so
-/// the attribution travels with the history to every clone.
 public enum CommitAttributionMode: String, Codable, CaseIterable, Sendable, Identifiable {
-    case off
-    case local
-    case shared
+    case off, local, shared
 
     public var id: Self { self }
 
@@ -191,13 +65,8 @@ public enum CommitAttributionMode: String, Codable, CaseIterable, Sendable, Iden
     }
 }
 
-/// Pre-selected worktree choice when confirming a session delete.
-///
-/// The delete sheet still asks every time; this only picks which option is
-/// selected when it opens. The main checkout is never deleted either way.
 public enum WorktreeOnSessionDelete: String, Codable, CaseIterable, Sendable, Identifiable {
-    case keep
-    case remove
+    case keep, remove
 
     public var id: Self { self }
 
@@ -208,22 +77,13 @@ public enum WorktreeOnSessionDelete: String, Codable, CaseIterable, Sendable, Id
         }
     }
 
-    /// Value handed to `deleteSession(deleteWorktree:)`.
-    public var deletesWorktree: Bool {
-        self == .remove
-    }
+    public var deletesWorktree: Bool { self == .remove }
 }
 
 public struct SessionDefaults: Codable, Equatable, Sendable {
     public var createWorktreeByDefault: Bool
-    public var defaultAgentRawValue: String = "claudeCode"
-    /// Drives session title, branch name, and worktree path together. See
-    /// `SessionNamingSource`'s doc comment for why this used to be two
-    /// settings and isn't anymore.
+    public var defaultAgentRawValue: String
     public var namingSource: SessionNamingSource
-    /// The agents the user works with, as `AgentKind` raw values. `nil` means
-    /// every agent — the state of anyone who never chose, including everyone
-    /// whose settings predate the choice.
     public var enabledAgentRawValues: [String]?
 
     public init(
@@ -237,65 +97,6 @@ public struct SessionDefaults: Codable, Equatable, Sendable {
         self.namingSource = namingSource
         self.enabledAgentRawValues = enabledAgentRawValues
     }
-
-    /// Not `private`: `AppSettings.init(from:)` reads `.namingSource` and
-    /// `.titleNamingSource` from a nested container keyed by this type to
-    /// migrate a pre-merge settings file — see its doc comment.
-    enum CodingKeys: String, CodingKey {
-        case createWorktreeByDefault
-        case defaultAgentRawValue
-        case namingSource
-        case titleNamingSource
-        case agentManagedTitleEnabled
-        case enabledAgentRawValues
-    }
-
-    // Hand-written rather than synthesized: `SettingsStoring` decodes the
-    // whole `AppSettings` tree with `try?`, so a throwing `Decodable` for a
-    // key added after a user's settings file was already written would
-    // silently reset every setting. `decodeIfPresent` with an explicit
-    // default keeps old files decoding successfully.
-    //
-    // `titleNamingSource`/`agentManagedTitleEnabled` are the pre-merge keys
-    // (back when title and worktree naming were separate settings). A file
-    // written by an older build is decoded here on its own terms; the
-    // cross-struct case where it disagreed with the old `git.worktreeNamingSource`
-    // is resolved afterwards, in `AppSettings.init(from:)`, which prefers this
-    // struct's value.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        createWorktreeByDefault = try container.decodeIfPresent(Bool.self, forKey: .createWorktreeByDefault) ?? true
-        if let source = try container.decodeIfPresent(SessionNamingSource.self, forKey: .namingSource) {
-            namingSource = source
-        } else if let legacyTitle = try container.decodeIfPresent(SessionNamingSource.self, forKey: .titleNamingSource) {
-            namingSource = legacyTitle
-        } else {
-            // Preserve existing users' choice; only fresh settings default to AI.
-            let legacy = try container.decodeIfPresent(Bool.self, forKey: .agentManagedTitleEnabled) ?? true
-            namingSource = legacy ? .agentManaged : .promptDerived
-        }
-        if let stringValue = try? container.decode(String.self, forKey: .defaultAgentRawValue) {
-            defaultAgentRawValue = stringValue
-        } else if let intValue = try? container.decode(Int.self, forKey: .defaultAgentRawValue) {
-            let legacyKinds = ["claudeCode", "codexCLI", "openCode", "antigravity"]
-            if intValue >= 0 && intValue < legacyKinds.count {
-                defaultAgentRawValue = legacyKinds[intValue]
-            } else {
-                defaultAgentRawValue = "claudeCode"
-            }
-        } else {
-            defaultAgentRawValue = "claudeCode"
-        }
-        enabledAgentRawValues = try container.decodeIfPresent([String].self, forKey: .enabledAgentRawValues)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(createWorktreeByDefault, forKey: .createWorktreeByDefault)
-        try container.encode(defaultAgentRawValue, forKey: .defaultAgentRawValue)
-        try container.encode(namingSource, forKey: .namingSource)
-        try container.encodeIfPresent(enabledAgentRawValues, forKey: .enabledAgentRawValues)
-    }
 }
 
 public struct TerminalPreferences: Codable, Equatable, Sendable {
@@ -304,8 +105,6 @@ public struct TerminalPreferences: Codable, Equatable, Sendable {
     public var scrollSpeed: Double
     public var gpuRendering: Bool
     public var editorFontSize: Double
-    /// Opacity of the terminal's default cells. Explicit ANSI backgrounds,
-    /// selections, and the caret remain fully opaque.
     public var backgroundOpacity: Double
 
     public init(
@@ -323,34 +122,10 @@ public struct TerminalPreferences: Codable, Equatable, Sendable {
         self.editorFontSize = editorFontSize
         self.backgroundOpacity = backgroundOpacity
     }
-
-    private enum CodingKeys: String, CodingKey {
-        case fontSize, optionActsAsMeta, scrollSpeed, gpuRendering, editorFontSize, backgroundOpacity
-    }
-
-    // Hand-written rather than synthesized: `SettingsStoring` decodes the
-    // whole `AppSettings` tree with `try?`, so a throwing `Decodable` for a
-    // key added after a user's settings file was already written (like
-    // `gpuRendering`) would silently reset every setting, not just this
-    // struct's. `decodeIfPresent` with an explicit default keeps old files
-    // decoding successfully. A settings file still carrying the removed
-    // `naturalTextSelection` key (it was never wired to anything) simply
-    // has that key ignored — CodingKeys no longer knows about it.
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        fontSize = try container.decodeIfPresent(Double.self, forKey: .fontSize) ?? 14
-        optionActsAsMeta = try container.decodeIfPresent(Bool.self, forKey: .optionActsAsMeta) ?? true
-        scrollSpeed = try container.decodeIfPresent(Double.self, forKey: .scrollSpeed) ?? 1
-        gpuRendering = try container.decodeIfPresent(Bool.self, forKey: .gpuRendering) ?? false
-        editorFontSize = try container.decodeIfPresent(Double.self, forKey: .editorFontSize) ?? 13
-        backgroundOpacity = try container.decodeIfPresent(Double.self, forKey: .backgroundOpacity) ?? 0.42
-    }
 }
 
 public enum NotificationDelivery: String, Codable, CaseIterable, Sendable, Identifiable {
-    case never
-    case onlyWhenNotActive
-    case always
+    case never, onlyWhenNotActive, always
 
     public var id: Self { self }
 
@@ -361,34 +136,14 @@ public enum NotificationDelivery: String, Codable, CaseIterable, Sendable, Ident
         case .always: "Always"
         }
     }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.singleValueContainer()
-        let raw = try container.decode(String.self)
-        switch raw {
-        case "never":
-            self = .never
-        case "onlyWhenNotActive", "only_when_not_active", "whenNotActive":
-            self = .onlyWhenNotActive
-        case "always":
-            self = .always
-        default:
-            self = .always
-        }
-    }
 }
 
 public struct NotificationPreferences: Codable, Equatable, Sendable {
     public var delivery: NotificationDelivery
     public var waitingForInputEnabled: Bool
     public var finishedEnabled: Bool
-    /// A session's GitHub CI went from passing or running to failing.
     public var ciFailedEnabled: Bool
-    /// Shows how many sessions are waiting for input as a badge on the Dock
-    /// icon. Independent of `delivery`: the badge is ambient state, not an
-    /// interruption, so it stays useful with banners turned off.
     public var dockBadgeEnabled: Bool
-    /// Shows the fleet's attention state as a status item in the menu bar.
     public var menuBarExtraEnabled: Bool
 
     public init(
@@ -407,43 +162,11 @@ public struct NotificationPreferences: Codable, Equatable, Sendable {
         self.menuBarExtraEnabled = menuBarExtraEnabled
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case delivery
-        case waitingForInputEnabled
-        case finishedEnabled
-        case ciFailedEnabled
-        case dockBadgeEnabled
-        case menuBarExtraEnabled
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        delivery = try container.decodeIfPresent(NotificationDelivery.self, forKey: .delivery) ?? .always
-        waitingForInputEnabled = try container.decodeIfPresent(Bool.self, forKey: .waitingForInputEnabled) ?? true
-        finishedEnabled = try container.decodeIfPresent(Bool.self, forKey: .finishedEnabled) ?? true
-        ciFailedEnabled = try container.decodeIfPresent(Bool.self, forKey: .ciFailedEnabled) ?? true
-        dockBadgeEnabled = try container.decodeIfPresent(Bool.self, forKey: .dockBadgeEnabled) ?? true
-        menuBarExtraEnabled = try container.decodeIfPresent(Bool.self, forKey: .menuBarExtraEnabled) ?? true
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(delivery, forKey: .delivery)
-        try container.encode(waitingForInputEnabled, forKey: .waitingForInputEnabled)
-        try container.encode(finishedEnabled, forKey: .finishedEnabled)
-        try container.encode(ciFailedEnabled, forKey: .ciFailedEnabled)
-        try container.encode(dockBadgeEnabled, forKey: .dockBadgeEnabled)
-        try container.encode(menuBarExtraEnabled, forKey: .menuBarExtraEnabled)
-    }
-
     public func shouldDeliver(isActive: Bool) -> Bool {
         switch delivery {
-        case .never:
-            return false
-        case .onlyWhenNotActive:
-            return !isActive
-        case .always:
-            return true
+        case .never: false
+        case .onlyWhenNotActive: !isActive
+        case .always: true
         }
     }
 
@@ -466,20 +189,11 @@ public struct NotificationPreferences: Codable, Equatable, Sendable {
 
 public struct GitPreferences: Codable, Equatable, Sendable {
     public var deleteBranchWithWorktree: Bool
-    /// Which worktree option is pre-selected in the delete-session sheet.
     public var worktreeOnSessionDelete: WorktreeOnSessionDelete
     public var fetchBeforeCreatingWorktree: Bool
-    /// Flags commits that landed since the last time a project's History view
-    /// was opened. Off means the timeline treats every commit the same.
     public var highlightUnseenCommits: Bool
-    /// How commits made inside agent sessions are attributed in projects that
-    /// don't choose for themselves. Never changes commit authorship.
     public var defaultCommitAttribution: CommitAttributionMode
-    /// Per-project choices, keyed by the project's UUID string. A project
-    /// without an entry follows `defaultCommitAttribution`.
     public var projectCommitAttribution: [String: CommitAttributionMode]
-    /// Shows the CI of the commit a worktree started from, before the session
-    /// has committed anything. Off means CI waits for the session's own work.
     public var showCIBeforeSessionCommits: Bool
 
     public init(
@@ -500,7 +214,6 @@ public struct GitPreferences: Codable, Equatable, Sendable {
         self.showCIBeforeSessionCommits = showCIBeforeSessionCommits
     }
 
-    /// The mode that applies to a project: its own choice, else the default.
     public func commitAttributionMode(forProject projectID: UUID?) -> CommitAttributionMode {
         guard let projectID, let chosen = projectCommitAttribution[projectID.uuidString] else {
             return defaultCommitAttribution
@@ -508,83 +221,49 @@ public struct GitPreferences: Codable, Equatable, Sendable {
         return chosen
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case deleteBranchWithWorktree
-        case worktreeOnSessionDelete
-        case fetchBeforeCreatingWorktree
-        case highlightUnseenCommits
-        case defaultCommitAttribution
-        case projectCommitAttribution
-        case showCIBeforeSessionCommits
-    }
-
-    /// `stampAgentTrailer` is the on/off toggle attribution modes replaced —
-    /// read only to seed `defaultCommitAttribution`, so someone who had
-    /// turned attribution off doesn't find it switched back on.
-    ///
-    /// `worktreeNamingSource` is the pre-merge worktree-naming key (back
-    /// when it was independent of `SessionDefaults.namingSource`). It isn't
-    /// read here — `AppSettings.init(from:)` reads it directly, using this
-    /// type, to migrate a file that still has it. See that type's doc
-    /// comment.
-    enum LegacyCodingKeys: String, CodingKey {
-        case stampAgentTrailer
-        case worktreeNamingSource
-    }
-
-    /// Decoded key by key rather than by the synthesized initializer: a
-    /// settings file written by an older build has no `highlightUnseenCommits`
-    /// key, and `SettingsStore` falls back to a default `AppSettings` on *any*
-    /// decode error — so one missing key would silently reset every unrelated
-    /// preference too.
     public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        deleteBranchWithWorktree = try container.decodeIfPresent(Bool.self, forKey: .deleteBranchWithWorktree) ?? true
-        worktreeOnSessionDelete = try container.decodeIfPresent(WorktreeOnSessionDelete.self, forKey: .worktreeOnSessionDelete) ?? .keep
-        fetchBeforeCreatingWorktree = try container.decodeIfPresent(Bool.self, forKey: .fetchBeforeCreatingWorktree) ?? false
-        highlightUnseenCommits = try container.decodeIfPresent(Bool.self, forKey: .highlightUnseenCommits) ?? true
-        if let mode = try? container.decodeIfPresent(CommitAttributionMode.self, forKey: .defaultCommitAttribution) {
-            defaultCommitAttribution = mode
-        } else {
-            let legacy = try decoder.container(keyedBy: LegacyCodingKeys.self)
-            let stamped = (try? legacy.decodeIfPresent(Bool.self, forKey: .stampAgentTrailer)) ?? true
-            defaultCommitAttribution = stamped ? .local : .off
-        }
-        // Raw values, so one unknown mode from a newer build drops that entry
-        // instead of failing the whole settings file.
-        let rawProjectModes = (try? container.decodeIfPresent([String: String].self, forKey: .projectCommitAttribution)) ?? [:]
-        projectCommitAttribution = rawProjectModes.compactMapValues(CommitAttributionMode.init(rawValue:))
-        showCIBeforeSessionCommits = try container.decodeIfPresent(Bool.self, forKey: .showCIBeforeSessionCommits) ?? false
+        self = try AppSettings.decodeSection(from: decoder, key: "git", extract: \.git)
     }
 }
 
+public struct HomeWidgetEntry: Codable, Equatable, Hashable, Sendable, Identifiable {
+    public static let currentVersion = 1
+
+    public var id: UUID
+    public var kind: String
+    public var size: String
+    public var config: HomeWidgetConfig
+
+    public init(id: UUID = UUID(), kind: String, size: String, config: HomeWidgetConfig = HomeWidgetConfig()) {
+        self.id = id
+        self.kind = kind
+        self.size = size
+        self.config = config
+    }
+}
+
+public struct HomeWidgetConfig: Codable, Equatable, Hashable, Sendable {
+    public var projectID: String?
+    public var timeWindowDays: Int?
+    public var agent: String?
+
+    public init(projectID: String? = nil, timeWindowDays: Int? = nil, agent: String? = nil) {
+        self.projectID = projectID
+        self.timeWindowDays = timeWindowDays
+        self.agent = agent
+    }
+
+    public var isDefault: Bool { projectID == nil && timeWindowDays == nil && agent == nil }
+}
+
 public struct WorkspacePreferences: Codable, Equatable, Sendable {
-    /// The grid's layout knob: how many columns to show, and how many rows
-    /// fit the viewport before it scrolls. Set from the toolbar's grid-size
-    /// picker (drag/click a cell in the N×M swatch).
     public var gridColumnCount: Int
     public var gridRowCount: Int
-    /// Which sessions are assigned to the grid, in placement order. This is
-    /// membership, not just ordering: the grid only ever renders sessions
-    /// whose ID is in this list, capped at `gridColumnCount * gridRowCount`.
     public var gridSelectedSessionIDs: [String]
-    /// "Dim unfocused sessions": every tile but the active one is faded by
-    /// `gridDimIntensity` while this is on.
     public var gridDimEnabled: Bool
-    /// 0...0.8 — how much to fade unfocused tiles when dimming is on.
     public var gridDimIntensity: Double
-    /// Shows a text label under each tool rail icon (Home, Git, Issues,
-    /// Files, Skills, Rules) instead of icon-only with a hover tooltip.
     public var sidebarRailLabels: Bool
-    /// Which slice of the fleet the Sessions destination is showing, as
-    /// chosen in the session group bar: `"all"`, `"general"`, or a project's
-    /// UUID string. Stored as a string rather than an enum so SettingsKit
-    /// stays free of the app's navigation types — `SessionGroup` in the app
-    /// layer owns the parsing.
     public var sessionGroup: String
-    /// Home's widget grid, in placement order. `nil` means the user never
-    /// customized it and the app's default layout applies — so a later
-    /// default change reaches everyone who hasn't built their own.
     public var homeWidgets: [HomeWidgetEntry]?
 
     public init(
@@ -606,79 +285,6 @@ public struct WorkspacePreferences: Codable, Equatable, Sendable {
         self.sessionGroup = sessionGroup
         self.homeWidgets = homeWidgets
     }
-
-    private enum CodingKeys: String, CodingKey {
-        case gridColumnCount, gridRowCount
-        case gridSelectedSessionIDs, gridDimEnabled, gridDimIntensity, sidebarRailLabels
-        case sessionGroup, homeWidgets
-    }
-
-    public init(from decoder: Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        gridColumnCount = try container.decodeIfPresent(Int.self, forKey: .gridColumnCount) ?? 3
-        gridRowCount = try container.decodeIfPresent(Int.self, forKey: .gridRowCount) ?? 2
-        gridSelectedSessionIDs = try container.decodeIfPresent([String].self, forKey: .gridSelectedSessionIDs) ?? []
-        gridDimEnabled = try container.decodeIfPresent(Bool.self, forKey: .gridDimEnabled) ?? false
-        gridDimIntensity = try container.decodeIfPresent(Double.self, forKey: .gridDimIntensity) ?? 0.4
-        sidebarRailLabels = try container.decodeIfPresent(Bool.self, forKey: .sidebarRailLabels) ?? false
-        sessionGroup = try container.decodeIfPresent(String.self, forKey: .sessionGroup) ?? "all"
-        // A layout that fails to decode falls back to the default rather
-        // than taking the rest of the settings file down with it. Legacy
-        // keys (viewMode, detailPanel, selectedSessionID, homeWidgetsVersion,
-        // homeCustomizeHintShown) are ignored.
-        homeWidgets = (try? container.decodeIfPresent([HomeWidgetEntry].self, forKey: .homeWidgets)) ?? nil
-    }
-
-    public func encode(to encoder: Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encodeIfPresent(gridColumnCount, forKey: .gridColumnCount)
-        try container.encodeIfPresent(gridRowCount, forKey: .gridRowCount)
-        try container.encodeIfPresent(gridSelectedSessionIDs, forKey: .gridSelectedSessionIDs)
-        try container.encodeIfPresent(gridDimEnabled, forKey: .gridDimEnabled)
-        try container.encodeIfPresent(gridDimIntensity, forKey: .gridDimIntensity)
-        try container.encodeIfPresent(sidebarRailLabels, forKey: .sidebarRailLabels)
-        try container.encodeIfPresent(sessionGroup, forKey: .sessionGroup)
-        try container.encodeIfPresent(homeWidgets, forKey: .homeWidgets)
-    }
-
-}
-
-/// One placed widget on Home. Kind and size are raw strings so SettingsKit
-/// stays free of the app's widget types — `HomeWidgetKind` in the app layer
-/// owns the parsing and drops kinds it doesn't know.
-public struct HomeWidgetEntry: Codable, Equatable, Hashable, Sendable, Identifiable {
-    public static let currentVersion = 1
-
-    public var id: UUID
-    public var kind: String
-    public var size: String
-    public var config: HomeWidgetConfig
-
-    public init(id: UUID = UUID(), kind: String, size: String, config: HomeWidgetConfig = HomeWidgetConfig()) {
-        self.id = id
-        self.kind = kind
-        self.size = size
-        self.config = config
-    }
-}
-
-/// A widget instance's own settings. Every field is optional: `nil` is the
-/// widget's default, which is what lets two copies of one widget differ.
-public struct HomeWidgetConfig: Codable, Equatable, Hashable, Sendable {
-    /// A project's UUID string; `nil` is "All projects".
-    public var projectID: String?
-    /// The widget's time window in days; `nil` is its default window.
-    public var timeWindowDays: Int?
-    /// An `AgentKind` raw value; `nil` is every agent.
-    public var agent: String?
-
-    public init(projectID: String? = nil, timeWindowDays: Int? = nil, agent: String? = nil) {
-        self.projectID = projectID
-        self.timeWindowDays = timeWindowDays
-        self.agent = agent
-    }
-
-    public var isDefault: Bool { projectID == nil && timeWindowDays == nil && agent == nil }
 }
 
 public struct AppSettings: Codable, Equatable, Sendable {
@@ -686,8 +292,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var openCodeSubscription: OpenCodeSubscription
     public var worktreeBaseDirectory: String
     public var appearance: AppearanceMode
-    /// Uses macOS's translucent, refractive surfaces across the workspace.
-    /// Opt-in and experimental; the opaque surfaces remain the default.
     public var liquidGlassEnabled: Bool
     public var accentColor: String
     public var workspace: WorkspacePreferences
@@ -695,9 +299,6 @@ public struct AppSettings: Codable, Equatable, Sendable {
     public var terminal: TerminalPreferences
     public var notifications: NotificationPreferences
     public var git: GitPreferences
-    /// The onboarding version the user has been through; 0 means never.
-    /// Compared against the app's current onboarding version, so a redesign
-    /// worth seeing again only has to bump that constant.
     public var onboardingVersion: Int
 
     public init(
@@ -728,97 +329,252 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.onboardingVersion = onboardingVersion
     }
 
-    private enum CodingKeys: String, CodingKey {
-        case agentOverrides
-        case agentPaths
-        case agentArguments
-        case openCodeSubscription
-        case worktreeBaseDirectory
-        case appearance
-        case liquidGlassEnabled
-        case accentColor
-        case workspace
-        case sessionDefaults
-        case terminal
-        case notifications
-        case git
-        case onboardingVersion
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(RawJSONValue.self)
+        let data = try JSONSerialization.data(withJSONObject: rawValue.foundationObject)
+        let decoded = decodeSettingsJson(raw: data, defaultWorktreeBaseDir: "")
+        self.init(core: decoded.settings)
     }
 
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        if let overrides = try container.decodeIfPresent(AgentOverrides.self, forKey: .agentOverrides) {
-            self.agentOverrides = overrides
-        } else {
-            var paths: [String: String] = [:]
-            var arguments: [String: [String]] = [:]
-            if let legacyPaths = try container.decodeIfPresent(AgentPathOverrides.self, forKey: .agentPaths) {
-                if !legacyPaths.claudeCodePath.isEmpty { paths["claudeCode"] = legacyPaths.claudeCodePath }
-                if !legacyPaths.codexCLIPath.isEmpty { paths["codexCLI"] = legacyPaths.codexCLIPath }
-                if !legacyPaths.openCodePath.isEmpty { paths["openCode"] = legacyPaths.openCodePath }
-                if !legacyPaths.antigravityPath.isEmpty { paths["antigravity"] = legacyPaths.antigravityPath }
-                if !legacyPaths.cursorAgentPath.isEmpty { paths["cursorAgent"] = legacyPaths.cursorAgentPath }
-            }
-            if let legacyArgs = try container.decodeIfPresent(AgentArgumentOverrides.self, forKey: .agentArguments) {
-                if !legacyArgs.claudeCodeArguments.isEmpty { arguments["claudeCode"] = legacyArgs.claudeCodeArguments }
-                if !legacyArgs.codexCLIArguments.isEmpty { arguments["codexCLI"] = legacyArgs.codexCLIArguments }
-                if !legacyArgs.openCodeArguments.isEmpty { arguments["openCode"] = legacyArgs.openCodeArguments }
-                if !legacyArgs.antigravityArguments.isEmpty { arguments["antigravity"] = legacyArgs.antigravityArguments }
-                if !legacyArgs.cursorAgentArguments.isEmpty { arguments["cursorAgent"] = legacyArgs.cursorAgentArguments }
-            }
-            self.agentOverrides = AgentOverrides(paths: paths, arguments: arguments)
-        }
-        openCodeSubscription = try container.decodeIfPresent(OpenCodeSubscription.self, forKey: .openCodeSubscription) ?? .none
-        worktreeBaseDirectory = try container.decodeIfPresent(String.self, forKey: .worktreeBaseDirectory) ?? ""
-        appearance = try container.decodeIfPresent(AppearanceMode.self, forKey: .appearance) ?? .system
-        liquidGlassEnabled = try container.decodeIfPresent(Bool.self, forKey: .liquidGlassEnabled) ?? false
-        accentColor = try container.decodeIfPresent(String.self, forKey: .accentColor) ?? "original"
-        workspace = try container.decodeIfPresent(WorkspacePreferences.self, forKey: .workspace) ?? WorkspacePreferences()
-        sessionDefaults = try container.decodeIfPresent(SessionDefaults.self, forKey: .sessionDefaults) ?? SessionDefaults()
-        terminal = try container.decodeIfPresent(TerminalPreferences.self, forKey: .terminal) ?? TerminalPreferences()
-        notifications = try container.decodeIfPresent(NotificationPreferences.self, forKey: .notifications) ?? NotificationPreferences()
-        git = try container.decodeIfPresent(GitPreferences.self, forKey: .git) ?? GitPreferences()
-        onboardingVersion = try container.decodeIfPresent(Int.self, forKey: .onboardingVersion) ?? 0
-
-        // Migrate a settings file from before title and worktree naming were
-        // merged into `sessionDefaults.namingSource`. `SessionDefaults` above
-        // already resolved its own legacy `titleNamingSource`/
-        // `agentManagedTitleEnabled` keys in isolation; the one thing it
-        // can't see from there is `git`'s legacy `worktreeNamingSource`. A
-        // user who had explicitly set a title-naming preference keeps it
-        // (title always won when the two could disagree); one who hadn't —
-        // an old file with only `worktreeNamingSource` set — has that value
-        // carried over instead of silently reverting to the fresh default.
-        let sessionDefaultsHadExplicitValue: Bool = {
-            guard let raw = try? container.nestedContainer(keyedBy: SessionDefaults.CodingKeys.self, forKey: .sessionDefaults) else { return false }
-            if (try? raw.decodeIfPresent(SessionNamingSource.self, forKey: .namingSource)) != nil { return true }
-            if (try? raw.decodeIfPresent(SessionNamingSource.self, forKey: .titleNamingSource)) != nil { return true }
-            // The oldest format: a plain on/off toggle, from before naming
-            // sources were even a three-way enum. Still an explicit title
-            // choice, so it counts here too.
-            if (try? raw.decodeIfPresent(Bool.self, forKey: .agentManagedTitleEnabled)) != nil { return true }
-            return false
-        }()
-        if !sessionDefaultsHadExplicitValue,
-           let gitContainer = try? container.nestedContainer(keyedBy: GitPreferences.LegacyCodingKeys.self, forKey: .git),
-           let legacyWorktreeSource = try? gitContainer.decodeIfPresent(SessionNamingSource.self, forKey: .worktreeNamingSource) {
-            sessionDefaults.namingSource = legacyWorktreeSource
-        }
+    static func decodeSection<T>(from decoder: any Decoder, key: String, extract: (AppSettings) -> T) throws -> T {
+        let container = try decoder.singleValueContainer()
+        let rawValue = try container.decode(RawJSONValue.self)
+        let data = try JSONSerialization.data(withJSONObject: [key: rawValue.foundationObject])
+        let decoded = decodeSettingsJson(raw: data, defaultWorktreeBaseDir: "")
+        return extract(AppSettings(core: decoded.settings))
     }
 
     public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(agentOverrides, forKey: .agentOverrides)
-        try container.encode(openCodeSubscription, forKey: .openCodeSubscription)
-        try container.encode(worktreeBaseDirectory, forKey: .worktreeBaseDirectory)
-        try container.encode(appearance, forKey: .appearance)
-        try container.encode(liquidGlassEnabled, forKey: .liquidGlassEnabled)
-        try container.encode(accentColor, forKey: .accentColor)
-        try container.encode(workspace, forKey: .workspace)
-        try container.encode(sessionDefaults, forKey: .sessionDefaults)
-        try container.encode(terminal, forKey: .terminal)
-        try container.encode(notifications, forKey: .notifications)
-        try container.encode(git, forKey: .git)
-        try container.encode(onboardingVersion, forKey: .onboardingVersion)
+        let data = try encodeSettingsJson(settings: toCore(), existingRaw: nil)
+        let obj = try JSONSerialization.jsonObject(with: data)
+        var container = encoder.singleValueContainer()
+        try container.encode(RawJSONValue(foundationObject: obj))
+    }
+
+    init(core: CoreAppSettings) {
+        self.agentOverrides = AgentOverrides(
+            paths: core.agentOverrides.paths,
+            arguments: core.agentOverrides.arguments
+        )
+        self.openCodeSubscription = Self.subscription(core.openCodeSubscription)
+        self.worktreeBaseDirectory = core.worktreeBaseDirectory
+        self.appearance = Self.appearanceMode(core.appearance)
+        self.liquidGlassEnabled = core.liquidGlassEnabled
+        self.accentColor = core.accentColor
+        self.workspace = WorkspacePreferences(
+            gridColumnCount: Int(core.workspace.gridColumnCount),
+            gridRowCount: Int(core.workspace.gridRowCount),
+            gridSelectedSessionIDs: core.workspace.gridSelectedSessionIds,
+            gridDimEnabled: core.workspace.gridDimEnabled,
+            gridDimIntensity: core.workspace.gridDimIntensity,
+            sidebarRailLabels: core.workspace.sidebarRailLabels,
+            sessionGroup: core.workspace.sessionGroup,
+            homeWidgets: core.workspace.homeWidgets?.compactMap { entry in
+                guard let id = UUID(uuidString: entry.id) else { return nil }
+                return HomeWidgetEntry(
+                    id: id,
+                    kind: entry.kind,
+                    size: entry.size,
+                    config: HomeWidgetConfig(
+                        projectID: entry.config.projectId,
+                        timeWindowDays: entry.config.timeWindowDays.map(Int.init),
+                        agent: entry.config.agent
+                    )
+                )
+            }
+        )
+        self.sessionDefaults = SessionDefaults(
+            createWorktreeByDefault: core.sessionDefaults.createWorktreeByDefault,
+            defaultAgentRawValue: core.sessionDefaults.defaultAgentRawValue,
+            namingSource: Self.namingSource(core.sessionDefaults.namingSource),
+            enabledAgentRawValues: core.sessionDefaults.enabledAgentRawValues
+        )
+        self.terminal = TerminalPreferences(
+            fontSize: core.terminal.fontSize,
+            optionActsAsMeta: core.terminal.optionActsAsMeta,
+            scrollSpeed: core.terminal.scrollSpeed,
+            gpuRendering: core.terminal.gpuRendering,
+            editorFontSize: core.terminal.editorFontSize,
+            backgroundOpacity: core.terminal.backgroundOpacity
+        )
+        self.notifications = NotificationPreferences(
+            delivery: Self.notificationDelivery(core.notifications.delivery),
+            waitingForInputEnabled: core.notifications.waitingForInputEnabled,
+            finishedEnabled: core.notifications.finishedEnabled,
+            ciFailedEnabled: core.notifications.ciFailedEnabled,
+            dockBadgeEnabled: core.notifications.dockBadgeEnabled,
+            menuBarExtraEnabled: core.notifications.menuBarExtraEnabled
+        )
+        self.git = GitPreferences(
+            deleteBranchWithWorktree: core.git.deleteBranchWithWorktree,
+            worktreeOnSessionDelete: Self.worktreeDeleteMode(core.git.worktreeOnSessionDelete),
+            fetchBeforeCreatingWorktree: core.git.fetchBeforeCreatingWorktree,
+            highlightUnseenCommits: core.git.highlightUnseenCommits,
+            defaultCommitAttribution: Self.attributionMode(core.git.defaultCommitAttribution),
+            projectCommitAttribution: core.git.projectCommitAttribution.mapValues(Self.attributionMode),
+            showCIBeforeSessionCommits: core.git.showCiBeforeSessionCommits
+        )
+        self.onboardingVersion = Int(core.onboardingVersion)
+    }
+
+    func toCore() -> CoreAppSettings {
+        CoreAppSettings(
+            agentOverrides: CoreAgentOverrides(paths: agentOverrides.paths, arguments: agentOverrides.arguments),
+            openCodeSubscription: Self.coreSubscription(openCodeSubscription),
+            worktreeBaseDirectory: worktreeBaseDirectory,
+            appearance: Self.coreAppearanceMode(appearance),
+            liquidGlassEnabled: liquidGlassEnabled,
+            accentColor: accentColor,
+            workspace: CoreWorkspacePreferences(
+                gridColumnCount: Int64(workspace.gridColumnCount),
+                gridRowCount: Int64(workspace.gridRowCount),
+                gridSelectedSessionIds: workspace.gridSelectedSessionIDs,
+                gridDimEnabled: workspace.gridDimEnabled,
+                gridDimIntensity: workspace.gridDimIntensity,
+                sidebarRailLabels: workspace.sidebarRailLabels,
+                sessionGroup: workspace.sessionGroup,
+                homeWidgets: workspace.homeWidgets?.map {
+                    CoreHomeWidgetEntry(
+                        id: $0.id.uuidString,
+                        kind: $0.kind,
+                        size: $0.size,
+                        config: CoreHomeWidgetConfig(
+                            projectId: $0.config.projectID,
+                            timeWindowDays: $0.config.timeWindowDays.map(Int64.init),
+                            agent: $0.config.agent
+                        )
+                    )
+                }
+            ),
+            sessionDefaults: CoreSessionDefaults(
+                createWorktreeByDefault: sessionDefaults.createWorktreeByDefault,
+                defaultAgentRawValue: sessionDefaults.defaultAgentRawValue,
+                namingSource: Self.coreNamingSource(sessionDefaults.namingSource),
+                enabledAgentRawValues: sessionDefaults.enabledAgentRawValues
+            ),
+            terminal: CoreTerminalPreferences(
+                fontSize: terminal.fontSize,
+                optionActsAsMeta: terminal.optionActsAsMeta,
+                scrollSpeed: terminal.scrollSpeed,
+                gpuRendering: terminal.gpuRendering,
+                editorFontSize: terminal.editorFontSize,
+                backgroundOpacity: terminal.backgroundOpacity
+            ),
+            notifications: CoreNotificationPreferences(
+                delivery: Self.coreNotificationDelivery(notifications.delivery),
+                waitingForInputEnabled: notifications.waitingForInputEnabled,
+                finishedEnabled: notifications.finishedEnabled,
+                ciFailedEnabled: notifications.ciFailedEnabled,
+                dockBadgeEnabled: notifications.dockBadgeEnabled,
+                menuBarExtraEnabled: notifications.menuBarExtraEnabled
+            ),
+            git: CoreGitPreferences(
+                deleteBranchWithWorktree: git.deleteBranchWithWorktree,
+                worktreeOnSessionDelete: Self.coreWorktreeDeleteMode(git.worktreeOnSessionDelete),
+                fetchBeforeCreatingWorktree: git.fetchBeforeCreatingWorktree,
+                highlightUnseenCommits: git.highlightUnseenCommits,
+                defaultCommitAttribution: Self.coreAttributionMode(git.defaultCommitAttribution),
+                projectCommitAttribution: git.projectCommitAttribution.mapValues(Self.coreAttributionMode),
+                showCiBeforeSessionCommits: git.showCIBeforeSessionCommits
+            ),
+            onboardingVersion: Int64(onboardingVersion)
+        )
+    }
+
+    private static func subscription(_ c: FlotillaCore.OpenCodeSubscription) -> SettingsKit.OpenCodeSubscription {
+        switch c { case .none: .none case .zen: .zen case .go: .go }
+    }
+    private static func coreSubscription(_ s: SettingsKit.OpenCodeSubscription) -> FlotillaCore.OpenCodeSubscription {
+        switch s { case .none: .none case .zen: .zen case .go: .go }
+    }
+    private static func appearanceMode(_ c: CoreAppearanceMode) -> AppearanceMode {
+        switch c { case .system: .system case .light: .light case .dark: .dark }
+    }
+    private static func coreAppearanceMode(_ m: AppearanceMode) -> CoreAppearanceMode {
+        switch m { case .system: .system case .light: .light case .dark: .dark }
+    }
+    private static func namingSource(_ c: CoreSessionNamingSource) -> SessionNamingSource {
+        switch c { case .appleIntelligence: .appleIntelligence case .promptDerived: .promptDerived case .agentManaged: .agentManaged }
+    }
+    private static func coreNamingSource(_ s: SessionNamingSource) -> CoreSessionNamingSource {
+        switch s { case .appleIntelligence: .appleIntelligence case .promptDerived: .promptDerived case .agentManaged: .agentManaged }
+    }
+    private static func notificationDelivery(_ c: CoreNotificationDelivery) -> NotificationDelivery {
+        switch c { case .never: .never case .onlyWhenNotActive: .onlyWhenNotActive case .always: .always }
+    }
+    private static func coreNotificationDelivery(_ d: NotificationDelivery) -> CoreNotificationDelivery {
+        switch d { case .never: .never case .onlyWhenNotActive: .onlyWhenNotActive case .always: .always }
+    }
+    private static func worktreeDeleteMode(_ c: CoreWorktreeOnSessionDelete) -> WorktreeOnSessionDelete {
+        switch c { case .keep: .keep case .remove: .remove }
+    }
+    private static func coreWorktreeDeleteMode(_ m: WorktreeOnSessionDelete) -> CoreWorktreeOnSessionDelete {
+        switch m { case .keep: .keep case .remove: .remove }
+    }
+    private static func attributionMode(_ c: CoreCommitAttributionMode) -> CommitAttributionMode {
+        switch c { case .off: .off case .local: .local case .shared: .shared }
+    }
+    private static func coreAttributionMode(_ c: CommitAttributionMode) -> CoreCommitAttributionMode {
+        switch c { case .off: .off case .local: .local case .shared: .shared }
+    }
+}
+
+private enum RawJSONValue: Codable {
+    case null
+    case bool(Bool)
+    case number(Double)
+    case int(Int64)
+    case string(String)
+    case array([RawJSONValue])
+    case object([String: RawJSONValue])
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.singleValueContainer()
+        if c.decodeNil() { self = .null }
+        else if let b = try? c.decode(Bool.self) { self = .bool(b) }
+        else if let i = try? c.decode(Int64.self) { self = .int(i) }
+        else if let d = try? c.decode(Double.self) { self = .number(d) }
+        else if let s = try? c.decode(String.self) { self = .string(s) }
+        else if let a = try? c.decode([RawJSONValue].self) { self = .array(a) }
+        else if let o = try? c.decode([String: RawJSONValue].self) { self = .object(o) }
+        else { throw DecodingError.dataCorruptedError(in: c, debugDescription: "Unsupported JSON value") }
+    }
+
+    func encode(to encoder: any Encoder) throws {
+        var c = encoder.singleValueContainer()
+        switch self {
+        case .null: try c.encodeNil()
+        case .bool(let b): try c.encode(b)
+        case .int(let i): try c.encode(i)
+        case .number(let d): try c.encode(d)
+        case .string(let s): try c.encode(s)
+        case .array(let a): try c.encode(a)
+        case .object(let o): try c.encode(o)
+        }
+    }
+
+    init(foundationObject: Any) {
+        if foundationObject is NSNull { self = .null }
+        else if let num = foundationObject as? NSNumber {
+            if CFGetTypeID(num) == CFBooleanGetTypeID() { self = .bool(num.boolValue) }
+            else if CFNumberIsFloatType(num) { self = .number(num.doubleValue) }
+            else { self = .int(num.int64Value) }
+        } else if let s = foundationObject as? String { self = .string(s) }
+        else if let a = foundationObject as? [Any] { self = .array(a.map(Self.init(foundationObject:))) }
+        else if let d = foundationObject as? [String: Any] { self = .object(d.mapValues(Self.init(foundationObject:))) }
+        else { self = .null }
+    }
+
+    var foundationObject: Any {
+        switch self {
+        case .null: NSNull()
+        case .bool(let b): b
+        case .int(let i): i
+        case .number(let d): d
+        case .string(let s): s
+        case .array(let a): a.map(\.foundationObject)
+        case .object(let o): o.mapValues(\.foundationObject)
+        }
     }
 }

@@ -257,22 +257,22 @@ final class ReviewPersistenceTests: XCTestCase {
     /// A database that stopped at v10 — every install predating the review
     /// feature — must reach the review tables by migrating forward.
     func testADatabaseStoppedAtV10UpgradesToTheReviewTables() throws {
-        let queue = try DatabaseQueue()
-        let migrator = GRDBSessionRepository.migrator
+        let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("flotilla-review-mig-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tempDir) }
+        let dbPath = tempDir.appendingPathComponent("state.sqlite")
 
-        try migrator.migrate(queue, upTo: "v10_addHandoffSourceModelAndEffort")
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath, upTo: "v10_addHandoffSourceModelAndEffort")
+        try DatabaseQueue(path: dbPath.path).read { db in
             XCTAssertFalse(try db.tableExists("review_comment"))
             XCTAssertFalse(try db.tableExists("review_viewed_file"))
         }
 
-        try migrator.migrate(queue)
-        try queue.read { db in
+        try GRDBSessionRepository.migrateDatabase(at: dbPath)
+        try DatabaseQueue(path: dbPath.path).read { db in
             XCTAssertTrue(try db.tableExists("review_comment"))
             XCTAssertTrue(try db.tableExists("review_viewed_file"))
 
-            // Every column `ReviewCommentRecord` writes must exist, or the
-            // first comment fails on insert rather than at migration time.
             let columns = Set(try db.columns(in: "review_comment").map(\.name))
             for expected in ["id", "sessionID", "filePath", "anchorSide", "anchorLine", "body", "createdAt", "updatedAt", "sentAt"] {
                 XCTAssertTrue(columns.contains(expected), "review_comment is missing \(expected)")

@@ -387,7 +387,7 @@ final class PersistenceKitTests: XCTestCase {
         )
     }
 
-    func testLoadAllSkipsUndecodableSessionRows() throws {
+    func testLoadAllEmitsUnreadablePlaceholderForUndecodableSessionRows() throws {
         let dbPath = FileManager.default.temporaryDirectory
             .appendingPathComponent("flotilla-skip-\(UUID().uuidString)")
             .appendingPathComponent("state.sqlite")
@@ -403,6 +403,7 @@ final class PersistenceKitTests: XCTestCase {
             createdAt: Self.fixedDate,
             lastActiveAt: Self.fixedDate
         )
+        let hiddenID = UUID()
         do {
             let disk = try GRDBSessionRepository(path: dbPath)
             try disk.save(good)
@@ -417,16 +418,19 @@ final class PersistenceKitTests: XCTestCase {
                         terminalScrollback, createdAt, lastActiveAt
                     ) VALUES (?, 'Bad', 'x', 'unknownAgent', '/tmp', 'working', ?, ?, ?)
                     """,
-                arguments: [UUID().uuidString, Data(), Self.fixedDate, Self.fixedDate]
+                arguments: [hiddenID.uuidString, Data(), Self.fixedDate, Self.fixedDate]
             )
         }
 
         let reopened = try GRDBSessionRepository(path: dbPath)
         let (_, sessions) = try reopened.loadAll()
-        XCTAssertEqual(sessions.map(\.title), ["Good"])
+        XCTAssertEqual(sessions.count, 2)
+        let unreadable = try XCTUnwrap(sessions.first { $0.id == hiddenID })
+        XCTAssertTrue(unreadable.isUnreadable)
+        XCTAssertEqual(sessions.filter { !$0.isUnreadable }.map(\.title), ["Good"])
     }
 
-    func testUpdateScrollbackDoesNotShrinkNewerBuffer() throws {
+    func testSessionSavePreservesScrollbackAndUpdateScrollbackAllowsTrim() throws {
         let repo = try GRDBSessionRepository()
         let session = Session(
             title: "Race",
@@ -435,29 +439,34 @@ final class PersistenceKitTests: XCTestCase {
             projectID: nil,
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: .working,
-            terminalScrollback: Data("short\n".utf8),
+            terminalScrollback: Data("initial longer scrollback\n".utf8),
             createdAt: Self.fixedDate,
             lastActiveAt: Self.fixedDate
         )
         try repo.save(session)
 
-        var newer = session
-        newer.terminalScrollback = Data("much longer scrollback that won the race\n".utf8)
-        try repo.save(newer)
+        // Saving session metadata does not overwrite persisted scrollback (B13).
+        var updated = session
+        updated.title = "Updated Title"
+        updated.terminalScrollback = Data()
+        try repo.save(updated)
+        XCTAssertEqual(
+            String(decoding: repo.loadScrollback(sessionID: session.id) ?? Data(), as: UTF8.self),
+            "initial longer scrollback\n"
+        )
 
+        // Explicit updateScrollback persists shorter/trimmed buffers too (B13).
         try repo.updateScrollback(sessionID: session.id, scrollback: Data("short\n".utf8))
         let loaded = try XCTUnwrap(try repo.loadAll().sessions.first)
-        XCTAssertEqual(
-            String(decoding: loaded.terminalScrollback, as: UTF8.self),
-            "much longer scrollback that won the race\n"
-        )
+        XCTAssertEqual(loaded.title, "Updated Title")
+        XCTAssertEqual(String(decoding: loaded.terminalScrollback, as: UTF8.self), "short\n")
     }
 
     func testKanbanLegacyStatusFilterInJSONSurvivesLoad() throws {
         let json = """
         [{"id":"AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE","title":"Ready","order":0,"statusFilter":"ready"}]
         """
-        let columns = KanbanBoardRecord.decodeCustomColumns(json)
+        let columns = GRDBSessionRepository.decodeCustomKanbanColumns(json)
         XCTAssertEqual(columns.count, 1)
         XCTAssertEqual(columns.first?.statusFilter, .readyForReview)
         XCTAssertEqual(columns.first?.title, "Ready")
@@ -471,7 +480,7 @@ final class PersistenceKitTests: XCTestCase {
           {"id":"BBBBBBBB-BBBB-4CCC-8DDD-EEEEEEEEEEEE","title":"Review","order":2,"statusFilter":"idle"}
         ]
         """
-        let columns = KanbanBoardRecord.decodeCustomColumns(json)
+        let columns = GRDBSessionRepository.decodeCustomKanbanColumns(json)
         XCTAssertEqual(columns.map(\.title), ["Working", "Review"])
         XCTAssertEqual(columns[1].statusFilter, .readyForReview)
     }

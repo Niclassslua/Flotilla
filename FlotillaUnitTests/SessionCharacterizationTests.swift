@@ -698,20 +698,22 @@ final class SessionCharacterizationTests: XCTestCase {
             XCTAssertEqual(try repo.loadAttributedCommitLinks(repositoryKey: "repo-v18").count, 1)
         }
 
-        // C. unknown-migration.sqlite (Swift GRDB currently opens this without failing; S2 Rust will refuse it)
+        // C. unknown-migration.sqlite (S2 Rust store refuses unknown migrations without modifying the file)
         do {
             let workDir = try makeTempDir("flotilla-s0-unknown-mig")
             defer { try? FileManager.default.removeItem(at: workDir) }
             let dbCopy = workDir.appendingPathComponent("unknown-migration.sqlite")
             try FileManager.default.copyItem(at: dbDir.appendingPathComponent("unknown-migration.sqlite"), to: dbCopy)
 
+            let beforeData = try Data(contentsOf: dbCopy)
             let rawQueue = try DatabaseQueue(path: dbCopy.path)
             let ids = try rawQueue.read { db in try String.fetchAll(db, sql: "SELECT identifier FROM grdb_migrations") }
             XCTAssertTrue(ids.contains("v99_futureFeature"))
 
-            let repo = try GRDBSessionRepository(path: dbCopy)
-            XCTAssertFalse(repo.recoveredFromCorruption)
-            XCTAssertEqual(try repo.loadAll().sessions.count, 1)
+            XCTAssertThrowsError(try GRDBSessionRepository(path: dbCopy)) { err in
+                XCTAssertFalse(GRDBSessionRepository.isCorruptionError(err))
+            }
+            XCTAssertEqual(try Data(contentsOf: dbCopy), beforeData, "Unknown migration must leave the DB untouched")
         }
 
         // D. permissions-v1.sqlite
@@ -745,8 +747,8 @@ final class SessionCharacterizationTests: XCTestCase {
         do {
             let url = dbDir.appendingPathComponent("pre-v13.sqlite")
             try removeSQLiteFiles(at: url)
+            try GRDBSessionRepository.migrateDatabase(at: url, upTo: "v14_sessionStartingMode")
             let queue = try DatabaseQueue(path: url.path)
-            try GRDBSessionRepository.migrator.migrate(queue, upTo: "v14_sessionStartingMode")
             try queue.write { db in
                 try db.execute(
                     sql: "INSERT INTO project (id, name, rootPath) VALUES (?, ?, ?)",
@@ -896,28 +898,20 @@ final class SessionCharacterizationTests: XCTestCase {
             let queue = try DatabaseQueue(path: tempURL.path, configuration: config)
             try queue.write { db in
                 try db.execute(sql: "PRAGMA wal_autocheckpoint = 0")
-                let s2 = Session(
-                    id: session2ID,
-                    title: "WAL Only Session",
-                    goal: "Live WAL verification",
-                    agent: .openCode,
-                    projectID: nil,
-                    workingDirectory: URL(fileURLWithPath: "/tmp/general"),
-                    status: .readyForReview,
-                    terminalScrollback: Data("wal-scrollback\n".utf8),
-                    createdAt: Self.laterDate,
-                    lastActiveAt: Self.laterDate
+                try db.execute(
+                    sql: """
+                    INSERT INTO session (id, title, goal, agent, workingDirectory, status, terminalScrollback, createdAt, lastActiveAt)
+                    VALUES (?, 'WAL Only Session', 'Live WAL verification', 'openCode', '/tmp/general', 'readyForReview', ?, ?, ?)
+                    """,
+                    arguments: [session2ID.uuidString, Data("wal-scrollback\n".utf8), Self.laterDate, Self.laterDate]
                 )
-                try SessionRecord(session: s2).save(db)
-                try ReviewCommentRecord(comment: ReviewComment(
-                    id: comment2ID,
-                    sessionID: session1ID,
-                    filePath: "README.md",
-                    anchor: .file,
-                    body: "WAL comment",
-                    createdAt: Self.laterDate,
-                    updatedAt: Self.laterDate
-                )).save(db)
+                try db.execute(
+                    sql: """
+                    INSERT INTO review_comment (id, sessionID, filePath, body, createdAt, updatedAt)
+                    VALUES (?, ?, 'README.md', 'WAL comment', ?, ?)
+                    """,
+                    arguments: [comment2ID.uuidString, session1ID.uuidString, Self.laterDate, Self.laterDate]
+                )
             }
 
             let destDB = dbDir.appendingPathComponent("v18-populated.sqlite")
@@ -1224,13 +1218,12 @@ final class SessionCharacterizationTests: XCTestCase {
         }
     }
 
-    /// B13: Once `SessionScrollbackStore` trims after a longer save, both
-    /// `GRDBSessionRepository.updateScrollback` and `save(_:)` refuse the
-    /// trimmed 256 KB buffer, leaving the stale pre-trim buffer persisted.
+    /// B13 (fixed in S2 store half): Session `save(_:)` leaves stored scrollback
+    /// untouched, while `updateScrollback` persists trimmed shorter buffers unconditionally.
     @MainActor
-    func testReproB13_ScrollbackLengthGuardRefusesTrimmedBuffer() throws {
+    func testB13_SavePreservesScrollbackAndUpdateScrollbackAcceptsTrimmedBuffer() throws {
         let repo = try GRDBSessionRepository()
-        let session = Session(
+        var session = Session(
             title: "Scrollback B13",
             goal: "Goal",
             agent: .claudeCode,
@@ -1247,30 +1240,31 @@ final class SessionCharacterizationTests: XCTestCase {
         try repo.updateScrollback(sessionID: session.id, scrollback: scrollbackStore.buffer(for: session.id)!)
         XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 300 * 1_024)
 
-        // Append another 30 KB -> triggers trim down to 256 KB (262,144 bytes) of 'B'/'A'
+        // Append another 30 KB -> triggers trim down to 256 KB (262,144 bytes) of 'A'/'B'
         let tailChunk = Data(repeating: UInt8(ascii: "B"), count: 30 * 1_024)
         scrollbackStore.append(tailChunk, to: session.id) {}
         let trimmed = try XCTUnwrap(scrollbackStore.buffer(for: session.id))
         XCTAssertEqual(trimmed.count, 256 * 1_024)
         XCTAssertEqual(trimmed.last, UInt8(ascii: "B"))
 
-        // Both DB paths refuse the shorter trimmed buffer; the 'B' tail is not persisted.
+        // Explicit updateScrollback persists the trimmed 256 KB buffer cleanly.
         try repo.updateScrollback(sessionID: session.id, scrollback: trimmed)
-        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 300 * 1_024)
-        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "A"))
+        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 256 * 1_024)
+        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "B"))
 
-        var updated = session
-        updated.terminalScrollback = trimmed
-        try repo.save(updated)
-        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 300 * 1_024)
-        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "A"))
+        // Saving session metadata does not touch or clobber scrollback.
+        session.title = "Updated Title"
+        session.terminalScrollback = Data()
+        try repo.save(session)
+        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.count, 256 * 1_024)
+        XCTAssertEqual(repo.loadScrollback(sessionID: session.id)?.last, UInt8(ascii: "B"))
         scrollbackStore.cancelPendingSaves()
     }
 
-    /// B16: `GRDBSessionRepository.loadAll` silently drops undecodable session
-    /// rows, so `AppStore` treats their tmux sessions as orphans and kills them.
+    /// B16 (fixed in S2): Undecodable session rows load as visible "unreadable"
+    /// placeholders keeping their UUID so `reapOrphanTmuxSessions` spares their tmux panes.
     @MainActor
-    func testReproB16_LoadAllSkipsUndecodableRowAndStartupReaperKillsLiveTmuxSession() async throws {
+    func testB16_LoadAllEmitsUnreadablePlaceholderAndSparesLiveTmuxPane() async throws {
         let dir = try makeTempDir("flotilla-b16")
         defer { try? FileManager.default.removeItem(at: dir) }
         let dbPath = dir.appendingPathComponent("state.sqlite")
@@ -1283,7 +1277,11 @@ final class SessionCharacterizationTests: XCTestCase {
         try insertUndecodableSessionRow(at: dbPath, id: hiddenID)
 
         let repo = try GRDBSessionRepository(path: dbPath)
-        XCTAssertTrue(try repo.loadAll().sessions.isEmpty, "B16: undecodable status row is silently omitted")
+        let loaded = try repo.loadAll().sessions
+        XCTAssertEqual(loaded.count, 1)
+        let placeholder = try XCTUnwrap(loaded.first)
+        XCTAssertEqual(placeholder.id, hiddenID)
+        XCTAssertTrue(placeholder.isUnreadable)
 
         let terminator = MockTmuxSessionTerminator()
         let tmuxName = "flotilla-\(hiddenID.uuidString)"
@@ -1303,26 +1301,27 @@ final class SessionCharacterizationTests: XCTestCase {
         )
         await store.restorationTask?.value
 
-        XCTAssertEqual(terminator.killedSessions, [tmuxName], "B16: startup reaper kills the hidden session's live tmux pane")
+        XCTAssertTrue(terminator.killedSessions.isEmpty, "B16: unreadable placeholder keeps ID so reaper spares its live tmux pane")
     }
 
-    /// B17: `GRDBSessionRepository.isCorruptionError` accepts any `NSError`
-    /// with code 11 or 26 regardless of domain (e.g. POSIX EAGAIN / ETXTBSY),
-    /// whereas real SQLite open-time permission failures (`SQLITE_CANTOPEN`)
-    /// throw `DatabaseError` and return `false`.
-    func testReproB17_CorruptionClassificationAcceptsAnyDomainWithCode11Or26() throws {
+    /// B17 (fixed in S2): Corruption classification matches only SQLite corruption
+    /// codes (`SQLITE_CORRUPT`=11, `SQLITE_NOTADB`=26), never POSIX EAGAIN/ETXTBSY or non-SQLite domains.
+    func testB17_CorruptionClassificationMatchesOnlySQLiteCorruptionCodes() throws {
         let posixEAGAIN = NSError(domain: NSPOSIXErrorDomain, code: Int(EAGAIN), userInfo: [NSLocalizedDescriptionKey: "Resource temporarily unavailable"])
         let posixETXTBSY = NSError(domain: NSPOSIXErrorDomain, code: Int(ETXTBSY), userInfo: [NSLocalizedDescriptionKey: "Text file busy"])
         XCTAssertEqual(EAGAIN, 35) // On macOS EAGAIN is 35; Linux EAGAIN is 11.
-        // Code 11 / 26 in any arbitrary domain (such as Linux EAGAIN=11 or ETXTBSY=26) is treated as DB corruption:
-        let domainBlind11 = NSError(domain: NSPOSIXErrorDomain, code: 11, userInfo: [NSLocalizedDescriptionKey: "POSIX error 11"])
-        let domainBlind26 = NSError(domain: NSPOSIXErrorDomain, code: 26, userInfo: [NSLocalizedDescriptionKey: "Text file busy"])
-        XCTAssertTrue(GRDBSessionRepository.isCorruptionError(domainBlind11), "B17: non-SQLite domain code 11 misclassified as corruption")
-        XCTAssertTrue(GRDBSessionRepository.isCorruptionError(domainBlind26), "B17: non-SQLite domain code 26 misclassified as corruption")
+        let nonSQLite11 = NSError(domain: NSPOSIXErrorDomain, code: 11, userInfo: [NSLocalizedDescriptionKey: "POSIX error 11"])
+        let nonSQLite26 = NSError(domain: NSPOSIXErrorDomain, code: 26, userInfo: [NSLocalizedDescriptionKey: "Text file busy"])
+        XCTAssertFalse(GRDBSessionRepository.isCorruptionError(nonSQLite11))
+        XCTAssertFalse(GRDBSessionRepository.isCorruptionError(nonSQLite26))
         XCTAssertFalse(GRDBSessionRepository.isCorruptionError(posixEAGAIN))
-        XCTAssertTrue(GRDBSessionRepository.isCorruptionError(posixETXTBSY))
+        XCTAssertFalse(GRDBSessionRepository.isCorruptionError(posixETXTBSY))
 
-        // Attempting real unreadable file I/O (chmod 000) raises GRDB DatabaseError SQLITE_CANTOPEN, which is NOT misclassified.
+        let sqlite11 = NSError(domain: "SQLite", code: 11, userInfo: [NSLocalizedDescriptionKey: "database disk image is malformed"])
+        let sqlite26 = NSError(domain: "SQLite", code: 26, userInfo: [NSLocalizedDescriptionKey: "file is not a database"])
+        XCTAssertTrue(GRDBSessionRepository.isCorruptionError(sqlite11))
+        XCTAssertTrue(GRDBSessionRepository.isCorruptionError(sqlite26))
+
         let dir = try makeTempDir("flotilla-b17")
         defer {
             _ = try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: dir.appendingPathComponent("locked.sqlite").path)
@@ -1336,9 +1335,9 @@ final class SessionCharacterizationTests: XCTestCase {
         }
     }
 
-    /// B18: An unknown enum value in `AppSettings` causes `UserDefaultsSettingsStore.load()`
-    /// to return defaults, and the next `save()` overwrites all stored preferences.
-    func testReproB18_UnknownEnumInSettingsWipesUnrelatedPreferencesOnNextSave() throws {
+    /// B18 (fixed in S2): Unknown enum values fall back per field cleanly, preserve
+    /// all valid settings and unknown keys across `save()`, and never overwrite undecodable payloads.
+    func testB18_UnknownEnumInSettingsPreservesValidFieldsAndUnknownKeys() throws {
         let fixtures = try loadOrRecordSettingsFixtures()
         let defaults = makeIsolatedDefaults()
         let key = "com.flotilla.appSettings"
@@ -1347,15 +1346,24 @@ final class SessionCharacterizationTests: XCTestCase {
         let store = UserDefaultsSettingsStore(defaults: defaults, defaultWorktreeBaseDirectory: "/tmp/default-wt")
         let loaded = store.load()
 
-        // Whole payload fell back to defaults, losing worktreeBaseDirectory, terminal.fontSize, git.deleteBranchWithWorktree.
-        XCTAssertEqual(loaded.worktreeBaseDirectory, "/tmp/default-wt", "B18: unknown enum wiped custom worktreeBaseDirectory")
-        XCTAssertEqual(loaded.terminal.fontSize, 14, "B18: unknown enum wiped terminal.fontSize=18")
-        XCTAssertTrue(loaded.git.deleteBranchWithWorktree, "B18: unknown enum wiped deleteBranchWithWorktree=false")
+        XCTAssertEqual(loaded.appearance, .system)
+        XCTAssertEqual(loaded.worktreeBaseDirectory, "/Users/dev/custom-worktrees")
+        XCTAssertEqual(loaded.terminal.fontSize, 18)
+        XCTAssertFalse(loaded.git.deleteBranchWithWorktree)
 
         store.save(loaded)
         let rawAfterSave = try XCTUnwrap(defaults.data(forKey: key))
         let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: rawAfterSave) as? [String: Any])
-        XCTAssertNil(object["futureUnknownFlag"], "B18: save overwrote stored payload and dropped unknown keys")
+        XCTAssertEqual(object["futureUnknownFlag"] as? Bool, true)
+
+        // Undecodable non-JSON payload is preserved and never overwritten by save().
+        let badDefaults = makeIsolatedDefaults()
+        badDefaults.set(Data("{corrupt settings".utf8), forKey: key)
+        let badStore = UserDefaultsSettingsStore(defaults: badDefaults, defaultWorktreeBaseDirectory: "/tmp/default-wt")
+        let fallback = badStore.load()
+        XCTAssertEqual(fallback.worktreeBaseDirectory, "/tmp/default-wt")
+        badStore.save(fallback)
+        XCTAssertEqual(badDefaults.data(forKey: key), Data("{corrupt settings".utf8))
     }
 
     /// B11 (fixed in S1): Reattaching to a live tmux pane preserves side files
