@@ -168,8 +168,9 @@ public final class RustFleetService: Sendable {
                 makeSessionCard(from: session, hasCIFailure: ciFailingIds.contains(session.id))
             }
 
-            let failing = cards.filter { $0.isBlocked || $0.ciFailureCount > 0 }
-            let active = cards.filter { $0.status == "working" }
+            // Failing = waiting + CI-failing only (not crashed; that's lower priority)
+            let failing = cards.filter { $0.status == "Waiting for Input" || $0.ciFailureCount > 0 }
+            let active = cards.filter { $0.status == "Working" }
 
             logger("presentFleet: \(sessions.count) sessions, \(failing.count) failing, \(active.count) active")
 
@@ -227,7 +228,7 @@ public final class RustFleetService: Sendable {
         from ref: SessionRef,
         hasCIFailure: Bool
     ) -> FleetPresentation.SessionCard {
-        let (statusLabel, glyph, color, isBlocked) = statusPresentation(ref.status, isFailing: hasCIFailure)
+        let (statusLabel, glyph, color, isBlocked) = statusPresentation(ref.status, isFailing: false)
 
         return FleetPresentation.SessionCard(
             sessionId: ref.id,
@@ -244,10 +245,6 @@ public final class RustFleetService: Sendable {
         _ status: SessionStatus?,
         isFailing: Bool
     ) -> (label: String, glyph: String, color: (r: UInt8, g: UInt8, b: UInt8), isBlocked: Bool) {
-        if isFailing {
-            return ("Failing", "xmark.octagon", (r: 255, g: 69, b: 59), true)
-        }
-
         switch status {
         case .working:
             return ("Working", "gearshape.2", (r: 49, g: 199, b: 163), false)
@@ -256,7 +253,7 @@ public final class RustFleetService: Sendable {
         case .readyForReview:
             return ("Ready for Review", "checkmark.circle", (r: 66, g: 184, b: 235), false)
         case .crashed:
-            return ("Crashed", "xmark.octagon", (r: 255, g: 69, b: 59), true)
+            return ("Crashed", "xmark.octagon", (r: 255, g: 69, b: 59), false)
         case nil:
             return ("Unstarted", "circle.dotted", (r: 255, g: 255, b: 255), false)
         }
