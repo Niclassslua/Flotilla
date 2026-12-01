@@ -1,5 +1,5 @@
 [workspace]
-members = ["flotilla-core", "flotilla-gpui"]
+members = ["flotilla-core", "flotilla-gpui", "flotilla-rune-mvp"]
 # The Mac build and Linux CI only need the core; build the UI with `-p flotilla-gpui`.
 default-members = ["flotilla-core"]
 exclude = ["patches"]
@@ -19,3 +19,12 @@ codegen-units = 1
 xattr = { path = "patches/xattr-0.2.3" }
 # zed-xim panics on Chinese IME input: xim-ctext 0.3.0 cannot decode GB 2312.
 xim-ctext = { path = "patches/xim-ctext-0.3.0" }
+# Rune framework patches (for Flotilla Linux UI)
+winit = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+parley_engine = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+naga = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }

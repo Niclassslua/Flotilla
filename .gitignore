@@ -65,3 +65,7 @@ skills-lock.json
 core/target/
 Packages/FlotillaCore/FlotillaCoreFFI.xcframework/
 Packages/FlotillaCore/Sources/FlotillaCore/Generated/
+
+# Cargo build output
+/target/
+**/target/
