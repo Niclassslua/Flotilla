@@ -199,7 +199,7 @@ Progress (2026-12-01):
 
 - All three slices are done; the sessions slice (S0–S4) is recorded in [rust-core-sessions.md](rust-core-sessions.md).
 - Automated exit check: `core/flotilla-core/tests/session_exit.rs` passes on macOS and the Linux VM. It covers worktree create, hook status, restart with reattach to a live pane, resume after the tmux server dies, and delete, plus missing tmux, an unwritable hook directory, a locked database and a newer-build database.
-- Manual check with a real provider: Claude Code passes on macOS (see `docs/providers/CHANGES.md`). The Linux run waits on a logged-in `claude` in the VM.
+- Manual check with a real provider: Claude Code passes on macOS and the Linux VM (see `docs/providers/CHANGES.md`). M2's exit criteria are met.
 - Known flake: in about one of four full `cargo test` runs on macOS, `git init` in the exit test's setup is SIGKILLed from outside Flotilla's code. Cause not found; not reproduced in the spawn path under stress.
 
 ### M3 — Linux MVP (parallel with M4)
