@@ -266,6 +266,50 @@ fn b12_engine_clears_agent_session_id_only_on_missing_conversation_exit() {
     let _ = fs::remove_dir_all(&dir);
 }
 
+#[test]
+fn fresh_restart_does_not_inherit_pending_resume_failure() {
+    let dir = temp_dir("flotilla-fresh-restart");
+    let mut engine = SessionEngine::open(SessionRuntimeConfig::memory_default(&dir)).unwrap();
+    let id = Uuid::new_v4().to_string();
+    engine.create_session(CreateSessionInput {
+        id: Some(id.clone()), title: "restart".into(), goal: "goal".into(),
+        agent: AgentKind::CodexCli, model: None, effort: None, project_id: None,
+        working_directory: dir.to_string_lossy().into_owned(), use_new_worktree: false,
+        branch_name: None, starting_mode: SessionMode::Act, auto_start: false,
+    });
+    engine.observe_app_server(&id, CoreStatusObservation {
+        status: SessionStatus::WaitingForInput, waiting_reason: None, cause: None,
+        suggests_agent_exit: false, ends_turn: true,
+    }, Some("thread-before-restart".into()));
+    engine.start_session(&id, 80, 24, true);
+    engine.restart_session(&id, true);
+    let events = engine.handle_process_exit(&id, 1, Some("No saved session found with ID".into()));
+    assert!(!events.iter().any(|e| matches!(e, LifecycleEvent::RestoreRetryFreshRecommended { .. })));
+    assert_eq!(engine.session(&id).unwrap().status, Some(SessionStatus::Crashed));
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn failed_restart_does_not_leave_session_working() {
+    let dir = temp_dir("flotilla-restart-failure");
+    let mut cfg = SessionRuntimeConfig::memory_default(&dir);
+    cfg.tmux = Some(TmuxConfig { socket_name: format!("test-{}", Uuid::new_v4().simple()),
+        support_dir: dir.to_string_lossy().into_owned(), lifetime: TmuxServerLifetime::Daemon,
+        fallback_if_unavailable: false, tmux_tmp_dir: None });
+    cfg.tmux_executable = Some(dir.join("missing-tmux").to_string_lossy().into_owned());
+    let mut engine = SessionEngine::open(cfg).unwrap();
+    let id = Uuid::new_v4().to_string();
+    engine.create_session(CreateSessionInput {
+        id: Some(id.clone()), title: "restart".into(), goal: "goal".into(), agent: AgentKind::CodexCli,
+        model: None, effort: None, project_id: None, working_directory: dir.to_string_lossy().into_owned(),
+        use_new_worktree: false, branch_name: None, starting_mode: SessionMode::Act, auto_start: false,
+    });
+    let events = engine.restart_session(&id, false);
+    assert!(events.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. })));
+    assert_eq!(engine.session(&id).unwrap().status, Some(SessionStatus::Crashed));
+    let _ = fs::remove_dir_all(&dir);
+}
+
 // MARK: - B19 / B20 / B23 tests
 
 #[test]
@@ -438,6 +482,10 @@ fn restart_replaces_live_pane_and_resumes_discovered_session() {
     while !log.exists() && std::time::Instant::now() < deadline { std::thread::sleep(Duration::from_millis(25)); }
     let screen = crate::runtime::tmux::tmux_capture_pane(tmux.clone(), tmux_cfg.clone(), tmux_session_name(id.clone()));
     engine.observe_app_server(&id, CoreStatusObservation { status: SessionStatus::WaitingForInput, waiting_reason: None, cause: None, suggests_agent_exit: false, ends_turn: true }, Some("thread-restart".into()));
+    let restored = engine.start_session(&id, 80, 24, true);
+    assert!(restored.iter().any(|e| matches!(e, LifecycleEvent::SessionRestored { reattached: true, .. })));
+    let exit = engine.handle_process_exit(&id, 1, Some("No saved session found with ID".into()));
+    assert!(!exit.iter().any(|e| matches!(e, LifecycleEvent::RestoreRetryFreshRecommended { .. })), "reattaching a live pane is not a new resume attempt");
     let events = engine.restart_session(&id, false);
     let deadline = std::time::Instant::now() + Duration::from_secs(3);
     while fs::read_to_string(&log).unwrap_or_default().lines().count() < 2 && std::time::Instant::now() < deadline { std::thread::sleep(Duration::from_millis(25)); }

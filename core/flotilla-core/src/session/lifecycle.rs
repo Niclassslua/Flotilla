@@ -571,6 +571,8 @@ impl SessionEngine {
         let event_path = event_file_path(session_id, support_dir);
         self.tailers.insert(session_id.to_string(), HookTailerState::new(event_path.clone(), session.agent, prep.tail_start));
         self.launch_started_ms.insert(session_id.to_string(), now_unix_ms());
+        // A new launch must not inherit the previous run's resume probation.
+        self.pending_resume_attempt.remove(session_id);
 
         let resume_intent = if let Some(aid) = session.agent_session_id.clone() {
             if reattaching || session.status != Some(SessionStatus::Working) {
@@ -611,6 +613,7 @@ impl SessionEngine {
             let live = tmux_list_sessions(tmux_exe.clone(), tmux_cfg.clone()).contains(&tmux_name);
             let dead = tmux_dead_pane_exit(tmux_exe.clone(), tmux_cfg.clone(), tmux_name.clone()).is_some();
             if live && !dead {
+                self.pending_resume_attempt.remove(session_id);
                 return vec![LifecycleEvent::SessionRestored {
                     session_id: session_id.to_string(),
                     reattached: true,
@@ -1050,7 +1053,13 @@ impl SessionEngine {
         self.trackers.insert(session_id.to_string(), SessionStatusTracker::new(true));
         self.live_identity_reported.remove(session_id);
         self.title_resolved.remove(session_id);
-        self.start_session(session_id, 120, 40, !fresh && existing.agent_session_id.is_some())
+        let mut events = self.start_session(session_id, 120, 40, !fresh && existing.agent_session_id.is_some());
+        if events.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. }))
+            && !events.iter().any(|e| matches!(e, LifecycleEvent::SessionStarted { .. } | LifecycleEvent::SessionRestored { .. }))
+        {
+            events.push(self.transition_direct(session_id, SessionStatus::Crashed));
+        }
+        events
     }
 
     pub fn delete_session(&mut self, session_id: &str, remove_wt: Option<bool>, delete_branch: Option<bool>) -> Vec<LifecycleEvent> {
