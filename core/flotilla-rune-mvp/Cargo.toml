@@ -7,5 +7,6 @@ publish = false
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
 flotilla-core = { path = "../flotilla-core" }
+alacritty_terminal = "=0.26.0"
 
 
