@@ -6,9 +6,21 @@ import SessionKit
 public struct SessionStatusObservation: Equatable, Sendable {
     public let status: SessionKit.SessionStatus
     public let waitingReason: SessionKit.SessionWaitingReason?
+    /// Diagnostics only: excluded from `==` so de-duplication upstream
+    /// (`SessionScreenMonitor` skips a repeat of the previous observation)
+    /// still collapses the same status arriving from a different marker.
     public let cause: String
+    /// The screen suggests the agent process exited. Part of `==`.
     public let suggestsAgentExit: Bool
+    /// The screen shows the provider's interrupt line. Part of `==`.
     public let endsTurn: Bool
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.status == rhs.status
+            && lhs.waitingReason == rhs.waitingReason
+            && lhs.suggestsAgentExit == rhs.suggestsAgentExit
+            && lhs.endsTurn == rhs.endsTurn
+    }
 
     public init(
         _ status: SessionKit.SessionStatus,
