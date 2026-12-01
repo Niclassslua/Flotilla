@@ -36,8 +36,8 @@ public struct SessionStatusObservation: Equatable, Sendable {
         self.endsTurn = endsTurn
     }
 
-    var core: CoreSessionStatusObservation {
-        CoreSessionStatusObservation(
+    var core: HookSessionStatusObservation {
+        HookSessionStatusObservation(
             status: status,
             waitingReason: waitingReason,
             cause: cause,
@@ -46,7 +46,7 @@ public struct SessionStatusObservation: Equatable, Sendable {
         )
     }
 
-    init(_ core: CoreSessionStatusObservation) {
+    init(_ core: HookSessionStatusObservation) {
         self.status = core.status
         self.waitingReason = core.waitingReason
         self.cause = core.cause
@@ -67,7 +67,7 @@ public struct SessionStatusObservation: Equatable, Sendable {
 }
 
 /// Arbitrates between structured hook events and terminal screen heuristics,
-/// delegated to Rust (`CoreSessionStatusArbiter`).
+/// delegated to Rust (`HookSessionStatusArbiter`).
 public struct SessionStatusObservationArbiter: @unchecked Sendable {
     public enum Source: Sendable {
         case hook
@@ -91,14 +91,14 @@ public struct SessionStatusObservationArbiter: @unchecked Sendable {
         }
     }
 
-    private let core: CoreSessionStatusArbiter
+    private let core: HookSessionStatusArbiter
 
     public var lastRejectionCause: String? {
         core.lastRejectionCause
     }
 
     public init(sessionHasProgressed: Bool = false) {
-        self.core = CoreSessionStatusArbiter(sessionHasProgressed: sessionHasProgressed)
+        self.core = HookSessionStatusArbiter(sessionHasProgressed: sessionHasProgressed)
     }
 
     public mutating func accept(

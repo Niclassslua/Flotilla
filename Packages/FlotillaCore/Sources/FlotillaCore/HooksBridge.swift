@@ -122,7 +122,7 @@ public struct CorePrepareHooksResult: Equatable, Sendable {
     public let tailStart: CoreHookTailStart
 }
 
-public struct CoreSessionStatusObservation: Equatable, Sendable {
+public struct HookSessionStatusObservation: Equatable, Sendable {
     public let status: SessionKit.SessionStatus
     public let waitingReason: SessionKit.SessionWaitingReason?
     public let cause: String
@@ -138,35 +138,29 @@ public struct CoreScreenObservation: Equatable, Sendable {
     public let endsTurn: Bool
 }
 
-public final class CoreSessionStatusArbiter: @unchecked Sendable {
-    private let core: FlotillaCore.CoreSessionStatusArbiter
+public final class HookSessionStatusArbiter: @unchecked Sendable {
+    private let box: FlotillaCore.CoreArbiterBox
 
     public var lastRejectionCause: String? {
-        core.lastRejectionCause
+        box.lastRejectionCause()
     }
 
     public init(sessionHasProgressed: Bool = false) {
-        core = FlotillaCore.CoreSessionStatusArbiter(sessionHasProgressed: sessionHasProgressed)
+        box = FlotillaCore.CoreArbiterBox(sessionHasProgressed: sessionHasProgressed)
     }
 
-    public func accept(_ observation: CoreSessionStatusObservation, source: CoreSessionObservationSource) -> CoreSessionStatusObservation? {
+    public func accept(_ observation: HookSessionStatusObservation, source: CoreSessionObservationSource) -> HookSessionStatusObservation? {
         let coreObs = FlotillaCore.ScreenObservation(
-            status: observation.status == .working ? .working : observation.status == .waitingForInput ? .waitingForInput : observation.status == .readyForReview ? .readyForReview : .crashed,
-            waitingReason: observation.waitingReason.map { r in
-                switch r {
-                case .permission: return .permission
-                case .question: return .question
-                case .planApproval: return .planApproval
-                }
-            },
+            status: FlotillaCore.SessionStatus(observation.status),
+            waitingReason: observation.waitingReason.map { FlotillaCore.SessionWaitingReason($0) },
             cause: observation.cause,
             suggestsAgentExit: observation.suggestsAgentExit,
             endsTurn: observation.endsTurn
         )
-        guard let result = core.accept(coreObs, source: source) else { return nil }
-        return CoreSessionStatusObservation(
-            status: SessionKit.SessionStatus(rawValue: result.status.rawValue)!,
-            waitingReason: result.waitingReason.map { SessionKit.SessionWaitingReason(rawValue: $0.rawValue)! },
+        guard let result = box.accept(observation: coreObs, source: source.ffi) else { return nil }
+        return HookSessionStatusObservation(
+            status: SessionKit.SessionStatus(result.status),
+            waitingReason: result.waitingReason.map { SessionKit.SessionWaitingReason($0) },
             cause: result.cause,
             suggestsAgentExit: result.suggestsAgentExit,
             endsTurn: result.endsTurn
