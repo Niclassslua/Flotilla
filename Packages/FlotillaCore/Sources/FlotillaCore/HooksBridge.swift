@@ -53,20 +53,20 @@ public struct CoreHookLine: Equatable, Sendable {
         self.status = ffi.status.map {
             CoreHookStatusObservation(
                 status: SessionKit.SessionStatus($0.status),
-                waitingReason: $0.waitingReason.map(SessionKit.SessionWaitingReason.init),
+                waitingReason: SessionKit.SessionWaitingReason($0.waitingReason),
                 cause: $0.cause
             )
         }
         self.permission = ffi.permission.map {
             CoreHookPermissionRequest(
-                agent: SessionKit.AgentKind($0.agent),
+                agent: $0.agent.swift,
                 toolName: $0.toolName,
                 primaryArgument: $0.primaryArgument
             )
         }
         self.identity = ffi.identity.map {
             CoreHookSessionIdentity(
-                agent: SessionKit.AgentKind($0.agent),
+                agent: $0.agent.swift,
                 nativeSessionID: $0.nativeSessionId,
                 source: $0.source
             )
@@ -122,12 +122,56 @@ public struct CorePrepareHooksResult: Equatable, Sendable {
     public let tailStart: CoreHookTailStart
 }
 
+public struct CoreSessionStatusObservation: Equatable, Sendable {
+    public let status: SessionKit.SessionStatus
+    public let waitingReason: SessionKit.SessionWaitingReason?
+    public let cause: String
+    public let suggestsAgentExit: Bool
+    public let endsTurn: Bool
+}
+
 public struct CoreScreenObservation: Equatable, Sendable {
     public let status: SessionKit.SessionStatus
     public let waitingReason: SessionKit.SessionWaitingReason?
     public let cause: String
     public let suggestsAgentExit: Bool
     public let endsTurn: Bool
+}
+
+public final class CoreSessionStatusArbiter: @unchecked Sendable {
+    private let core: FlotillaCore.CoreSessionStatusArbiter
+
+    public var lastRejectionCause: String? {
+        core.lastRejectionCause
+    }
+
+    public init(sessionHasProgressed: Bool = false) {
+        core = FlotillaCore.CoreSessionStatusArbiter(sessionHasProgressed: sessionHasProgressed)
+    }
+
+    public func accept(_ observation: CoreSessionStatusObservation, source: CoreSessionObservationSource) -> CoreSessionStatusObservation? {
+        let coreObs = FlotillaCore.ScreenObservation(
+            status: observation.status == .working ? .working : observation.status == .waitingForInput ? .waitingForInput : observation.status == .readyForReview ? .readyForReview : .crashed,
+            waitingReason: observation.waitingReason.map { r in
+                switch r {
+                case .permission: return .permission
+                case .question: return .question
+                case .planApproval: return .planApproval
+                }
+            },
+            cause: observation.cause,
+            suggestsAgentExit: observation.suggestsAgentExit,
+            endsTurn: observation.endsTurn
+        )
+        guard let result = core.accept(coreObs, source: source) else { return nil }
+        return CoreSessionStatusObservation(
+            status: SessionKit.SessionStatus(rawValue: result.status.rawValue)!,
+            waitingReason: result.waitingReason.map { SessionKit.SessionWaitingReason(rawValue: $0.rawValue)! },
+            cause: result.cause,
+            suggestsAgentExit: result.suggestsAgentExit,
+            endsTurn: result.endsTurn
+        )
+    }
 }
 
 public enum CoreCursorDialog: Equatable, Sendable {
@@ -254,13 +298,13 @@ public enum CoreHooks {
     public static func observeScreen(_ screen: String, agent: SessionKit.AgentKind?) -> CoreScreenObservation? {
         guard let obs = FlotillaCore.observeScreen(
             screen: screen,
-            agent: agent.map(FlotillaCore.AgentKind.init)
+            agent: agent.map { $0.ffi }
         ) else {
             return nil
         }
         return CoreScreenObservation(
             status: SessionKit.SessionStatus(obs.status),
-            waitingReason: obs.waitingReason.map(SessionKit.SessionWaitingReason.init),
+            waitingReason: SessionKit.SessionWaitingReason(obs.waitingReason),
             cause: obs.cause,
             suggestsAgentExit: obs.suggestsAgentExit,
             endsTurn: obs.endsTurn

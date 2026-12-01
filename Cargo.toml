@@ -1,0 +1,3 @@
+[workspace]
+members = ["flotilla-core", "flotilla-gpui"]
+resolver = "2"

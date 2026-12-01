@@ -36,19 +36,19 @@ public struct CoreSessionStatusObservation: Equatable, Sendable {
         self.endsTurn = endsTurn
     }
 
-    var ffi: CoreStatusObservation {
-        CoreStatusObservation(
+    var ffi: FlotillaCore.CoreStatusObservation {
+        FlotillaCore.CoreStatusObservation(
             status: FlotillaCore.SessionStatus(status),
-            waitingReason: waitingReason.map(FlotillaCore.SessionWaitingReason.init),
+            waitingReason: waitingReason.map { FlotillaCore.SessionWaitingReason($0) },
             cause: cause.isEmpty ? nil : cause,
             suggestsAgentExit: suggestsAgentExit,
             endsTurn: endsTurn
         )
     }
 
-    init(_ ffi: CoreStatusObservation) {
+    init(_ ffi: FlotillaCore.CoreStatusObservation) {
         self.status = SessionKit.SessionStatus(ffi.status)
-        self.waitingReason = ffi.waitingReason.map(SessionKit.SessionWaitingReason.init)
+        self.waitingReason = ffi.waitingReason.map { SessionKit.SessionWaitingReason($0) }
         self.cause = ffi.cause ?? ""
         self.suggestsAgentExit = ffi.suggestsAgentExit
         self.endsTurn = ffi.endsTurn
@@ -64,12 +64,12 @@ public struct CoreSessionObservationOutcome: Equatable, Sendable {
     public let shouldNotifyWaiting: Bool
     public let acceptedCause: String?
 
-    init(_ ffi: CoreObservationOutcome) {
+    init(_ ffi: FlotillaCore.CoreObservationOutcome) {
         self.accepted = ffi.accepted
         self.rejectionReason = ffi.rejectionReason
         self.statusChanged = ffi.statusChanged
         self.newStatus = ffi.newStatus.map(SessionKit.SessionStatus.init)
-        self.newWaitingReason = ffi.newWaitingReason.map(SessionKit.SessionWaitingReason.init)
+        self.newWaitingReason = ffi.newWaitingReason.map { SessionKit.SessionWaitingReason($0) }
         self.shouldNotifyWaiting = ffi.shouldNotifyWaiting
         self.acceptedCause = ffi.acceptedCause
     }

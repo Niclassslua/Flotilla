@@ -86,10 +86,7 @@ impl StatusBadge {
     /// Render: dot + label, with optional pulse animation.
     pub fn render(&self) -> impl IntoElement {
         let (r, g, b) = self.status.rgb();
-        let color = gpui::rgb(
-            (r * 255.0) as u8,
-            (g * 255.0) as u8,
-            (b * 255.0) as u8,
+        let color = gpui::Rgba::new((r * 255.0) as u8 as f32 / 255.0, (g * 255.0) as u8 as f32 / 255.0, (b * 255.0 as f32 / 255.0, 1.0) as u8,
         );
 
         div()

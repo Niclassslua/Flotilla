@@ -11,7 +11,7 @@ mod state;
 mod actions;
 
 use gpui::prelude::*;
-use gpui::{App, Model, ModelContext, ViewContext};
+use gpui::{App, div, px};
 use std::env;
 use std::fs;
 use std::path::PathBuf;
@@ -198,18 +198,18 @@ impl Render for RootView {
             .flex()
             .w_full()
             .h_full()
-            .bg(gpui::rgb(theme.surface_dark.0, theme.surface_dark.1, theme.surface_dark.2))
+            .bg(gpui::Rgba::new(theme.surface_dark.0 as f32 / 255.0, theme.surface_dark.1 as f32 / 255.0, theme.surface_dark.2 as f32 / 255.0, 1.0))
             .child(
                 div()
                     .w(px(300.0))
                     .h_full()
-                    .bg(gpui::rgb(theme.surface_elevated.0, theme.surface_elevated.1, theme.surface_elevated.2))
+                    .bg(gpui::Rgba::new(theme.surface_elevated.0 as f32 / 255.0, theme.surface_elevated.1 as f32 / 255.0, theme.surface_elevated.2 as f32 / 255.0, 1.0))
                     .border_r_1()
-                    .border_color(gpui::rgb(theme.divider.0, theme.divider.1, theme.divider.2))
+                    .border_color(gpui::Rgba::new(theme.divider.0 as f32 / 255.0, theme.divider.1 as f32 / 255.0, theme.divider.2 as f32 / 255.0, 1.0))
                     .child(
                         div()
                             .p_4()
-                            .text_color(gpui::rgb(theme.text_primary.0, theme.text_primary.1, theme.text_primary.2))
+                            .text_color(gpui::Rgba::new(theme.text_primary.0 as f32 / 255.0, theme.text_primary.1 as f32 / 255.0, theme.text_primary.2 as f32 / 255.0, 1.0))
                             .child("Sessions")
                     )
             )
@@ -217,11 +217,11 @@ impl Render for RootView {
                 div()
                     .flex_1()
                     .h_full()
-                    .bg(gpui::rgb(theme.surface_dark.0, theme.surface_dark.1, theme.surface_dark.2))
+                    .bg(gpui::Rgba::new(theme.surface_dark.0 as f32 / 255.0, theme.surface_dark.1 as f32 / 255.0, theme.surface_dark.2 as f32 / 255.0, 1.0))
                     .child(
                         div()
                             .p_4()
-                            .text_color(gpui::rgb(theme.text_secondary.0, theme.text_secondary.1, theme.text_secondary.2))
+                            .text_color(gpui::Rgba::new(theme.text_secondary.0 as f32 / 255.0, theme.text_secondary.1 as f32 / 255.0, theme.text_secondary.2 as f32 / 255.0, 1.0))
                             .child("Select a session")
                     )
             )

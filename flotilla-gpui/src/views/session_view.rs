@@ -9,6 +9,7 @@
 /// Connects to core session state and updates on status changes.
 
 use gpui::prelude::*;
+use gpui::{div, px, Text};
 use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 use flotilla_core::present::status::StatusPresentation;
@@ -210,7 +211,7 @@ impl SessionView {
             .flex_col()
             .h_full()
             .w_full()
-            .bg(gpui::rgb(0x0A, 0x0A, 0x0C)) // terminal canvas
+            .bg(gpui::rgb(0x0a0a0c)) // terminal canvas
             .child(self.render_header_bar())
             .child(self.render_terminal_area())
     }
@@ -223,9 +224,9 @@ impl SessionView {
             .h(px(HEADER_HEIGHT))
             .p_x(px(12.0))
             .p_y(px(8.0))
-            .bg(gpui::rgb(0x16, 0x16, 0x1A)) // surface
+            .bg(gpui::rgb(0x16161a)) // surface
             .border_b(px(0.5))
-            .border_color(gpui::rgb(0x50, 0x50, 0x52).opacity(0.75)) // separator
+            .border_color(gpui::rgb(0x505052).opacity(0.75)) // separator
             .child(self.render_status_badge())
             .child(self.render_title_and_metadata())
             .child(self.render_actions())
@@ -237,36 +238,33 @@ impl SessionView {
         let (color, label, semantic) = if let Some(session_ref) = &self.session_ref {
             let presentation = StatusPresentation::for_status(Some(session_ref.status));
             let (r, g, b) = presentation.color_dark;
-            let color_rgb = gpui::rgb(
-                (r * 255.0) as u8,
-                (g * 255.0) as u8,
-                (b * 255.0) as u8,
+            let color_rgb = gpui::Rgba::new((r * 255.0) as u8 as f32 / 255.0, (g * 255.0) as u8 as f32 / 255.0, (b * 255.0 as f32 / 255.0, 1.0) as u8,
             );
             (color_rgb, presentation.label, presentation.glyph)
         } else {
             match &self.metadata.status {
                 SessionStatusBadge::Working => (
-                    gpui::rgb(0x4D, 0xD0, 0xE1),
+                    gpui::rgb(0x4dd0e1),
                     "Working",
                     "gearshape.2",
                 ),
                 SessionStatusBadge::WaitingForInput(reason) => (
-                    gpui::rgb(0xFF, 0x98, 0x00),
+                    gpui::rgb(0xff9800),
                     reason.display_name(),
                     "lock.open",
                 ),
                 SessionStatusBadge::ReadyForReview => (
-                    gpui::rgb(0x0A, 0x84, 0xFF),
+                    gpui::rgb(0x0a84ff),
                     "Ready",
                     "checkmark.circle",
                 ),
                 SessionStatusBadge::Crashed => (
-                    gpui::rgb(0xEF, 0x53, 0x50),
+                    gpui::rgb(0xef5350),
                     "Crashed",
                     "xmark.octagon",
                 ),
                 SessionStatusBadge::Idle => (
-                    gpui::rgb(0x99, 0x99, 0x99),
+                    gpui::rgb(0x999999),
                     "Idle",
                     "circle.dotted",
                 ),
@@ -302,7 +300,7 @@ impl SessionView {
                 Text::new(&self.metadata.title)
                     .size(px(14.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xFF, 0xFF, 0xFF))
+                    .color(gpui::rgb(0xffffff))
             )
             .child(
                 div()
@@ -312,7 +310,7 @@ impl SessionView {
                     .child(
                         Text::new(self.metadata.agent.display_name())
                             .size(px(11.0))
-                            .color(gpui::rgb(0xCC, 0xCC, 0xCC))
+                            .color(gpui::rgb(0xcccccc))
                     )
                     .child_if(
                         self.metadata.model.is_some(),
@@ -323,7 +321,7 @@ impl SessionView {
                                 .unwrap_or_default(),
                         )
                         .size(px(11.0))
-                        .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                        .color(gpui::rgb(0xcccccc)),
                     )
                     .child_if(
                         self.metadata.effort.is_some(),
@@ -332,7 +330,7 @@ impl SessionView {
                             let (r, g, b) = effort.color();
                             Text::new(effort.display_name())
                                 .size(px(11.0))
-                                .color(gpui::rgb(r, g, b))
+                                .color(gpui::Rgba::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0))
                         }
                     )
             )
@@ -347,12 +345,12 @@ impl SessionView {
                 div()
                     .accessible(|a| {
                         a.label("Settings button")
-                            .role(gpui::AccessibilityRole::Button)
+                            .role(gpui::Role::Button)
                     })
                     .child(
                         Text::new("⚙")
                             .size(px(16.0))
-                            .color(gpui::rgb(0xCC, 0xCC, 0xCC))
+                            .color(gpui::rgb(0xcccccc))
                     )
             )
     }
@@ -361,7 +359,7 @@ impl SessionView {
         div()
             .flex()
             .flex_1()
-            .bg(gpui::rgb(0x0A, 0x0A, 0x0C))
+            .bg(gpui::rgb(0x0a0a0c))
             .p(px(8.0))
             .gap(px(0.0))
             .child(self.render_terminal_grid())
@@ -381,10 +379,10 @@ impl SessionView {
             .gap(px(0.0))
             .overflow_hidden()
             .border_if(is_focused, px(1.0))
-            .border_color_if(is_focused, gpui::rgb(0x4D, 0xD0, 0xE1)) // teal focus ring
+            .border_color_if(is_focused, gpui::rgb(0x4dd0e1)) // teal focus ring
             .accessible(|a| {
                 a.label("Terminal output")
-                    .role(gpui::AccessibilityRole::Log)
+                    .role(gpui::Role::Log)
             })
             .children(self.terminal.content.iter().enumerate().map(|(row_idx, row)| {
                 div()
@@ -394,9 +392,9 @@ impl SessionView {
                         let is_cursor = col_idx == self.terminal.cursor_x
                             && row_idx == self.terminal.cursor_y;
                         let bg = if is_cursor {
-                            gpui::rgb(0xFF, 0xFF, 0xFF).opacity(0.3)
+                            gpui::rgb(0xffffff).opacity(0.3)
                         } else {
-                            gpui::rgb(0x0A, 0x0A, 0x0C)
+                            gpui::rgb(0x0a0a0c)
                         };
 
                         div()
@@ -409,7 +407,7 @@ impl SessionView {
                             .child(
                                 Text::new(ch.to_string())
                                     .size(px(FONT_SIZE))
-                                    .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                                    .color(gpui::rgb(0xffffff)),
                             )
                     }))
             }))
@@ -419,7 +417,7 @@ impl SessionView {
         div()
             .w(px(12.0))
             .h_full()
-            .bg(gpui::rgb(0x1E, 0x1E, 0x23).opacity(0.5))
+            .bg(gpui::rgb(0x1e1e23).opacity(0.5))
             .rounded(px(6.0))
     }
 }
