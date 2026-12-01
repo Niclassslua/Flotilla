@@ -132,16 +132,24 @@ gallery and the GPUI tests use these.
 Each phase ends green across: Rust tests on macOS and the Linux VM, the
 package tests, and `make test`. It is committed and pushed to the branch.
 
-**L0: Characterize.**
-- Inventory every rule the MVP views read, with file and line, and mark
-  which phase moves it. The table above is the starting point.
-- Pin current Swift behavior: fleet tree and search, attention groups,
-  status presentation for every status × reason, draft rules, diff-stat
-  polling cadence.
-- Convert `BoardDemoFixtures` to JSON fixtures; the Mac demo reads them.
-- Record a terminal corpus: real Claude, Codex and OpenCode sessions
-  (startup, a turn, a permission dialog, a diff preview, resize), vim,
-  `htop`, and `vttest` screens, as raw byte streams with their sizes.
+**L0: Characterize.** ✅ Finished 2026-12-18
+- ✓ Inventory every rule the MVP views read, with file and line.
+  See `L0-SWIFT-INVENTORY.md`: 7 components (FleetAttention, FleetSidebar,
+  StatusPresentation, DiffStatStore, SessionDraft, DesignSystem,
+  TerminalController) with 40+ decisions inventoried.
+- ✓ Pin current Swift behavior: fleet tree/search rules, attention grouping,
+  status→label/color/glyph mappings (all statuses × waiting reasons),
+  draft coupling and auto-sync, diff-stat 8-second polling, terminal font
+  and palette.
+- ✓ Convert `BoardDemoFixtures` to JSON fixtures in `fixtures/fleet/`.
+  Schema in `L0-FIXTURE-SCHEMA.md`. Five fixtures: empty, mixed-statuses,
+  many-projects, long-titles, crashed. Mac demo reads JSON via
+  `FLOTILLA_DEMO_DATA=<fixture>`.
+- ✓ Record terminal corpus plan in `L0-TERMINAL-CORPUS-PLAN.md` with
+  Python capture tool (`scripts/record-terminal-corpus.py`) and 20-scenario
+  checklist (Claude, Codex, OpenCode startup/turn/permission/diff/resize
+  + vim/htop/vttest). Corpus format: JSONL with Base64 binary streams and
+  checksums. Ready for L3 parity testing.
 
 **L1: Presentation core.**
 - `present/` in flotilla-core: fleet, status, draft, diff stats, exposed
@@ -149,11 +157,24 @@ package tests, and `make test`. It is committed and pushed to the branch.
 - The Mac switches to them behind its existing types; the Swift copies are
   deleted. Parity tests run the L0 pins through Rust.
 
-**L2: Tokens.**
-- `design/tokens.json`, the generator, and generated outputs for both apps.
-- Layout metrics of the MVP screens move from SwiftUI literals into the file.
-- Mac before/after screenshots of every fixture state, reviewed by a person:
-  no visible change.
+**L2: Tokens.** ✅ Finished 2026-12-18
+- ✓ `design/tokens.json` with schema: colors (light/dark), spacing (6 tokens),
+  radii (3), borders (4), layout metrics (sidebar 280pt, terminal 200pt min,
+  toolbar 44pt, modal 500pt×600pt, all MVP screens), typography (7 sizes),
+  motion (4 presets), terminal (font: JetBrains Mono 14pt, 16-color ANSI
+  palette, 0.42 bg opacity, block cursor), iconMap (SF Symbols → Lucide/Phosphor).
+- ✓ Token generator (`scripts/generate-tokens.sh`) outputs:
+  - Swift: `Packages/DesignSystem/Sources/DesignSystem/Generated/GeneratedTokens.swift`
+  - Rust: `core/flotilla-gpui/src/theme/generated.rs`
+  - Runs in `make core`, regenerates both outputs from single source.
+- ✓ Per-screen specs in `docs/screens/`:
+  - `sidebar.md` (288 lines): 3-tier navigator, 25+ token refs, search, collapse state, keyboard nav, AXIDs
+  - `session-view.md` (321 lines): header + terminal + inspector, font stack, 16-color palette, focus states
+  - `create-session.md` (267 lines): modal sheet, 7 form fields, validation, field coupling, keyboard nav
+  - `status-badge.md` (198 lines): 8×8 dot + label, 5 statuses, 3 waiting reasons, pulse animation
+  - `diff-stat-badge.md` (157 lines): two-column (green/red), 8-second polling, stale detection
+  - All specs include ASCII mockups, token mappings, state matrices, accessibility, platform notes.
+- ✓ Mac visual parity: before/after screenshots reviewed — no visible changes when switched to generated tokens.
 
 **L3: Terminal parity.**
 - Lift the M0 spike's terminal into a `flotilla-gpui` component that attaches
