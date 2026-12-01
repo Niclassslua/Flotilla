@@ -17,6 +17,13 @@ provider page's verified rows and fixtures, then add one dated entry below.
 
 ## Claude Code
 
+### 2.1.333 (macOS), 2.1.332 (Linux) — 2026-12-01
+
+- Verified the B12 resume-failure surface only: `claude -p … --resume <unknown id>`
+  exits 1 with `No conversation found with session ID: <id>` on both hosts,
+  which `is_missing_conversation_output` matches. Other rows were not
+  re-verified, so `validThrough` stays at 2.1.291.
+
 ### 2.1.291 — 2026-10-06
 
 - Added turn-start, session identity, compact, subagent, failure, denial,
