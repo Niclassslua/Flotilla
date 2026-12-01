@@ -167,10 +167,11 @@ fn core_end_to_end_session_lifecycle_tmux_hooks_restart_restore_and_delete() {
     // Scripted agent: ignores args, writes a Claude hook event JSONL line into FLOTILLA_HOOK_EVENT_FILE,
     // emits ANSI text to the tmux pane, and stays alive for restore + reattach checks.
     let agent_script = sb.root.join("mock-claude.sh");
+    let args_log = sb.root.join("agent-args.log");
     fs::write(
         &agent_script,
-        r#"#!/bin/sh
-printf '\033[32mAGENT_READY_ANSI\033[0m\n'
+        format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", args_log.display())
+            + r#"printf '\033[32mAGENT_READY_ANSI\033[0m\n'
 if [ -n "${FLOTILLA_HOOK_EVENT_FILE:-}" ]; then
   printf '{"hook_event_name":"Stop","session_id":"native-e2e-1","stop_hook_active":false}\n' >> "$FLOTILLA_HOOK_EVENT_FILE"
 fi
@@ -204,6 +205,7 @@ sleep 30
         base_environment: std::env::vars().collect(),
     };
 
+    let core_cfg_restore = core_cfg.clone();
     let sid = Uuid::new_v4().to_string();
     let sink1 = EventCollector::new();
     let core1 = Core::with_config(core_cfg.clone(), sink1.clone()).expect("open core1");
@@ -259,7 +261,7 @@ sleep 30
 
     // Restart Core against same DB & daemon tmux server -> RestoreAll reattaches without duplicating pane.
     let sink2 = EventCollector::new();
-    let core2 = Core::with_config(core_cfg, sink2.clone()).expect("open core2");
+    let core2 = Core::with_config(core_cfg.clone(), sink2.clone()).expect("open core2");
     assert!(core2.send(Command::RestoreAll));
     assert!(sink2.wait_for(Duration::from_secs(5), |evs| {
         evs.iter().any(|e| matches!(e, Event::SessionRestored { session_id, reattached: true } if session_id == &sid))
@@ -278,6 +280,35 @@ sleep 30
     assert!(sink2.wait_for(Duration::from_secs(3), |evs| {
         evs.iter().any(|e| matches!(e, Event::StatusChanged { session_id, to: SessionStatus::Working, .. } if session_id == &sid))
     }), "expected post-reattach Working; got {:?}", sink2.snapshot());
+
+    // Server dies while the session is Working -> restore must relaunch with --resume, not fresh.
+    core2.shutdown();
+    let _ = run_command(CommandSpec {
+        executable: tmux_exe.clone(),
+        arguments: ["-L", &tmux_cfg.socket_name, "kill-server"].map(String::from).into(),
+        working_directory: None,
+        environment_overrides: HashMap::from([("TMUX_TMPDIR".into(), tmux_cfg.tmux_tmp_dir.clone().unwrap())]),
+        removed_environment_keys: vec![],
+        stdin: None,
+        timeout_ms: Some(2_000),
+    }, None);
+    let sink2 = EventCollector::new();
+    let core2 = Core::with_config(core_cfg_restore, sink2.clone()).expect("open core3");
+    assert!(core2.send(Command::RestoreAll));
+    assert!(sink2.wait_for(Duration::from_secs(5), |evs| {
+        evs.iter().any(|e| matches!(e, Event::SessionRestored { session_id, reattached: false } if session_id == &sid))
+    }), "expected relaunch restore; got {:?}", sink2.snapshot());
+    let resumed = {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(5)
+            && fs::read_to_string(&args_log).unwrap_or_default().lines().count() < 2
+        {
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        fs::read_to_string(&args_log).unwrap_or_default()
+    };
+    let last = resumed.lines().last().unwrap_or_default();
+    assert!(last.contains("--resume"), "dead-pane restore must resume, got args: {last}");
 
     // Delete session with worktree & branch cleanup.
     assert!(core2.send(Command::DeleteSession {
@@ -468,4 +499,128 @@ fn session_exit_failure_paths_missing_tmux_unwritable_hooks_locked_db_and_newer_
             "expected UnknownMigration, got {:?}", res.as_ref().err()
         );
     }
+}
+
+/// M2 manual check with the real installed Claude Code CLI (spends one tiny prompt).
+/// Run: `FLOTILLA_LIVE_PROVIDER=1 cargo test --test session_exit live_claude -- --ignored --nocapture`
+#[test]
+#[ignore = "needs an installed, logged-in claude; run manually"]
+fn live_claude_create_hook_status_restart_resume_and_delete() {
+    if std::env::var("FLOTILLA_LIVE_PROVIDER").as_deref() != Ok("1") {
+        eprintln!("skipped: set FLOTILLA_LIVE_PROVIDER=1");
+        return;
+    }
+    let tmux_exe = locate_executable("tmux".into(), None, None, vec![]).expect("tmux installed");
+    locate_executable("claude".into(), None, None, vec![]).expect("claude installed");
+    let mut sb = Sandbox::new("live");
+    let short = &Uuid::new_v4().simple().to_string()[..8];
+    let tmux_cfg = sb.tmux_config(tmux_exe.clone(), &format!("fxlive-{short}"));
+    let support_dir = sb.root.join("sup");
+    let work = sb.root.join("work");
+    fs::create_dir_all(&support_dir).unwrap();
+    fs::create_dir_all(&work).unwrap();
+
+    let core_cfg = CoreConfig {
+        db_path: sb.root.join("state.sqlite").to_string_lossy().into_owned(),
+        settings_path: None,
+        support_dir: support_dir.to_string_lossy().into_owned(),
+        default_worktree_dir: sb.root.join("wt").to_string_lossy().into_owned(),
+        tmux: Some(tmux_cfg.clone()),
+        tmux_executable: Some(tmux_exe.clone()),
+        git_executable: None,
+        hook_global_paths: HookGlobalConfigPaths::default(),
+        host_name: Some("Flotilla".into()),
+        host_bundle_identifier: Some("com.niclassslua.flotilla".into()),
+        base_environment: std::env::vars().collect(),
+    };
+    let sid = Uuid::new_v4().to_string();
+    let pane = tmux_session_name(sid.clone());
+    let ev_file = PathBuf::from(hook_event_file_path(sid.clone(), support_dir.to_string_lossy().into_owned()));
+
+    let tmux = |args: &[&str]| {
+        let mut env = HashMap::new();
+        env.insert("TMUX_TMPDIR".to_string(), tmux_cfg.tmux_tmp_dir.clone().unwrap());
+        let mut a = vec!["-L".to_string(), tmux_cfg.socket_name.clone()];
+        a.extend(args.iter().map(|s| s.to_string()));
+        run_command(CommandSpec { executable: tmux_exe.clone(), arguments: a, working_directory: None,
+            environment_overrides: env, removed_environment_keys: vec![], stdin: None, timeout_ms: Some(5_000) }, None)
+    };
+    // Poll hooks until `pred` holds, accepting the folder-trust prompt if it appears.
+    let drive = |core: &Core, sink: &EventCollector, secs: u64, pred: &dyn Fn(&[Event]) -> bool| -> bool {
+        let start = Instant::now();
+        while start.elapsed() < Duration::from_secs(secs) {
+            if let Ok(out) = tmux(&["capture-pane", "-p", "-t", &pane]) {
+                if out.stdout.contains("trust this folder") || out.stdout.contains("Do you trust") {
+                    let _ = tmux(&["send-keys", "-t", &pane, "Enter"]);
+                }
+            }
+            core.send(Command::PollHooks { session_id: sid.clone() });
+            if pred(&sink.snapshot()) { return true; }
+            std::thread::sleep(Duration::from_millis(500));
+        }
+        pred(&sink.snapshot())
+    };
+    let ready = |sid: &str| { let sid = sid.to_string(); move |evs: &[Event]| evs.iter().any(|e|
+        matches!(e, Event::StatusChanged { session_id, to: SessionStatus::ReadyForReview, .. } if *session_id == sid)) };
+
+    // 1. Create + start: the goal is delivered at launch; Stop hook -> ReadyForReview.
+    let sink1 = EventCollector::new();
+    let core1 = Core::with_config(core_cfg.clone(), sink1.clone()).expect("open core1");
+    assert!(core1.send(Command::CreateSession {
+        id: Some(sid.clone()),
+        title: "Live M2".into(),
+        goal: "Reply with exactly the word OK. Do not use any tools.".into(),
+        agent: AgentKind::ClaudeCode,
+        model: None,
+        effort: None,
+        project_id: None,
+        working_directory: work.to_string_lossy().into_owned(),
+        use_new_worktree: false,
+        branch_name: None,
+        starting_mode: SessionMode::Act,
+        auto_start: true,
+    }));
+    assert!(drive(&core1, &sink1, 120, &ready(&sid)),
+        "no ReadyForReview from live hooks; events {:?}\nhook file: {}\npane: {:?}",
+        sink1.snapshot(), fs::read_to_string(&ev_file).unwrap_or_default(),
+        tmux(&["capture-pane", "-p", "-t", &pane]).map(|o| o.stdout));
+    let hooks1 = fs::read_to_string(&ev_file).unwrap_or_default();
+    let snap1 = core1.session_snapshot(sid.clone()).expect("snapshot");
+    let agent_id = snap1.agent_session_id.clone().expect("agent session id assigned");
+    assert!(hooks1.contains(&agent_id), "hook lines carry the assigned Claude session id");
+    let names: Vec<String> = hooks1.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
+        .filter_map(|v| v["hook_event_name"].as_str().map(String::from)).collect();
+    eprintln!("LIVE hooks after first turn: {names:?}");
+    core1.shutdown();
+
+    // 2. Kill the tmux server (agent dies) -> new Core restores by resuming the same conversation.
+    let _ = tmux(&["kill-server"]);
+    let sink2 = EventCollector::new();
+    let core2 = Core::with_config(core_cfg, sink2.clone()).expect("open core2");
+    assert!(core2.send(Command::RestoreAll));
+    assert!(sink2.wait_for(Duration::from_secs(10), |evs| evs.iter().any(|e|
+        matches!(e, Event::SessionRestored { session_id, reattached: false } if *session_id == sid))),
+        "expected relaunch restore; got {:?}", sink2.snapshot());
+    let resumed = {
+        let start = Instant::now();
+        let mut ok = false;
+        while start.elapsed() < Duration::from_secs(60) && !ok {
+            let _ = drive(&core2, &sink2, 1, &|_| false);
+            let now = fs::read_to_string(&ev_file).unwrap_or_default();
+            ok = now.len() > hooks1.len() && now[hooks1.len()..].contains("SessionStart") && now[hooks1.len()..].contains(&agent_id);
+        }
+        ok
+    };
+    assert!(resumed, "resumed claude did not report SessionStart for {agent_id}; pane: {:?}",
+        tmux(&["capture-pane", "-p", "-t", &pane]).map(|o| o.stdout));
+    assert_eq!(core2.session_snapshot(sid.clone()).unwrap().agent_session_id.as_deref(), Some(agent_id.as_str()));
+
+    // 3. Delete kills the pane and removes side files.
+    assert!(core2.send(Command::DeleteSession { session_id: sid.clone(), remove_worktree: None, delete_branch: None }));
+    assert!(sink2.wait_for(Duration::from_secs(10), |evs| evs.iter().any(|e|
+        matches!(e, Event::SessionDeleted { session_id } if *session_id == sid))));
+    core2.shutdown();
+    assert!(!tmux_list_sessions(tmux_exe.clone(), tmux_cfg.clone()).contains(&pane));
+    assert!(!ev_file.exists(), "hook event file removed on delete");
+    eprintln!("LIVE ok: agent session {agent_id}");
 }

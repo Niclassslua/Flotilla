@@ -195,6 +195,13 @@ Third slice: hooks, store, settings and session orchestration, planned in [rust-
 
 Exit: automated Linux integration tests use an isolated tmux server and scripted provider to create, observe, restart and clean up a worktree session, including failure paths. A separate documented manual test verifies a real installed provider and its hooks.
 
+Progress (2026-12-01):
+
+- All three slices are done; the sessions slice (S0–S4) is recorded in [rust-core-sessions.md](rust-core-sessions.md).
+- Automated exit check: `core/flotilla-core/tests/session_exit.rs` passes on macOS and the Linux VM. It covers worktree create, hook status, restart with reattach to a live pane, resume after the tmux server dies, and delete, plus missing tmux, an unwritable hook directory, a locked database and a newer-build database.
+- Manual check with a real provider: Claude Code passes on macOS (see `docs/providers/CHANGES.md`). The Linux run waits on a logged-in `claude` in the VM.
+- Known flake: in about one of four full `cargo test` runs on macOS, `git init` in the exit test's setup is SIGKILLed from outside Flotilla's code. Cause not found; not reproduced in the spawn path under stress.
+
 ### M3 — Linux MVP (parallel with M4)
 
 - Start after the M2 contracts and runtime exist; M3 and M4 may then proceed in parallel against a versioned shared interface.
