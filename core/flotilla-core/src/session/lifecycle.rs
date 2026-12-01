@@ -29,7 +29,7 @@ use crate::hooks::config::{
 use crate::hooks::events::{parse_hook_line_ref, HookLine, HookTailerState};
 use crate::hooks::screen::observe_screen;
 use crate::runtime::tmux::{
-    run_tmux, tmux_capture_pane, tmux_capture_scrollback, tmux_configuration_contents,
+    run_tmux, tmux_capture_pane, tmux_capture_scrollback, tmux_configuration_contents, tmux_deliver_goal,
     tmux_dead_pane_exit, tmux_kill_session, tmux_list_sessions, tmux_session_name, tmux_wrap,
     TmuxConfig, TmuxWrapRequest,
 };
@@ -42,6 +42,26 @@ use super::status::{
 };
 
 pub const TMUX_SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
+
+fn codex_composer_ready(screen: &str) -> bool {
+    let lower = screen.to_lowercase();
+    !lower.contains("trust this")
+        && !lower.contains("trust the")
+        && screen.lines().any(|line| line.trim_start().starts_with('›'))
+        && (lower.contains("for shortcuts") || lower.contains("context left"))
+}
+
+#[cfg(test)]
+mod plan_readiness_tests {
+    use super::codex_composer_ready;
+
+    #[test]
+    fn plan_delivery_waits_for_composer_and_avoids_trust_dialog() {
+        assert!(codex_composer_ready("› \n? for shortcuts"));
+        assert!(!codex_composer_ready("Trust this folder?\n› Yes\n? for shortcuts"));
+        assert!(!codex_composer_ready("Starting Codex…"));
+    }
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
@@ -629,6 +649,7 @@ impl SessionEngine {
             host_name: self.config.host_name.clone(),
             host_bundle_identifier: self.config.host_bundle_identifier.clone(),
         });
+        let initial_input = plan.initial_input.clone();
 
         let conf_file = crate::runtime::tmux::write_tmux_configuration_file(
             tmux_cfg.support_dir.clone(),
@@ -676,7 +697,7 @@ impl SessionEngine {
             Ok(out) if out.exit_code == 0 => {
                 // Ensure global tmux options match (even if server existed).
                 let _ = tmux_configuration_contents(tmux_cfg.lifetime);
-                if reattaching {
+                let mut events = if reattaching {
                     vec![LifecycleEvent::SessionRestored {
                         session_id: session_id.to_string(),
                         reattached: false,
@@ -684,9 +705,29 @@ impl SessionEngine {
                 } else {
                     vec![LifecycleEvent::SessionStarted {
                         session_id: session_id.to_string(),
-                        tmux_session: Some(tmux_name),
+                        tmux_session: Some(tmux_name.clone()),
                     }]
+                };
+                if let Some(input) = initial_input {
+                    let text = String::from_utf8_lossy(&input).trim().to_owned();
+                    let deadline = std::time::Instant::now() + Duration::from_secs(6);
+                    let mut ready = false;
+                    while std::time::Instant::now() < deadline {
+                        if let Some(screen) = tmux_capture_pane(tmux_exe.clone(), tmux_cfg.clone(), tmux_name.clone()) {
+                            if codex_composer_ready(&screen) { ready = true; break; }
+                        }
+                        std::thread::sleep(Duration::from_millis(100));
+                    }
+                    let result = if ready {
+                        tmux_deliver_goal(tmux_exe.clone(), tmux_cfg.clone(), tmux_name, text, None).map_err(|e| format!("{e:?}"))
+                    } else {
+                        Err("Codex composer was not ready; enter the Plan prompt in the terminal after completing any startup dialog".into())
+                    };
+                    if let Err(message) = result {
+                        events.push(LifecycleEvent::OperationFailed { operation: "deliver_plan".into(), session_id: Some(session_id.into()), message });
+                    }
                 }
+                events
             }
             Ok(out) => vec![LifecycleEvent::OperationFailed {
                 operation: "start_session".into(),
@@ -968,25 +1009,48 @@ impl SessionEngine {
     }
 
     pub fn restart_session(&mut self, session_id: &str, fresh: bool) -> Vec<LifecycleEvent> {
-        let Some(s) = self.sessions.get_mut(session_id) else {
+        let Some(existing) = self.sessions.get(session_id).cloned() else {
             return vec![LifecycleEvent::OperationFailed {
                 operation: "restart_session".into(),
                 session_id: Some(session_id.to_string()),
                 message: "Session does not exist".into(),
             }];
         };
+        // A restart must replace the old pane: `new-session -A` otherwise attaches to it.
+        if let (Some(cfg), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) {
+            let name = tmux_session_name(session_id.to_string());
+            if tmux_list_sessions(exe.clone(), cfg.clone()).contains(&name) {
+                let capture = self.capture_scrollback(session_id);
+                if capture.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. })) {
+                    return capture;
+                }
+                let cfg = self.config.tmux.as_ref().unwrap();
+                let exe = self.config.tmux_executable.as_ref().unwrap();
+                if !tmux_kill_session(exe.clone(), cfg.clone(), name) {
+                    return vec![LifecycleEvent::OperationFailed { operation: "restart_session".into(), session_id: Some(session_id.into()), message: "Could not stop the existing tmux session".into() }];
+                }
+            }
+        }
+        let s = self.sessions.get_mut(session_id).unwrap();
         if fresh {
-            s.agent_session_id = None;
+            s.agent_session_id = if matches!(agent_descriptor(s.agent).resume, AgentResumeStrategy::Assignable { .. }) {
+                Some(Uuid::new_v4().to_string())
+            } else { None };
         }
         s.status = Some(SessionStatus::Working);
         s.waiting_reason = None;
         s.last_active_at_unix_ms = now_unix_ms();
+        s.status_changed_at_unix_ms = Some(s.last_active_at_unix_ms);
         let updated = s.clone();
-        let _ = self.store.save_session(updated);
+        if let Err(error) = self.store.save_session(updated) {
+            self.sessions.insert(session_id.to_string(), existing);
+            return vec![LifecycleEvent::OperationFailed { operation: "restart_session".into(), session_id: Some(session_id.into()), message: error.to_string() }];
+        }
+        self.statuses.insert(session_id.to_string(), SessionStatus::Working);
         self.trackers.insert(session_id.to_string(), SessionStatusTracker::new(true));
         self.live_identity_reported.remove(session_id);
         self.title_resolved.remove(session_id);
-        self.start_session(session_id, 120, 40, false)
+        self.start_session(session_id, 120, 40, !fresh && existing.agent_session_id.is_some())
     }
 
     pub fn delete_session(&mut self, session_id: &str, remove_wt: Option<bool>, delete_branch: Option<bool>) -> Vec<LifecycleEvent> {
