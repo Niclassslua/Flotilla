@@ -1,35 +1,31 @@
-use crate::models::{Session, Diff};
+use std::path::PathBuf;
 
-/// Placeholder for session fetching from Rust core.
-/// In Phase 2, this will be replaced with actual FFI calls to flotilla-core.
-pub struct SessionAPI;
+use flotilla_core::runtime::tmux::{TmuxConfig, TmuxServerLifetime};
+use flotilla_core::session::lifecycle::{SessionEngine, SessionRuntimeConfig};
 
-impl SessionAPI {
-    /// Mock session fetch. Replace with actual Rust core integration.
-    pub fn fetch_sessions() -> Vec<Session> {
-        vec![
-            Session::new(
-                "sess-1".to_string(),
-                "Phase 2 Parity Testing".to_string(),
-                "phase-2/parity".to_string(),
-            )
-            .with_description("Validating macOS—Rune UI parity".to_string()),
-            Session::new(
-                "sess-2".to_string(),
-                "Linux Support Setup".to_string(),
-                "feature/linux-support".to_string(),
-            ),
-        ]
-    }
-
-    /// Mock diff fetch. Replace with actual diff calculation.
-    pub fn fetch_diff(_session_id: &str) -> Option<Diff> {
-        Some(Diff::new(
-            "main".to_string(),
-            "HEAD".to_string(),
-            12,
-            456,
-            34,
-        ))
-    }
+pub fn open_engine() -> Result<SessionEngine, String> {
+    let root = std::env::var_os("FLOTILLA_RUNE_DATA_DIR")
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            std::env::var_os("XDG_DATA_HOME")
+                .map(PathBuf::from)
+                .unwrap_or_else(|| {
+                    PathBuf::from(std::env::var_os("HOME").unwrap_or_default()).join(".local/share")
+                })
+                .join("flotilla-rune")
+        });
+    std::fs::create_dir_all(&root).map_err(|e| format!("Cannot create {}: {e}", root.display()))?;
+    let mut config = SessionRuntimeConfig::memory_default(&root);
+    config.db_path = root.join("sessions.sqlite").to_string_lossy().into_owned();
+    config.tmux = Some(TmuxConfig {
+        socket_name: std::env::var("FLOTILLA_RUNE_TMUX_SOCKET")
+            .unwrap_or_else(|_| "flotilla-rune".into()),
+        support_dir: root.to_string_lossy().into_owned(),
+        lifetime: TmuxServerLifetime::Daemon,
+        fallback_if_unavailable: false,
+        tmux_tmp_dir: None,
+    });
+    config.tmux_executable = Some("tmux".into());
+    config.host_bundle_identifier = None;
+    SessionEngine::open(config).map_err(|e| format!("Cannot open session storage: {e}"))
 }

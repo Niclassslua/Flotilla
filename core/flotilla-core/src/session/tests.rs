@@ -409,3 +409,62 @@ fn b13_non_tmux_engine_does_not_persist_fake_scrollback() {
     assert!(engine.session(sid).unwrap().terminal_scrollback.is_empty());
     let _ = fs::remove_dir_all(&dir);
 }
+
+struct TestTmuxCleanup { exe: String, config: TmuxConfig, dir: PathBuf }
+impl Drop for TestTmuxCleanup {
+    fn drop(&mut self) {
+        let _ = run_tmux(&self.exe, &self.config, &["kill-server"], None, 2_000, None);
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+#[test]
+fn restart_replaces_live_pane_and_resumes_discovered_session() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(tmux) = locate_executable("tmux".into(), None, None, vec![]) else { return };
+    let dir = temp_dir("flotilla-restart");
+    let script = dir.join("codex"); let log = dir.join("launches");
+    fs::write(&script, format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'; sleep 30\n", log.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut cfg = SessionRuntimeConfig::memory_default(&dir);
+    let tmux_cfg = TmuxConfig { socket_name: format!("test-{}", Uuid::new_v4().simple()), support_dir: dir.to_string_lossy().into_owned(), lifetime: TmuxServerLifetime::Daemon, fallback_if_unavailable: false, tmux_tmp_dir: None };
+    let _cleanup = TestTmuxCleanup { exe: tmux.clone(), config: tmux_cfg.clone(), dir: dir.clone() };
+    cfg.tmux = Some(tmux_cfg.clone()); cfg.tmux_executable = Some(tmux.clone());
+    cfg.settings.agent_overrides.paths.insert("codexCLI".into(), script.to_string_lossy().into_owned());
+    let mut engine = SessionEngine::open(cfg).unwrap(); let id = Uuid::new_v4().to_string();
+    let events = engine.create_session(CreateSessionInput { id: Some(id.clone()), title: "restart".into(), goal: "goal".into(), agent: AgentKind::CodexCli, model: None, effort: None, project_id: None, working_directory: dir.to_string_lossy().into_owned(), use_new_worktree: false, branch_name: None, starting_mode: SessionMode::Act, auto_start: true });
+    assert!(events.iter().any(|e| matches!(e, LifecycleEvent::SessionStarted { tmux_session: Some(_), .. })));
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while !log.exists() && std::time::Instant::now() < deadline { std::thread::sleep(Duration::from_millis(25)); }
+    let screen = crate::runtime::tmux::tmux_capture_pane(tmux.clone(), tmux_cfg.clone(), tmux_session_name(id.clone()));
+    engine.observe_app_server(&id, CoreStatusObservation { status: SessionStatus::WaitingForInput, waiting_reason: None, cause: None, suggests_agent_exit: false, ends_turn: true }, Some("thread-restart".into()));
+    let events = engine.restart_session(&id, false);
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while fs::read_to_string(&log).unwrap_or_default().lines().count() < 2 && std::time::Instant::now() < deadline { std::thread::sleep(Duration::from_millis(25)); }
+    let launches = fs::read_to_string(&log).unwrap_or_default();
+    assert!(!events.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. })), "{events:?}");
+    assert_eq!(launches.lines().count(), 2, "restart must launch a new process: {launches}; screen {screen:?}");
+    assert!(launches.lines().last().unwrap().contains("resume thread-restart"));
+    assert_eq!(engine.session(&id).unwrap().status, Some(SessionStatus::Working));
+}
+
+#[test]
+fn codex_plan_is_delivered_after_composer_appears() {
+    use std::os::unix::fs::PermissionsExt;
+    let Some(tmux) = locate_executable("tmux".into(), None, None, vec![]) else { return };
+    let dir = temp_dir("flotilla-plan"); let script = dir.join("codex"); let input = dir.join("input");
+    fs::write(&script, format!("#!/bin/sh\nprintf '› \\n? for shortcuts\\n'; IFS= read -r line; printf '%s' \"$line\" > '{}'; sleep 30\n", input.display())).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    let mut cfg = SessionRuntimeConfig::memory_default(&dir);
+    let tmux_cfg = TmuxConfig { socket_name: format!("test-{}", Uuid::new_v4().simple()), support_dir: dir.to_string_lossy().into_owned(), lifetime: TmuxServerLifetime::Daemon, fallback_if_unavailable: false, tmux_tmp_dir: None };
+    let _cleanup = TestTmuxCleanup { exe: tmux.clone(), config: tmux_cfg.clone(), dir: dir.clone() };
+    cfg.tmux = Some(tmux_cfg.clone()); cfg.tmux_executable = Some(tmux.clone());
+    cfg.settings.agent_overrides.paths.insert("codexCLI".into(), script.to_string_lossy().into_owned());
+    let mut engine = SessionEngine::open(cfg).unwrap(); let id = Uuid::new_v4().to_string();
+    let events = engine.create_session(CreateSessionInput { id: Some(id.clone()), title: "plan".into(), goal: "inspect code".into(), agent: AgentKind::CodexCli, model: None, effort: None, project_id: None, working_directory: dir.to_string_lossy().into_owned(), use_new_worktree: false, branch_name: None, starting_mode: SessionMode::Plan, auto_start: true });
+    let deadline = std::time::Instant::now() + Duration::from_secs(3);
+    while !input.exists() && std::time::Instant::now() < deadline { std::thread::sleep(Duration::from_millis(25)); }
+    let delivered = fs::read_to_string(&input).unwrap_or_default();
+    assert!(!events.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. })), "{events:?}");
+    assert_eq!(delivered, "/plan inspect code");
+}
