@@ -1,5 +1,5 @@
 [workspace]
-members = ["flotilla-present", "flotilla-gpui"]
+members = ["flotilla-present"]
 resolver = "2"
 
 [patch.crates-io]

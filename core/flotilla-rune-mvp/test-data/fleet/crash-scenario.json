@@ -1,0 +1,52 @@
+{
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440040",
+      "title": "Claude Code - Critical crash: memory leak",
+      "branch_name": "bug/memory-leak",
+      "status": "crashed"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440041",
+      "title": "Claude Code - Working on recovery",
+      "branch_name": "fix/crash-recovery",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440042",
+      "title": "Claude Code - Crash: infinite loop detected",
+      "branch_name": "bug/infinite-loop",
+      "status": "crashed"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440043",
+      "title": "Claude Code - Waiting for investigation",
+      "branch_name": "investigate/crash",
+      "status": "waiting_question"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440044",
+      "title": "Claude Code - Crash: null pointer",
+      "branch_name": "bug/null-pointer",
+      "status": "crashed"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440045",
+      "title": "Claude Code - Rebuilding after crash",
+      "branch_name": "fix/null-check",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440046",
+      "title": "Claude Code - Ready for retest",
+      "branch_name": "test/retest",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440047",
+      "title": "Claude Code - Crash: stack overflow",
+      "branch_name": "bug/stack-overflow",
+      "status": "crashed"
+    }
+  ]
+}

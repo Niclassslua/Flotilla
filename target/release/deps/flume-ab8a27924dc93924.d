@@ -1,9 +1,0 @@
-/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/flume-ab8a27924dc93924.d: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/async.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/signal.rs
-
-/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/libflume-ab8a27924dc93924.rlib: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/async.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/signal.rs
-
-/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/libflume-ab8a27924dc93924.rmeta: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/async.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/signal.rs
-
-/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/lib.rs:
-/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/async.rs:
-/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/flume-0.12.0/src/signal.rs:
