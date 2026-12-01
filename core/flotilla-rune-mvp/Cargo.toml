@@ -1,10 +1,11 @@
 [package]
 name = "flotilla-rune-mvp"
 version = "0.1.0"
-edition = "2021"
+edition.workspace = true
 publish = false
 
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
 serde = { version = "1", features = ["derive"] }
+flotilla-core = { path = "../flotilla-core" }
 
