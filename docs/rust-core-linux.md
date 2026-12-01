@@ -1,3 +1,5 @@
+<!-- Historical GPUI plan: Rune is now the sole Linux UI. See core/flotilla-rune-mvp/README.md for the current MVP and remaining M3 work. -->
+
 # Linux MVP → GPUI: plan
 
 M3 from [rust-core.md](rust-core.md). It builds the Linux app on GPUI against

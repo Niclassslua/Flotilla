@@ -1,0 +1,64 @@
+{
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440030",
+      "title": "Claude Code - PR review: auth module refactor",
+      "branch_name": "feat/auth-refactor",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440031",
+      "title": "Claude Code - PR review: storage optimization",
+      "branch_name": "perf/storage",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440032",
+      "title": "Claude Code - PR review: UI polish",
+      "branch_name": "feat/ui-polish",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440033",
+      "title": "Claude Code - PR review: error handling",
+      "branch_name": "fix/error-handling",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440034",
+      "title": "Claude Code - PR review: logging improvements",
+      "branch_name": "chore/logging",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440035",
+      "title": "Claude Code - PR review: accessibility fixes",
+      "branch_name": "a11y/fixes",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440036",
+      "title": "Claude Code - PR review: performance benchmarks",
+      "branch_name": "perf/benchmarks",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440037",
+      "title": "Claude Code - PR review: documentation updates",
+      "branch_name": "docs/updates",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440038",
+      "title": "Claude Code - PR review: test coverage expansion",
+      "branch_name": "test/coverage",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440039",
+      "title": "Claude Code - PR review: config management",
+      "branch_name": "feat/config",
+      "status": "review"
+    }
+  ]
+}

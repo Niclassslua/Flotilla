@@ -6,8 +6,6 @@ publish = false
 
 [dependencies]
 rune = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
-serde = { version = "1", features = ["derive"] }
-# Reference the core SessionEngine and runtime directly (now a sibling in the same workspace)
 flotilla-core = { path = "../flotilla-core" }
 
 

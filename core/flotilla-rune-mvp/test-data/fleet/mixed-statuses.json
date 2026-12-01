@@ -1,0 +1,112 @@
+{
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440010",
+      "title": "Claude Code - Working on feature A",
+      "branch_name": "feat/feature-a",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440011",
+      "title": "Claude Code - Waiting for user input",
+      "branch_name": "feat/feature-b",
+      "status": "waiting_permission"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440012",
+      "title": "Claude Code - Ready for review",
+      "branch_name": "fix/bug-123",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440013",
+      "title": "Claude Code - Working on feature C",
+      "branch_name": "feat/feature-c",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440014",
+      "title": "Claude Code - Waiting for CI",
+      "branch_name": "feat/feature-d",
+      "status": "waiting_ci"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440015",
+      "title": "Claude Code - Idle session",
+      "branch_name": "idle/old-branch",
+      "status": "idle"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440016",
+      "title": "Claude Code - Working on feature E",
+      "branch_name": "feat/feature-e",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440017",
+      "title": "Claude Code - Waiting for plan approval",
+      "branch_name": "feat/feature-f",
+      "status": "waiting_plan_approval"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440018",
+      "title": "Claude Code - Ready for review #2",
+      "branch_name": "fix/bug-456",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440019",
+      "title": "Claude Code - Working on feature G",
+      "branch_name": "feat/feature-g",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440020",
+      "title": "Claude Code - Waiting for question answer",
+      "branch_name": "feat/feature-h",
+      "status": "waiting_question"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440021",
+      "title": "Claude Code - Crashed session",
+      "branch_name": "feat/feature-i",
+      "status": "crashed"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440022",
+      "title": "Claude Code - Working on feature J",
+      "branch_name": "feat/feature-j",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440023",
+      "title": "Claude Code - Another idle session",
+      "branch_name": "idle/archive",
+      "status": "idle"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440024",
+      "title": "Claude Code - Ready for review #3",
+      "branch_name": "fix/bug-789",
+      "status": "review"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440025",
+      "title": "Claude Code - Working on feature K",
+      "branch_name": "feat/feature-k",
+      "status": "working"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440026",
+      "title": "Claude Code - Waiting for CI #2",
+      "branch_name": "feat/feature-l",
+      "status": "waiting_ci"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440027",
+      "title": "Claude Code - Working on feature M",
+      "branch_name": "feat/feature-m",
+      "status": "working"
+    }
+  ]
+}
