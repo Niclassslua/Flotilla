@@ -5,6 +5,7 @@ pub mod core;
 pub mod domain;
 pub mod git;
 pub mod hooks;
+pub mod present;
 pub mod runtime;
 pub mod session;
 pub mod settings;
