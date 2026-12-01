@@ -1,0 +1,233 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Flotilla Design Tokens",
+  "version": "1.0.0",
+  "description": "Shared design tokens for Mac (SwiftUI) and Linux (GPUI) apps. Generated outputs: DesignSystem.swift constants and flotilla-gpui theme module.",
+  "type": "object",
+  "required": ["version", "colors", "spacing", "radii", "borders", "layout", "typography", "motion", "terminal"],
+  "properties": {
+    "version": {
+      "type": "string",
+      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+      "description": "Semantic version. Bump on breaking changes."
+    },
+    "colors": {
+      "type": "object",
+      "description": "Color palette with light and dark mode variants.",
+      "required": ["light", "dark"],
+      "properties": {
+        "light": {
+          "type": "object",
+          "description": "Light mode colors (hex format #RRGGBB or rgba)",
+          "properties": {
+            "surfaces": {
+              "type": "object",
+              "properties": {
+                "canvas": { "type": "string", "description": "Main background" },
+                "sidebar": { "type": "string", "description": "Sidebar panel" },
+                "panel": { "type": "string", "description": "Card and popup" },
+                "elevated": { "type": "string", "description": "Elevated surface (hover, tooltip)" },
+                "terminal": { "type": "string", "description": "Terminal background" }
+              }
+            },
+            "text": {
+              "type": "object",
+              "properties": {
+                "primary": { "type": "string" },
+                "secondary": { "type": "string" },
+                "muted": { "type": "string" },
+                "interactive": { "type": "string" }
+              }
+            },
+            "status": {
+              "type": "object",
+              "description": "Status indicator colors",
+              "properties": {
+                "working": { "type": "string", "description": "Teal/green live session" },
+                "waiting": { "type": "string", "description": "Orange user action needed" },
+                "review": { "type": "string", "description": "Cyan ready for review" },
+                "crashed": { "type": "string", "description": "Red error/crash" },
+                "unstarted": { "type": "string", "description": "Gray not yet started" }
+              }
+            },
+            "diff": {
+              "type": "object",
+              "properties": {
+                "added": { "type": "string", "description": "Green additions" },
+                "removed": { "type": "string", "description": "Red removals" }
+              }
+            },
+            "accent": {
+              "type": "object",
+              "properties": {
+                "ocean": { "type": "string", "description": "Primary action (warm orange)" },
+                "signal": { "type": "string", "description": "Success/live (teal)" },
+                "cyan": { "type": "string", "description": "Secondary (bright cyan)" }
+              }
+            },
+            "stroke": {
+              "type": "object",
+              "properties": {
+                "subtle": { "type": "string", "description": "Hairline borders" },
+                "medium": { "type": "string", "description": "Medium dividers" }
+              }
+            }
+          }
+        },
+        "dark": {
+          "type": "object",
+          "description": "Dark mode colors (default for MVP)"
+        }
+      }
+    },
+    "spacing": {
+      "type": "object",
+      "description": "Spacing scale in pixels",
+      "properties": {
+        "xSmall": { "type": "integer", "const": 4 },
+        "small": { "type": "integer", "const": 8 },
+        "medium": { "type": "integer", "const": 12 },
+        "large": { "type": "integer", "const": 16 },
+        "xLarge": { "type": "integer", "const": 24 },
+        "xxLarge": { "type": "integer", "const": 32 }
+      }
+    },
+    "radii": {
+      "type": "object",
+      "description": "Corner radii in pixels",
+      "properties": {
+        "small": { "type": "integer", "const": 6 },
+        "medium": { "type": "integer", "const": 10 },
+        "large": { "type": "integer", "const": 14 }
+      }
+    },
+    "borders": {
+      "type": "object",
+      "description": "Border widths in pixels",
+      "properties": {
+        "hairline": { "type": "number", "const": 0.5 },
+        "thin": { "type": "number", "const": 1 },
+        "medium": { "type": "number", "const": 1.5 },
+        "thick": { "type": "number", "const": 2 }
+      }
+    },
+    "layout": {
+      "type": "object",
+      "description": "Layout metrics for MVP screens",
+      "properties": {
+        "sidebar": {
+          "type": "object",
+          "properties": {
+            "width": { "type": "integer", "const": 280, "description": "Sidebar panel width" },
+            "rowHeight": { "type": "integer", "const": 32, "description": "Session/project row height" },
+            "projectRowHeight": { "type": "integer", "const": 36, "description": "Project header row (larger for expand button)" },
+            "iconSize": { "type": "integer", "const": 16, "description": "Agent/status icon" },
+            "minWidth": { "type": "integer", "const": 200, "description": "Minimum collapsed width" }
+          }
+        },
+        "terminal": {
+          "type": "object",
+          "properties": {
+            "minHeight": { "type": "integer", "const": 200, "description": "Minimum terminal area height" },
+            "charWidth": { "type": "integer", "const": 8, "description": "Approximate glyph width in pixels (Nerd Font 14pt)" },
+            "lineHeight": { "type": "integer", "const": 20, "description": "Line height in pixels" },
+            "scrollbarWidth": { "type": "integer", "const": 12, "description": "Scrollbar width" }
+          }
+        },
+        "toolbar": {
+          "type": "object",
+          "properties": {
+            "height": { "type": "integer", "const": 44, "description": "Top toolbar height" },
+            "buttonSize": { "type": "integer", "const": 32, "description": "Toolbar button size (hit target)" }
+          }
+        },
+        "badge": {
+          "type": "object",
+          "properties": {
+            "statusDotSize": { "type": "integer", "const": 8, "description": "Status indicator dot diameter" },
+            "badgePadding": { "type": "integer", "const": 6, "description": "Padding inside badge container" },
+            "badgeHeight": { "type": "integer", "const": 24, "description": "Badge container height" }
+          }
+        },
+        "modal": {
+          "type": "object",
+          "properties": {
+            "width": { "type": "integer", "const": 500, "description": "Create-session modal width" },
+            "maxHeight": { "type": "integer", "const": 600, "description": "Create-session modal max height" },
+            "fieldSpacing": { "type": "integer", "const": 12, "description": "Vertical spacing between form fields" }
+          }
+        }
+      }
+    },
+    "typography": {
+      "type": "object",
+      "description": "Type scale with sizes, weights, tracking",
+      "properties": {
+        "display": { "type": "object", "properties": { "size": { "type": "integer" }, "weight": { "type": "string" }, "tracking": { "type": "number" } } },
+        "heading1": { "type": "object", "properties": { "size": { "type": "integer", "const": 28 }, "weight": { "type": "string", "const": "600" }, "tracking": { "type": "number", "const": -0.5 } } },
+        "heading2": { "type": "object", "properties": { "size": { "type": "integer", "const": 24 }, "weight": { "type": "string", "const": "600" } } },
+        "body": { "type": "object", "properties": { "size": { "type": "integer", "const": 14 }, "weight": { "type": "string", "const": "400" }, "tracking": { "type": "number", "const": 0 } } },
+        "bodySmall": { "type": "object", "properties": { "size": { "type": "integer", "const": 12 }, "weight": { "type": "string", "const": "400" } } },
+        "label": { "type": "object", "properties": { "size": { "type": "integer", "const": 13 }, "weight": { "type": "string", "const": "500" }, "tracking": { "type": "number", "const": 0.3 } } },
+        "caption": { "type": "object", "properties": { "size": { "type": "integer", "const": 11 }, "weight": { "type": "string", "const": "400" } } }
+      }
+    },
+    "motion": {
+      "type": "object",
+      "description": "Animation durations and curves",
+      "properties": {
+        "fast": { "type": "object", "properties": { "duration": { "type": "number", "const": 0.15 }, "curve": { "type": "string", "const": "easeOut" } } },
+        "normal": { "type": "object", "properties": { "duration": { "type": "number", "const": 0.3 }, "curve": { "type": "string", "const": "easeInOut" } } },
+        "slow": { "type": "object", "properties": { "duration": { "type": "number", "const": 0.5 }, "curve": { "type": "string", "const": "easeInOut" } } },
+        "pulse": { "type": "object", "properties": { "duration": { "type": "number", "const": 2.5 }, "curve": { "type": "string", "const": "easeInOut" } } }
+      }
+    },
+    "terminal": {
+      "type": "object",
+      "description": "Terminal emulator configuration",
+      "properties": {
+        "font": {
+          "type": "object",
+          "properties": {
+            "familyMac": { "type": "string", "const": "JetBrains Mono", "description": "Mac primary (Nerd Font)" },
+            "familyLinux": { "type": "string", "const": "JetBrains Mono", "description": "Linux primary (must be installed)" },
+            "fallback": { "type": "string", "const": "Monospace", "description": "Generic fallback" },
+            "size": { "type": "integer", "const": 14, "description": "Font size in points" },
+            "lineHeight": { "type": "number", "const": 1.4, "description": "Line height multiplier" }
+          }
+        },
+        "palette": {
+          "type": "object",
+          "description": "16-color ANSI palette (dark mode default)",
+          "properties": {
+            "black": { "type": "string" },
+            "red": { "type": "string" },
+            "green": { "type": "string" },
+            "yellow": { "type": "string" },
+            "blue": { "type": "string" },
+            "magenta": { "type": "string" },
+            "cyan": { "type": "string" },
+            "white": { "type": "string" },
+            "brightBlack": { "type": "string" },
+            "brightRed": { "type": "string" },
+            "brightGreen": { "type": "string" },
+            "brightYellow": { "type": "string" },
+            "brightBlue": { "type": "string" },
+            "brightMagenta": { "type": "string" },
+            "brightCyan": { "type": "string" },
+            "brightWhite": { "type": "string" }
+          }
+        },
+        "background": { "type": "object", "properties": { "opacity": { "type": "number", "const": 0.42 } } },
+        "cursor": { "type": "object", "properties": { "style": { "type": "string", "const": "block" }, "blink": { "type": "boolean", "const": false } } }
+      }
+    },
+    "iconMap": {
+      "type": "object",
+      "description": "SF Symbols → Lucide/Phosphor icon mapping for Linux",
+      "properties": {
+        "example": { "type": "string", "description": "SF symbol name → Lucide icon name" }
+      }
+    }
+  }
+}
