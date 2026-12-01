@@ -1,0 +1,65 @@
+dictionary ProjectRef {
+  string id;
+  string name;
+};
+
+dictionary SessionRef {
+  string id;
+  string? project_id;
+  string title;
+  string goal;
+  string status;
+  string? waiting_reason;
+  i64? status_changed_at_ms;
+  i64 last_active_at_ms;
+  string? branch_name;
+};
+
+dictionary StatusPresentation {
+  string label;
+  string? compact_label;
+  string glyph;
+  boolean is_waiting;
+  string color_dark_hex;
+  string color_light_hex;
+};
+
+dictionary FleetPresentation {
+  sequence<string> waiting;
+  sequence<string> ready_for_review;
+  sequence<string> crashed;
+  sequence<string> working;
+  string? dock_badge_label;
+};
+
+dictionary ProjectGroup {
+  ProjectRef project;
+  sequence<string> sessions;
+  boolean is_collapsed;
+};
+
+dictionary SearchResult {
+  sequence<ProjectGroup> projects;
+  sequence<string> general_sessions;
+};
+
+namespace flotilla {
+  FleetPresentation present_fleet(sequence<SessionRef> sessions, sequence<string> ci_failing_ids);
+
+  SearchResult search_fleet(
+    sequence<ProjectRef> projects,
+    sequence<SessionRef> sessions,
+    string query,
+    sequence<string> collapsed_project_ids
+  );
+
+  StatusPresentation status_for(string? status, string? waiting_reason);
+};
+
+
+
+
+
+
+
+
