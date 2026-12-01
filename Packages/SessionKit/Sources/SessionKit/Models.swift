@@ -148,6 +148,7 @@ public enum SessionWaitingReason: String, Codable, Sendable, CaseIterable, Ident
     case permission
     case question
     case planApproval
+    case ci
 
     public var id: String { rawValue }
 }

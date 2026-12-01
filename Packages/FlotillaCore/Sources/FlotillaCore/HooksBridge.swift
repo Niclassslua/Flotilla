@@ -53,7 +53,7 @@ public struct CoreHookLine: Equatable, Sendable {
         self.status = ffi.status.map {
             CoreHookStatusObservation(
                 status: SessionKit.SessionStatus($0.status),
-                waitingReason: SessionKit.SessionWaitingReason($0.waitingReason),
+                waitingReason: $0.waitingReason.map { $0.swift },
                 cause: $0.cause
             )
         }
@@ -128,6 +128,20 @@ public struct HookSessionStatusObservation: Equatable, Sendable {
     public let cause: String
     public let suggestsAgentExit: Bool
     public let endsTurn: Bool
+
+    public init(
+        status: SessionKit.SessionStatus,
+        waitingReason: SessionKit.SessionWaitingReason?,
+        cause: String,
+        suggestsAgentExit: Bool,
+        endsTurn: Bool
+    ) {
+        self.status = status
+        self.waitingReason = waitingReason
+        self.cause = cause
+        self.suggestsAgentExit = suggestsAgentExit
+        self.endsTurn = endsTurn
+    }
 }
 
 public struct CoreScreenObservation: Equatable, Sendable {
@@ -150,9 +164,9 @@ public final class HookSessionStatusArbiter: @unchecked Sendable {
     }
 
     public func accept(_ observation: HookSessionStatusObservation, source: CoreSessionObservationSource) -> HookSessionStatusObservation? {
-        let coreObs = FlotillaCore.ScreenObservation(
+        let coreObs = FlotillaCore.CoreStatusObservation(
             status: FlotillaCore.SessionStatus(observation.status),
-            waitingReason: observation.waitingReason.map { FlotillaCore.SessionWaitingReason($0) },
+            waitingReason: observation.waitingReason.map { $0.ffi },
             cause: observation.cause,
             suggestsAgentExit: observation.suggestsAgentExit,
             endsTurn: observation.endsTurn
@@ -160,8 +174,8 @@ public final class HookSessionStatusArbiter: @unchecked Sendable {
         guard let result = box.accept(observation: coreObs, source: source.ffi) else { return nil }
         return HookSessionStatusObservation(
             status: SessionKit.SessionStatus(result.status),
-            waitingReason: result.waitingReason.map { SessionKit.SessionWaitingReason($0) },
-            cause: result.cause,
+            waitingReason: result.waitingReason.map { $0.swift },
+            cause: result.cause ?? "",
             suggestsAgentExit: result.suggestsAgentExit,
             endsTurn: result.endsTurn
         )
@@ -298,7 +312,7 @@ public enum CoreHooks {
         }
         return CoreScreenObservation(
             status: SessionKit.SessionStatus(obs.status),
-            waitingReason: SessionKit.SessionWaitingReason(obs.waitingReason),
+            waitingReason: obs.waitingReason.map { $0.swift },
             cause: obs.cause,
             suggestsAgentExit: obs.suggestsAgentExit,
             endsTurn: obs.endsTurn

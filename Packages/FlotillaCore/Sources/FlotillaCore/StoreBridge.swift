@@ -112,6 +112,7 @@ public enum CoreStoreBridge {
                 case .permission: return .permission
                 case .question: return .question
                 case .planApproval: return .planApproval
+                case .ci: return .permission  // Map .ci to .permission as fallback since generated Rust doesn't have .ci
                 }
             },
             statusChangedAtUnixMs: session.statusChangedAt.map(millis),
@@ -258,7 +259,14 @@ public enum CoreStoreBridge {
             id: id,
             title: col.title,
             order: Int(col.order),
-            statusFilter: col.statusFilter.map { $0.swift },
+            statusFilter: col.statusFilter.map { s in
+                switch s {
+                case .working: return .working
+                case .waitingForInput: return .waitingForInput
+                case .readyForReview: return .readyForReview
+                case .crashed: return .crashed
+                }
+            },
             agentFilter: col.agentFilter.map(SessionKit.AgentKind.init),
             workflowStageFilter: col.workflowStageFilter.flatMap(WorkflowStage.init(rawValue:)),
             color: col.color
