@@ -1,221 +1,168 @@
 #![forbid(unsafe_code)]
 mod api;
-use flotilla_core::{
-    domain::{AgentKind, SessionMode, SessionStatus},
-    git::{FileDiff, Git, GitChangesSnapshot},
-    runtime::tmux::{tmux_capture_pane, tmux_dead_pane_exit, tmux_session_name},
-    session::lifecycle::{CreateSessionInput, LifecycleEvent, SessionEngine},
-    store::CoreSessionRecord,
-};
-use rune::{col, row, text, text_input, tok, AppSpec, Cx, El, Key, KeyEvent, TextEdit, Tx};
-use std::{
-    collections::HashMap,
-    sync::mpsc::{self, Receiver},
-    time::{Duration, Instant},
-};
+use api::{Action, Request, SessionService, Update};
+use flotilla_rune_mvp::terminal::Terminal;
+use flotilla_core::{domain::SessionStatus, git::{FileDiff, Git, GitChangesSnapshot}, session::lifecycle::LifecycleEvent, store::CoreSessionRecord};
+use rune::{col, row, text, text_input, tok, AppSpec, Cx, El, Ime, Key, KeyEvent, TextEdit, Tx};
+use std::{collections::{HashMap, HashSet}, sync::mpsc::{self, Receiver}, time::Duration};
+
+#[derive(Clone)]
+enum Confirmation { Delete(String), RestartFresh(String) }
 struct AppState {
-    engine: Option<SessionEngine>,
+    service: SessionService,
+    live: HashSet<String>,
+    terminal: Option<(String, Terminal)>,
+    terminal_error: Option<String>,
     sessions: Vec<CoreSessionRecord>,
     selected: Option<String>,
     directory: TextEdit,
     goal: TextEdit,
     search: TextEdit,
     creating: bool,
+    ready: bool,
+    busy: bool,
+    confirmation: Option<Confirmation>,
     message: Option<String>,
     diff: Option<Result<GitChangesSnapshot, String>>,
     diff_rx: Option<Receiver<(String, Result<GitChangesSnapshot, String>)>>,
-    launch_checks: Vec<(String, Instant)>,
 }
 impl Default for AppState {
     fn default() -> Self {
-        let (engine, message) = match api::open_engine() {
-            Ok(e) => (Some(e), None),
-            Err(e) => (None, Some(e)),
-        };
-        let sessions = engine
-            .as_ref()
-            .map(SessionEngine::all_sessions)
-            .unwrap_or_default();
-        Self {
-            engine,
-            sessions,
-            selected: None,
-            directory: TextEdit::new(""),
-            goal: TextEdit::new(""),
-            search: TextEdit::new(""),
-            creating: false,
-            message,
-            diff: None,
-            diff_rx: None,
-            launch_checks: Vec::new(),
-        }
+        Self::with_service(SessionService::start())
     }
 }
 impl AppState {
-    fn refresh(&mut self) {
-        if let Some(engine) = &self.engine {
-            self.sessions = engine.all_sessions();
+    fn with_service(service: SessionService) -> Self {
+        Self { service, live: HashSet::new(), terminal: None, terminal_error: None, sessions: Vec::new(), selected: None,
+            directory: TextEdit::new(""), goal: TextEdit::new(""), search: TextEdit::new(""),
+            creating: false, ready: false, busy: false, confirmation: None,
+            message: Some("Opening session storage…".into()), diff: None, diff_rx: None }
+    }
+    fn request(&mut self, request: Request) {
+        if !self.ready || self.busy { return; }
+        if matches!(request, Request::Restart { .. }) { self.terminal = None; self.terminal_error = None; }
+        if matches!(request, Request::Reattach { .. }) { self.terminal_error = None; }
+        match self.service.send(request) {
+            Ok(()) => { self.busy = true; self.message = Some("Working…".into()); }
+            Err(error) => self.message = Some(error),
         }
     }
     fn create(&mut self) {
         let directory = self.directory.text.trim().to_owned();
         let goal = self.goal.text.trim().to_owned();
-        if !std::path::Path::new(&directory).is_dir() || goal.is_empty() {
+        if directory.is_empty() || goal.is_empty() {
             self.message = Some("Enter an existing directory and a goal.".into());
             return;
         }
-        let Some(engine) = &mut self.engine else {
-            return;
-        };
-        let mut events = engine.create_session(CreateSessionInput {
-            id: None,
-            title: goal.clone(),
-            goal,
-            agent: AgentKind::CodexCli,
-            model: None,
-            effort: None,
-            project_id: None,
-            working_directory: directory,
-            use_new_worktree: false,
-            branch_name: None,
-            starting_mode: SessionMode::Act,
-            auto_start: false,
-        });
-        if let Some(id) = events.iter().find_map(|event| match event {
-            LifecycleEvent::SessionCreated { session } => Some(session.id.clone()),
-            _ => None,
-        }) {
-            let path = std::env::var("PATH").unwrap_or_default();
-            let home = std::env::var("HOME").unwrap_or_default();
-            if flotilla_core::runtime::path::locate_executable_in("codex", &path, &home, &[])
-                .is_some()
-            {
-                events.extend(engine.start_session(&id, 120, 40, false));
-            } else {
-                events.push(LifecycleEvent::OperationFailed {
-                    operation: "start_session".into(),
-                    session_id: Some(id),
-                    message: "Codex executable not found".into(),
-                });
-            }
-        }
-        let (mut created, mut started, mut error) = (None, false, None);
-        for event in events {
-            match event {
-                LifecycleEvent::SessionCreated { session } => created = Some(session.id),
-                LifecycleEvent::SessionStarted {
-                    tmux_session: Some(_),
-                    ..
-                } => started = true,
-                LifecycleEvent::OperationFailed {
-                    operation, message, ..
-                } => error = Some(format!("{operation}: {message}")),
-                _ => {}
-            }
-        }
-        if !started {
-            if let Some(id) = &created {
-                engine.transition_direct(id, SessionStatus::Crashed);
-            }
-        }
-        self.refresh();
-        self.message = Some(match (created.as_ref(), started, error) {
-            (Some(_), true, Some(error)) => format!("Session saved and tmux started, but {error}"),
-            (Some(_), true, None) => "Session saved and tmux session started.".into(),
-            (Some(_), false, error) => format!(
-                "Session saved, but launch failed: {}",
-                error.unwrap_or_else(|| "No tmux session started".into())
-            ),
-            (None, _, error) => format!(
-                "Session could not be saved: {}",
-                error.unwrap_or_else(|| "Unknown error".into())
-            ),
-        });
-        if let Some(id) = created {
-            self.creating = false;
-            if started {
-                self.launch_checks
-                    .push((id.clone(), Instant::now() + Duration::from_secs(2)));
-            }
-            self.select(id);
-        }
+        self.request(Request::Create { directory, goal });
     }
     fn select(&mut self, id: String) {
         self.selected = Some(id.clone());
         self.diff = None;
-        if let Some(engine) = &mut self.engine {
-            engine.capture_scrollback(&id);
-        }
-        self.refresh();
+        self.terminal = None;
+        self.terminal_error = None;
+        self.attach_terminal();
+        if let Err(error) = self.service.send(Request::Capture { id: id.clone() }) { self.message = Some(error); }
         if let Some(session) = self.sessions.iter().find(|s| s.id == id) {
             let path = session.working_directory.clone();
             let (tx, rx) = mpsc::channel();
             std::thread::spawn(move || {
-                let result = Git::new(None, HashMap::new())
-                    .changes(path)
-                    .map_err(|e| e.to_string());
+                let result = Git::new(None, HashMap::new()).changes(path).map_err(|e| e.to_string());
                 let _ = tx.send((id, result));
             });
             self.diff_rx = Some(rx);
         }
     }
+    fn attach_terminal(&mut self) {
+        let Some(id) = self.selected.clone() else { return };
+        if !self.live.contains(&id) || self.terminal.as_ref().is_some_and(|(current, _)| current == &id) { return; }
+        match Terminal::attach(&id, &self.service.tmux, &self.service.tmux_executable) {
+            Ok(terminal) => { self.terminal = Some((id, terminal)); self.terminal_error = None; }
+            Err(error) => self.terminal_error = Some(error),
+        }
+    }
+    fn apply_update(&mut self, update: Update) {
+        match update {
+            Update::Ready { sessions, live } => { self.sessions = sessions; self.live = live; self.ready = true; self.message = None; }
+            Update::Fatal(error) => { self.ready = false; self.busy = false; self.message = Some(error); }
+            Update::Batch { action, events, sessions, live } => {
+                self.sessions = sessions;
+                self.live = live;
+                if action.as_ref().is_some_and(|a| !matches!(a, Action::Capture)) { self.busy = false; }
+                let mut created = None;
+                let mut deleted = None;
+                let mut errors = Vec::new();
+                let mut did_start = false;
+                let mut restored = false;
+                for event in events {
+                    match event {
+                        LifecycleEvent::SessionCreated { session } => created = Some(session.id),
+                        LifecycleEvent::SessionStarted { tmux_session: Some(_), .. } => did_start = true,
+                        LifecycleEvent::SessionRestored { .. } => restored = true,
+                        LifecycleEvent::SessionDeleted { session_id } => deleted = Some(session_id),
+                        LifecycleEvent::OperationFailed { operation, message, .. } => errors.push(format!("{operation}: {message}")),
+                        LifecycleEvent::RestoreRetryFreshRecommended { .. } => errors.push("The saved agent conversation was not found. Use Restart fresh to begin a new one.".into()),
+                        _ => {}
+                    }
+                }
+                if let Some(id) = deleted.as_ref() {
+                    if self.selected.as_ref() == Some(id) { self.selected = None; self.terminal = None; self.diff = None; self.diff_rx = None; }
+                    self.confirmation = None;
+                }
+                let success = match action {
+                    Some(Action::Create) if created.is_some() && did_start => Some("Session saved and tmux session started."),
+                    Some(Action::Create) if created.is_some() => Some("Session saved, but agent launch failed."),
+                    Some(Action::Restart) if did_start || restored => Some("Session restarted."),
+                    Some(Action::Reattach) if restored => Some("Session reattached."),
+                    Some(Action::Delete) if deleted.is_some() => Some("Session deleted."),
+                    _ => None,
+                };
+                if !errors.is_empty() {
+                    let mut messages = Vec::new();
+                    if let Some(success) = success { messages.push(success.to_owned()); }
+                    messages.extend(errors);
+                    self.message = Some(messages.join(" "));
+                } else if let Some(success) = success { self.message = Some(success.into()); }
+                if let Some(id) = created { self.creating = false; self.select(id); }
+                if self.selected.as_ref().is_some_and(|id| !self.live.contains(id)) { self.terminal = None; }
+                self.attach_terminal();
+            }
+        }
+    }
 }
 fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     let mut changed = false;
-    if let Some(engine) = &mut s.engine {
-        if let (Some(config), Some(executable)) =
-            (&engine.config.tmux, &engine.config.tmux_executable)
-        {
-            let mut exited = Vec::new();
-            s.launch_checks.retain(|(id, until)| {
-                let name = tmux_session_name(id.clone());
-                if let Some(exit) =
-                    tmux_dead_pane_exit(executable.clone(), config.clone(), name.clone())
-                {
-                    let output = tmux_capture_pane(executable.clone(), config.clone(), name)
-                        .unwrap_or_default();
-                    let output: String = output.trim().chars().take(500).collect();
-                    exited.push((
-                        id.clone(),
-                        format!("Agent exited during startup ({exit:?}). {output}"),
-                    ));
-                    false
-                } else {
-                    Instant::now() < *until
+    loop {
+        match s.service.updates.try_recv() {
+            Ok(update) => { s.apply_update(update); changed = true; }
+            Err(mpsc::TryRecvError::Empty) => break,
+            Err(mpsc::TryRecvError::Disconnected) => {
+                if s.ready || s.busy {
+                    s.ready = false;
+                    s.busy = false;
+                    s.message = Some("Session worker disconnected".into());
+                    changed = true;
                 }
-            });
-            for (id, message) in exited {
-                engine.capture_scrollback(&id);
-                engine.transition_direct(&id, SessionStatus::Crashed);
-                s.message = Some(message);
-                changed = true;
+                break;
             }
         }
     }
-    if changed {
-        s.refresh();
-    }
-    if !s.launch_checks.is_empty() {
-        tx.wake_after(Duration::from_millis(250));
+    if let Some((_, terminal)) = &mut s.terminal {
+        changed |= terminal.poll::<AppState>(tx);
+        if terminal.disconnected() && s.terminal_error.is_none() {
+            s.terminal_error = Some(terminal.error().unwrap_or("Terminal disconnected").to_owned());
+            changed = true;
+        }
+        tx.wake_after(Duration::from_millis(33));
     }
     if let Some(rx) = &s.diff_rx {
         match rx.try_recv() {
-            Ok((id, result)) => {
-                if s.selected.as_deref() == Some(&id) {
-                    s.diff = Some(result);
-                }
-                s.diff_rx = None;
-                return true;
-            }
-            Err(mpsc::TryRecvError::Disconnected) => {
-                s.diff = Some(Err("Git worker stopped unexpectedly".into()));
-                s.diff_rx = None;
-                return true;
-            }
+            Ok((id, result)) => { if s.selected.as_deref() == Some(&id) { s.diff = Some(result); } s.diff_rx = None; changed = true; }
+            Err(mpsc::TryRecvError::Disconnected) => { s.diff = Some(Err("Git worker stopped unexpectedly".into())); s.diff_rx = None; changed = true; }
             Err(mpsc::TryRecvError::Empty) => {}
         }
-        tx.wake_after(Duration::from_millis(100));
     }
+    tx.wake_after(Duration::from_millis(100));
     changed
 }
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
@@ -225,7 +172,9 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         true
     } else if ev.is_command('w') {
         s.selected = None;
+        s.terminal = None;
         s.diff_rx = None;
+        s.diff = None;
         true
     } else if ev.is_command('/') {
         tx.focus("search", true);
@@ -267,11 +216,18 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             .padding(16.0)
             .gap(12.0)
             .fill(t.bg)
+            .on_paste(|s: &mut AppState, text: &str, tx| {
+                if tx.focused() == Some("session-terminal") {
+                    if let Some((_, terminal)) = &s.terminal {
+                        terminal.paste(text);
+                    }
+                }
+            })
             .child(
                 row()
                     .gap(16.0)
                     .child(text("Flotilla Sessions").color(t.text))
-                    .child(text("+ New session").color(t.text).on_press_tx(
+                    .child(text("+ New session").key("new-session").color(t.text).on_press_tx(
                         |s: &mut AppState, tx| {
                             s.creating = true;
                             tx.focus("directory", true);
@@ -295,6 +251,7 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
                         .gap(16.0)
                         .child(
                             text("Create and launch Codex")
+                                .key("create-session")
                                 .color(t.text)
                                 .on_press(|s: &mut AppState| s.create()),
                         )
@@ -342,8 +299,10 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             continue;
         }
         let id = session.id.clone();
+        let key = format!("session-row-{id}");
         list = list.child(
             col()
+                .key(key)
                 .w_full()
                 .padding(10.0)
                 .gap(4.0)
@@ -364,6 +323,18 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
         .iter()
         .find(|v| Some(&v.id) == s.selected.as_ref())
     {
+        let id = session.id.clone();
+        let reattach_id = id.clone();
+        let restart_id = id.clone();
+        let fresh_id = id.clone();
+        let delete_id = id.clone();
+        detail = detail.child(
+            row().gap(16.0)
+                .child(text("Reattach").key("reattach-session").color(t.text).on_press(move |s: &mut AppState| s.request(Request::Reattach { id: reattach_id.clone() })))
+                .child(text("Restart").key("restart-session").color(t.text).on_press(move |s: &mut AppState| s.request(Request::Restart { id: restart_id.clone(), fresh: false })))
+                .child(text("Restart fresh").key("restart-fresh-session").color(t.text).on_press(move |s: &mut AppState| { if !s.busy { s.confirmation = Some(Confirmation::RestartFresh(fresh_id.clone())); } }))
+                .child(text("Delete").key("delete-session").color(t.text).on_press(move |s: &mut AppState| { if !s.busy { s.confirmation = Some(Confirmation::Delete(delete_id.clone())); } })),
+        );
         detail = detail
             .child(text(&session.title).color(t.text))
             .child(text(&format!("ID: {}", session.id)).color(t.text_secondary))
@@ -405,11 +376,18 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
                 ))
                 .color(t.text_secondary),
             )
-            .child(text(&format!("Goal: {}", session.goal)).color(t.text))
-            .child(text("Scrollback").color(t.text));
-        if session.terminal_scrollback.is_empty() {
+            .child(text(&format!("Goal: {}", session.goal)).color(t.text));
+        if let Some((id, terminal)) = &s.terminal {
+            if id == &session.id {
+                detail = detail.child(text("Terminal").color(t.text)).child(
+                    col().w_full().h(300.0).min_h(300.0).child(terminal.element::<AppState>()),
+                );
+            }
+        } else if session.terminal_scrollback.is_empty() {
+            detail = detail.child(text("Scrollback").color(t.text));
             detail = detail.child(text("No scrollback available").color(t.text_secondary));
         } else {
+            detail = detail.child(text("Scrollback").color(t.text));
             detail = detail.child(
                 col()
                     .w_full()
@@ -422,6 +400,7 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
                     ),
             );
         }
+        if let Some(error) = &s.terminal_error { detail = detail.child(text(error).color(tok::accent(3, true))); }
         detail = detail.child(text("Changes").color(t.text));
         match &s.diff {
             None => detail = detail.child(text("Loading changes…").color(t.text_secondary)),
@@ -448,6 +427,31 @@ fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
         }
     } else {
         detail = detail.child(text("Select a session").color(t.text_secondary));
+    }
+    if let Some(confirmation) = &s.confirmation {
+        match confirmation {
+            Confirmation::RestartFresh(id) => {
+                let id = id.clone();
+                root = root.child(col().key("restart-fresh-confirmation").gap(8.0).padding(12.0).fill(t.card)
+                    .child(text("Start a fresh conversation? The running agent will stop.").color(t.text))
+                    .child(row().gap(16.0)
+                        .child(text("Restart fresh").key("confirm-restart-fresh-session").color(t.text).on_press(move |s: &mut AppState| { s.confirmation = None; s.request(Request::Restart { id: id.clone(), fresh: true }); }))
+                        .child(text("Cancel").key("cancel-restart-fresh-session").color(t.text_secondary).on_press(|s: &mut AppState| s.confirmation = None))));
+            }
+            Confirmation::Delete(id) => {
+                let delete_id = id.clone();
+                let remove_id = id.clone();
+                let has_worktree = s.sessions.iter().find(|session| &session.id == id).is_some_and(|session| session.worktree.is_some());
+                let mut actions = row().gap(16.0)
+                    .child(text("Delete session; keep files").key("confirm-delete-session").color(t.text).on_press(move |s: &mut AppState| { s.confirmation = None; s.request(Request::Delete { id: delete_id.clone(), remove_worktree: false }); }))
+                    .child(text("Cancel").key("cancel-delete-session").color(t.text_secondary).on_press(|s: &mut AppState| s.confirmation = None));
+                if has_worktree {
+                    actions = actions.child(text("Delete session and worktree").key("confirm-delete-worktree").color(tok::accent(3, true)).on_press(move |s: &mut AppState| { s.confirmation = None; s.request(Request::Delete { id: remove_id.clone(), remove_worktree: true }); }));
+                }
+                root = root.child(col().key("delete-confirmation").gap(8.0).padding(12.0).fill(t.card)
+                    .child(text("Delete this session? Its agent will stop.").color(t.text)).child(actions));
+            }
+        }
     }
     root.child(row().w_full().grow(1.0).gap(12.0).child(list).child(detail))
 }
@@ -511,7 +515,17 @@ fn side_by_side(lines: &[String]) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
-    use super::side_by_side;
+    use super::*;
+    use flotilla_core::{domain::AgentKind, session::lifecycle::SessionRuntimeConfig};
+
+    fn test_state() -> (AppState, std::path::PathBuf) {
+        let dir = std::env::temp_dir().join(format!("rune-main-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut cfg = SessionRuntimeConfig::memory_default(&dir);
+        cfg.db_path = dir.join("sessions.sqlite").to_string_lossy().into_owned();
+        (AppState::with_service(SessionService::start_with_config(cfg)), dir)
+    }
+
     #[test]
     fn aligns_changes_without_losing_unpaired_lines() {
         let lines = [" context", "-old", "-extra", "+new", " tail"].map(str::to_owned);
@@ -525,9 +539,93 @@ mod tests {
             ]
         );
     }
+
+    fn test_record(id: &str, title: &str, dir: &std::path::Path, status: Option<SessionStatus>) -> CoreSessionRecord {
+        CoreSessionRecord {
+            id: id.into(),
+            title: title.into(),
+            goal: "Goal".into(),
+            agent: AgentKind::CodexCli,
+            model: None,
+            effort: None,
+            project_id: None,
+            working_directory: dir.to_string_lossy().into_owned(),
+            worktree: None,
+            status,
+            waiting_reason: None,
+            status_changed_at_unix_ms: None,
+            kanban_column_id: None,
+            workflow_stage: None,
+            starting_mode: flotilla_core::domain::SessionMode::Act,
+            agent_session_id: None,
+            native_transcript_path: None,
+            pending_handoff: None,
+            linked_issue: None,
+            terminal_scrollback: Vec::new(),
+            created_at_unix_ms: 1000,
+            last_active_at_unix_ms: 1000,
+            is_unreadable: false,
+            unreadable_reason: None,
+        }
+    }
+
+    #[test]
+    fn selection_survives_status_refresh_and_failed_delete_preserves_state() {
+        let (mut state, dir) = test_state();
+        let s1 = test_record("s1", "First", &dir, Some(SessionStatus::Working));
+        let s2 = test_record("s2", "Second", &dir, None);
+        state.apply_update(Update::Ready { sessions: vec![s1.clone(), s2.clone()], live: HashSet::new() });
+        state.select("s1".into());
+        assert_eq!(state.selected.as_deref(), Some("s1"));
+
+        // Status refresh updates session status without losing selection.
+        let mut s1_waiting = s1.clone();
+        s1_waiting.status = Some(SessionStatus::WaitingForInput);
+        state.apply_update(Update::Batch {
+            action: None,
+            events: vec![],
+            sessions: vec![s1_waiting, s2.clone()],
+            live: HashSet::new(),
+        });
+        assert_eq!(state.selected.as_deref(), Some("s1"));
+        assert_eq!(state.sessions.iter().find(|s| s.id == "s1").unwrap().status, Some(SessionStatus::WaitingForInput));
+
+        // Failed delete surfaces error and preserves selected session.
+        state.apply_update(Update::Batch {
+            action: Some(Action::Delete),
+            events: vec![LifecycleEvent::OperationFailed { operation: "delete_session".into(), session_id: Some("s1".into()), message: "database is locked".into() }],
+            sessions: vec![s1, s2],
+            live: HashSet::new(),
+        });
+        assert_eq!(state.selected.as_deref(), Some("s1"));
+        assert!(state.message.as_deref().unwrap_or("").contains("database is locked"));
+
+        // Git diff error remains independent of session selection and terminal error.
+        state.diff = Some(Err("not a git repository".into()));
+        assert_eq!(state.selected.as_deref(), Some("s1"));
+        assert!(state.terminal_error.is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }
+fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
+    if tx.focused() != Some("session-terminal") {
+        return false;
+    }
+    match ime {
+        Ime::Commit(text) => {
+            if let Some((_, terminal)) = &s.terminal {
+                terminal.commit_ime(text);
+            }
+            true
+        }
+        Ime::Preedit(..) | Ime::Enabled | Ime::Disabled => true,
+        _ => false,
+    }
+}
+
 fn main() {
-    rune::run(AppSpec::<AppState> {
+    rune::App::new(AppSpec::<AppState> {
         poll: Some(poll),
         on_key: Some(on_key),
         ..AppSpec::new(
@@ -536,5 +634,7 @@ fn main() {
             AppState::default,
             view,
         )
-    });
+    })
+    .on_ime(on_ime)
+    .run();
 }

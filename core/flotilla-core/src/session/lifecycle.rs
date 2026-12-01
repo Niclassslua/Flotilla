@@ -536,6 +536,42 @@ impl SessionEngine {
         events
     }
 
+    /// Resume observation of an existing tmux pane without ever launching a new agent.
+    pub fn reattach_live_session(&mut self, session_id: &str) -> Vec<LifecycleEvent> {
+        let fail = |message: String| vec![LifecycleEvent::OperationFailed {
+            operation: "reattach_session".into(), session_id: Some(session_id.into()), message,
+        }];
+        let Some(session) = self.sessions.get(session_id).cloned() else {
+            return fail("Session does not exist".into());
+        };
+        if session.is_unreadable {
+            return fail(session.unreadable_reason.unwrap_or_else(|| "Session is unreadable".into()));
+        }
+        let (Some(config), Some(executable)) = (&self.config.tmux, &self.config.tmux_executable) else {
+            return fail("tmux is not configured".into());
+        };
+        let name = tmux_session_name(session_id.to_string());
+        if !tmux_list_sessions(executable.clone(), config.clone()).contains(&name)
+            || tmux_dead_pane_exit(executable.clone(), config.clone(), name).is_some()
+        {
+            return fail("No live tmux pane exists; restart the session to launch an agent".into());
+        }
+        let support = Path::new(&self.config.support_dir);
+        let prep = prepare_hooks_impl(session.agent, session_id, Path::new(&session.working_directory),
+            support, &self.config.hook_global_paths, true);
+        if !prep.ok { return fail("Hook setup failed (event directory not writable)".into()); }
+        let name = tmux_session_name(session_id.to_string());
+        if !tmux_list_sessions(executable.clone(), config.clone()).contains(&name)
+            || tmux_dead_pane_exit(executable.clone(), config.clone(), name).is_some()
+        {
+            return fail("The tmux pane exited while reattaching".into());
+        }
+        self.tailers.insert(session_id.into(), HookTailerState::new(
+            event_file_path(session_id, support), session.agent, prep.tail_start));
+        self.pending_resume_attempt.remove(session_id);
+        vec![LifecycleEvent::SessionRestored { session_id: session_id.into(), reattached: true }]
+    }
+
     pub fn start_session(&mut self, session_id: &str, cols: u16, rows: u16, reattaching: bool) -> Vec<LifecycleEvent> {
         let Some(session) = self.sessions.get(session_id).cloned() else {
             return vec![LifecycleEvent::OperationFailed {
@@ -1019,6 +1055,13 @@ impl SessionEngine {
                 message: "Session does not exist".into(),
             }];
         };
+        if existing.is_unreadable {
+            return vec![LifecycleEvent::OperationFailed {
+                operation: "restart_session".into(),
+                session_id: Some(session_id.to_string()),
+                message: existing.unreadable_reason.unwrap_or_else(|| "Session is unreadable".into()),
+            }];
+        }
         // A restart must replace the old pane: `new-session -A` otherwise attaches to it.
         if let (Some(cfg), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) {
             let name = tmux_session_name(session_id.to_string());
@@ -1063,18 +1106,31 @@ impl SessionEngine {
     }
 
     pub fn delete_session(&mut self, session_id: &str, remove_wt: Option<bool>, delete_branch: Option<bool>) -> Vec<LifecycleEvent> {
-        let mut events = self.capture_scrollback(session_id);
-        if let (Some(cfg), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) {
-            let _ = tmux_kill_session(exe.clone(), cfg.clone(), tmux_session_name(session_id.to_string()));
+        // A failed durable delete must not stop the agent or destroy its worktree.
+        if let Err(e) = self.store.delete_session(session_id.to_string()) {
+            return vec![LifecycleEvent::OperationFailed {
+                operation: "delete_session".into(), session_id: Some(session_id.to_string()), message: e.to_string(),
+            }];
         }
-        cleanup_session_hook_files(session_id.to_string(), self.config.support_dir.clone());
+        let mut events = Vec::new();
+        let pane_stopped = if let (Some(cfg), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) {
+            tmux_kill_session(exe.clone(), cfg.clone(), tmux_session_name(session_id.to_string()))
+        } else { true };
+        if pane_stopped {
+            cleanup_session_hook_files(session_id.to_string(), self.config.support_dir.clone());
+        } else {
+            events.push(LifecycleEvent::OperationFailed {
+                operation: "stop_session".into(), session_id: Some(session_id.to_string()),
+                message: "Session was deleted, but its tmux pane could not be stopped; hooks and worktree were kept".into(),
+            });
+        }
 
         let should_remove_wt = remove_wt.unwrap_or_else(|| {
             self.config.settings.git.worktree_on_session_delete == CoreWorktreeOnSessionDelete::Remove
         });
         let should_delete_branch = delete_branch.unwrap_or(self.config.settings.git.delete_branch_with_worktree);
 
-        if should_remove_wt {
+        if should_remove_wt && pane_stopped {
             if let Some(session) = self.sessions.get(session_id) {
                 if let Some(wt) = &session.worktree {
                     if let Err(e) = remove_worktree(
@@ -1096,14 +1152,6 @@ impl SessionEngine {
             }
         }
 
-        if let Err(e) = self.store.delete_session(session_id.to_string()) {
-            events.push(LifecycleEvent::OperationFailed {
-                operation: "delete_session".into(),
-                session_id: Some(session_id.to_string()),
-                message: e.to_string(),
-            });
-            return events;
-        }
         self.sessions.remove(session_id);
         self.statuses.remove(session_id);
         self.trackers.remove(session_id);

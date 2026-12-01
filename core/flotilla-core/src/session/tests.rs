@@ -290,6 +290,23 @@ fn fresh_restart_does_not_inherit_pending_resume_failure() {
 }
 
 #[test]
+fn reattach_without_tmux_never_reports_a_new_launch() {
+    let dir = temp_dir("flotilla-reattach-only");
+    let mut engine = SessionEngine::open(SessionRuntimeConfig::memory_default(&dir)).unwrap();
+    let id = Uuid::new_v4().to_string();
+    engine.create_session(CreateSessionInput {
+        id: Some(id.clone()), title: "reattach".into(), goal: "goal".into(), agent: AgentKind::CodexCli,
+        model: None, effort: None, project_id: None, working_directory: dir.to_string_lossy().into_owned(),
+        use_new_worktree: false, branch_name: None, starting_mode: SessionMode::Act, auto_start: false,
+    });
+    let events = engine.reattach_live_session(&id);
+    assert!(events.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { .. })));
+    assert!(!events.iter().any(|e| matches!(e, LifecycleEvent::SessionStarted { .. } | LifecycleEvent::SessionRestored { .. })));
+    assert_eq!(engine.all_sessions().len(), 1);
+    let _ = fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn failed_restart_does_not_leave_session_working() {
     let dir = temp_dir("flotilla-restart-failure");
     let mut cfg = SessionRuntimeConfig::memory_default(&dir);

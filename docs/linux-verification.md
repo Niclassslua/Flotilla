@@ -1,0 +1,99 @@
+# Linux MVP Verification and Acceptance
+
+This document records the Linux test inventory, isolated scripted harness, intermittent `tmux 3.4` dead-pane diagnosis, and real-provider acceptance procedure for `flotilla-rune-mvp` and `flotilla-core`.
+
+## Environment Matrix (Verified)
+
+| Property | Value |
+|---|---|
+| Distribution | Ubuntu 24.04.5 LTS (Noble Numbat) |
+| Architecture | `aarch64` (`arm64`) |
+| Kernel | `7.2.12-orbstack-00394-gbecdd6130068` |
+| `tmux` | `3.4` |
+| `git` | `2.43.0` |
+| Display systems | X11 (Xfce4 + TigerVNC `:1`, port `5901`), Wayland (headless Sway + `wayvnc`, port `5902`), and headless Rune (`--script` / `--tree`) |
+| Real providers on VM | `claude` `2.1.333 (Claude Code)` at `/home/niclasfrey/.local/bin/claude` |
+| Unverified on Linux VM | `codex`, `opencode`, `agy`, `agent` (not installed in `flotilla-linux`); interactive Rune UI launch of Claude (Rune's create form currently targets `codex`) |
+
+## 1. Test and Fixture Inventory
+
+- **`core/flotilla-core/tests/`**
+  - [`runtime_integration.rs`](../core/flotilla-core/tests/runtime_integration.rs): `daemon_worktree_agent_lifecycle_reattach_restart_and_cleanup`, `failure_paths_missing_tmux_wedged_socket_and_guarded_worktrees`.
+  - [`session_exit.rs`](../core/flotilla-core/tests/session_exit.rs): `core_end_to_end_session_lifecycle_tmux_hooks_restart_restore_and_delete`, `locked_delete_preserves_running_session_and_worktree`, `session_exit_failure_paths_missing_tmux_unwritable_hooks_locked_db_and_newer_migration`, and ignored manual `live_claude_create_hook_status_restart_resume_and_delete`.
+- **`core/flotilla-rune-mvp/`**
+  - `terminal::tests`: `attaches_to_existing_agent_handles_input_resize_and_reattaches`, `encodes_control_and_application_cursor_keys`, `encodes_sgr_and_x10_mouse_reports`, `terminal_corpus_renders_expected_grids`.
+  - `api::tests`: `create_running_hook_status_reattach_restart_and_delete_lifecycle`, `missing_binary_and_unavailable_tmux_report_errors_without_losing_unrelated_sessions`, `storage_error_produces_fatal_and_failed_delete_preserves_session`.
+  - `tests`: `aligns_changes_without_losing_unpaired_lines`, `selection_survives_status_refresh_and_failed_delete_preserves_state`.
+- **`FlotillaUnitTests/RuntimeFixtures/`**: `tmux-matrix.json`
+- **`FlotillaUnitTests/SessionFixtures/`**: `db/` (S0 upgrade fixtures), `hook-corpus.json`, `provider-config-matrix.json`, `resume-missing-errors.json`, `settings-fixtures.json`.
+- **`core/flotilla-rune-mvp/test-data/fleet/`**: `all-working.json`, `crash-scenario.json`, `empty.json`, `heavy-review.json`, `mixed-statuses.json`.
+- **Terminal corpus status (`docs/rust-core-linux.md`)**: `L0-TERMINAL-CORPUS-PLAN.md` and `scripts/record-terminal-corpus.py` referenced by `docs/rust-core-linux.md` do not exist in the repository. Terminal grid coverage is instead provided by `terminal::tests::terminal_corpus_renders_expected_grids` in `core/flotilla-rune-mvp/src/terminal/mod.rs`.
+
+## 2. Scripted Harness (`scripts/test-rune-headless.py`)
+
+A contributor can run the full scripted UI and lifecycle suite on Linux without a logged-in provider or personal session data:
+
+```bash
+cd core
+cargo build --locked -p flotilla-rune-mvp
+python3 ../scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
+```
+
+### Isolation & Cleanup
+
+- Creates a per-run temporary root via `tempfile.mkdtemp(prefix="flotilla-rune-test-")`.
+- Sets `HOME`, `XDG_RUNTIME_DIR`, `TMUX_TMPDIR`, `FLOTILLA_RUNE_DATA_DIR`, and a unique `FLOTILLA_RUNE_TMUX_SOCKET` per sub-profile so the user's real sessions and default tmux server are never touched.
+- Creates temporary Git repositories with staged, unstaged, and untracked files, plus scripted `codex` executables.
+- Installs a `SIGTERM` handler and `finally:` blocks that run `tmux -L <socket> kill-server` on every created socket; removes the temp directory on pass and retains logs/trees/scripts on failure.
+
+### Covered Flows & Shortcuts
+
+- **Lifecycle & State**: Create + real scripted agent launch (`$HOME/launched`), SQLite persistence, persisted reload + selection (`session-row-<id>`), screen-driven `Waiting for input` status update, explicit `reattach-session` (verifying launch count remains `1`), `restart-session`, `restart-fresh-session` (cancel + confirm), and `delete-session` (cancel + confirm, verifying SQLite and tmux cleanup).
+- **Terminal & Git**: Focusing `session-terminal`, typing input to the running agent, verifying `1200x800` layout resize propagates to tmux pane dimensions (`#{pane_width}x#{pane_height}`), and verifying `Staged`, `Unstaged`, and `Untracked` diff output.
+- **Keyboard Shortcuts**: `Ctrl+N` (open create form), `Ctrl+/` (focus search), `Escape` (clear search), and `Ctrl+W` (deselect session, including while `session-terminal` is focused).
+- **Failure Modes**: Missing `codex` executable, early agent exit (`status 7`), inaccessible `FLOTILLA_RUNE_DATA_DIR` (`0o500` parent), unavailable `tmux`, and non-Git working directory.
+
+## 3. Intermittent `tmux 3.4` Dead-Pane Exit Status Investigation
+
+### Symptom & Reproduction
+
+In `core/flotilla-core/src/runtime/tmux_tests.rs`, `real_tmux_session_wrap_goal_delivery_capture_and_dead_pane` intermittently failed on Ubuntu 24.04 (`arm64`, `tmux 3.4`) with:
+
+```text
+expected Some(Status { code: 42 }), got None; tmux probe: Ok(CommandOutput { exit_code: 0, stdout: "1  \n", stderr: "" })
+```
+
+Pure bash reproduction with `tmux 3.4` (`remain-on-exit on`, `sh -c "printf hi; read line; exit 42"` exited via `send-keys` `"quit"` + `Enter`) reproduced the exact `"1  \n"` state in both modes:
+- Non-daemon `-D` mode: **12 / 40** iterations still returned `dead=1 status= sig=` after 1.5 s.
+- Daemon `start-server` mode: **9 / 30** iterations still returned `dead=1 status= sig=` after 1.5 s.
+
+### Root Cause
+
+1. The child `sh` process has already exited and closed its PTY slave fd, so `tmux: server` receives PTY EOF and marks `pane_dead = 1`.
+2. Inspecting the process table and `/proc/<server_pid>/status` while `"1  \n"` persisted showed:
+   - Child `sh`: `STAT = Zs` (zombie, waiting to be reaped by `tmux: server`).
+   - `tmux: server`: `STAT = Ss`, `WCHAN = arm64_sys_ppoll`, `SigPnd = 0000000000000000`, `SigBlk = 0000000000000000`.
+3. `tmux: server` missed reaping the zombie child on `SIGCHLD`. Sending `kill -CHLD <server_pid>` immediately caused `tmux: server` to reap the child and report `dead=1 status=42 sig=`.
+4. **Core consequence**: `parse_tmux_pane_exit` in `core/flotilla-core/src/runtime/tmux.rs` returns `None` when `pane_dead == 1` but both `pane_dead_status` and `pane_dead_signal` are empty, so `tmux_dead_pane_exit` returns `None` even though the pane is dead. Recorded here as a reproducible `tmux 3.4` + `flotilla-core` limitation rather than masking it with retries.
+
+## 4. Real-Provider Acceptance Procedure & Recorded Result
+
+### Procedure (Isolated Profile, No Auto-Accept)
+
+1. Provision an isolated temp root, `TMUX_TMPDIR`, and dedicated `tmux -L <socket>` server (and `FLOTILLA_RUNE_DATA_DIR` when exercising Rune).
+2. Launch the real provider in a fresh temp Git repository so folder-trust prompts appear naturally; **never** send automatic `Down`/`Enter` keystrokes to accept trust or permission prompts.
+3. Verify:
+   - Provider CLI version (`claude --version`, etc.).
+   - Initial startup output and Linux trust prompt rendering (note: Claude Code on Linux preselects `"No, exit"`).
+   - Window/pane resize updates `#{pane_width}x#{pane_height}`.
+   - Detaching and reattaching preserves the live session without spawning a duplicate process.
+   - Full cleanup (`tmux -L <socket> kill-server` and temp directory removal) leaves no owned processes or sockets.
+
+### Recorded Result (2026-12-01, Ubuntu 24.04.5 LTS `aarch64`)
+
+- **Claude Code `2.1.333 (Claude Code)`**:
+  - Launched in isolated `tmux -L flotilla-real-*` with `TMUX_TMPDIR` inside `/tmp/flotilla-real-provider-*`.
+  - Observed the Linux folder trust prompt (`"Quick safety check: Is this a project you created or one you trust?"` with `"❯ No, exit"` preselected) without auto-accepting it.
+  - Resized window to `120x40`; `#{pane_width}x#{pane_height}` reported `120x40` and `has-session` confirmed the session remained alive for reattach.
+  - Cleanup killed the dedicated tmux server and removed the temporary directory cleanly.
+- **Note on `live_claude_create_hook_status_restart_resume_and_delete`**: Remains `#[ignore]` in `core/flotilla-core/tests/session_exit.rs` for manual opt-in (`FLOTILLA_LIVE_PROVIDER=1`) because it requires a logged-in `claude` account and sends trust-prompt keystrokes automatically.

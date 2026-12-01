@@ -634,3 +634,53 @@ fn live_claude_create_hook_status_restart_resume_and_delete() {
     assert!(!ev_file.exists(), "hook event file removed on delete");
     eprintln!("LIVE ok: agent session {agent_id}");
 }
+
+#[test]
+fn locked_delete_preserves_running_session_and_worktree() {
+    use flotilla_core::session::lifecycle::{CreateSessionInput, LifecycleEvent, SessionEngine, SessionRuntimeConfig};
+    let tmux = locate_executable("tmux".into(), None, None, vec![]).expect("tmux installed");
+    let short = &Uuid::new_v4().simple().to_string()[..8];
+    let mut sb = Sandbox { root: PathBuf::from(format!("/tmp/fx-ld-{short}")), tmux_exe: None, tmux_cfg: None };
+    fs::create_dir_all(&sb.root).unwrap();
+    let tmux_cfg = sb.tmux_config(tmux.clone(), &format!("locked-{}", &Uuid::new_v4().simple().to_string()[..8]));
+    let repo = sb.root.join("repo");
+    let worktrees = sb.root.join("worktrees");
+    let support = sb.root.join("sup");
+    fs::create_dir_all(&worktrees).unwrap();
+    fs::create_dir_all(&support).unwrap();
+    init_git_repo(&repo);
+    let script = sb.root.join("agent.sh");
+    fs::write(&script, "#!/bin/sh\nsleep 60\n").unwrap();
+    #[cfg(unix)] {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let db = sb.root.join("state.sqlite");
+    let mut cfg = SessionRuntimeConfig::memory_default(&support);
+    cfg.db_path = db.to_string_lossy().into_owned();
+    cfg.default_worktree_dir = worktrees.to_string_lossy().into_owned();
+    cfg.tmux = Some(tmux_cfg.clone());
+    cfg.tmux_executable = Some(tmux.clone());
+    cfg.settings.agent_overrides.paths.insert("codexCLI".into(), script.to_string_lossy().into_owned());
+    let mut engine = SessionEngine::open(cfg).unwrap();
+    let id = Uuid::new_v4().to_string();
+    let events = engine.create_session(CreateSessionInput { id: Some(id.clone()), title: "locked delete".into(), goal: "test".into(), agent: AgentKind::CodexCli, model: None, effort: None, project_id: None, working_directory: repo.to_string_lossy().into_owned(), use_new_worktree: true, branch_name: Some("locked-delete-test".into()), starting_mode: SessionMode::Act, auto_start: true });
+    assert!(events.iter().any(|e| matches!(e, LifecycleEvent::SessionStarted { tmux_session: Some(_), .. })), "{events:?}");
+    let worktree = PathBuf::from(&engine.session(&id).unwrap().worktree.as_ref().unwrap().worktree_path);
+    let session_name = tmux_session_name(id.clone());
+    assert!(worktree.exists());
+    assert!(tmux_list_sessions(tmux.clone(), tmux_cfg.clone()).contains(&session_name));
+    let lock = rusqlite::Connection::open(&db).unwrap();
+    lock.execute_batch("BEGIN IMMEDIATE;").unwrap();
+    let failed = engine.delete_session(&id, Some(true), Some(false));
+    assert!(failed.iter().any(|e| matches!(e, LifecycleEvent::OperationFailed { operation, .. } if operation == "delete_session")), "{failed:?}");
+    assert!(engine.session(&id).is_some(), "a failed durable delete must keep the session");
+    assert!(worktree.exists(), "a failed durable delete must keep the worktree");
+    assert!(tmux_list_sessions(tmux.clone(), tmux_cfg.clone()).contains(&session_name), "a failed durable delete must leave the agent running");
+    lock.execute_batch("ROLLBACK;").unwrap();
+    let count: i64 = lock.query_row("SELECT count(*) FROM session WHERE id = ?1", [&id], |row| row.get(0)).unwrap();
+    assert_eq!(count, 1);
+    let deleted = engine.delete_session(&id, Some(true), Some(false));
+    assert!(deleted.iter().any(|e| matches!(e, LifecycleEvent::SessionDeleted { .. })), "{deleted:?}");
+    assert!(!worktree.exists());
+}
