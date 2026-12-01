@@ -12,18 +12,21 @@ checks the two things a shared core cannot cover: the look and the terminal.
 |---|---|---|
 | Behavior (what is listed, in what order, which status, what a click does) | Identical | Decided once in the core, tested once there. Each UI only renders core state. |
 | Terminal output | Identical grid, known differences recorded | Recorded byte streams replayed into both emulators, grids compared cell by cell (L3) |
-| Look | Recognizably the same app: same tokens, layout, hierarchy and wording | Shared token file plus a side-by-side gallery reviewed by a person (L2, L5) |
-| Platform material | Deliberate stand-ins, decided once | Decision list below |
+| Look | Screen-by-screen identical: same structure, element sizes and positions, spacing, colors, wording and states | Per-screen specs, layout metrics in the shared token file, and a gallery that shows each pair side by side with a geometry report (L2, L4, L5) |
+| Platform material | Three fixed exceptions | Decision list below |
 
-Pixel identity is not a goal. SwiftUI draws Liquid Glass, SF Pro and native
-controls; GPUI draws its own and has none of them. Screenshots are compared
-by eye, never asserted in tests, per the project's UI test rule
-(`CLAUDE.md`): a styling assertion breaks on every intended change and
-catches nothing a glance would miss.
+The Mac is the reference design. Linux matches it screen by screen, with
+exactly three exceptions the platforms force: the font, the icons and
+glass (see *Platform stand-ins*). Nothing else is a stand-in; any other
+difference is a bug.
+
+Screenshots and geometry are compared in a review report, never asserted in
+tests, per the project's UI test rule (`CLAUDE.md`): a styling assertion
+breaks on every intended change.
 
 ## Ground rules
 
-Same as the M2 slices, plus two:
+Same as the M2 slices, plus three:
 
 1. **Lean.** Each concept exists once. No protocol with one implementation.
 2. **Pin behavior first.** Characterize what Swift does before porting it.
@@ -36,9 +39,12 @@ Same as the M2 slices, plus two:
    validation and polling live in the core. A GPUI view that needs a rule
    that only exists in Swift moves that rule first, and the Mac switches to
    it in the same phase. A rule written twice is a bug.
-7. **Behavior by test, look by eye.** GPUI tests (`VisualTestContext`:
+7. **Behavior by test, look by review.** GPUI tests (`VisualTestContext`:
    `simulate_keystrokes`, `debug_bounds`) cover shortcuts, focus and
-   multi-step flows only.
+   multi-step flows only. Look is checked in the gallery report.
+8. **The Mac is the reference.** Linux copies the Mac's screens; it does
+   not redesign them. A layout value used by a mirrored screen lives in the
+   token file and both apps read it, so changing it once changes both.
 
 ## Scope
 
@@ -68,30 +74,50 @@ command palette, review, settings beyond the agent paths needed to launch.
 
 ### Platform stand-ins
 
-Decided once here so no screen improvises:
+The only three places Linux differs from the Mac, decided with the user
+(2026-12-01):
 
-- **Glass** → flat tinted surface: `surface` / `surfaceElevated` tokens
-  plus the elevation token's shadow. No blur.
-- **SF Pro** → Inter for UI text, with the type scale from the token file;
-  the terminal keeps its Nerd Font stack (JetBrains Mono first), which is
-  available on Linux.
-- **SF Symbols** → a permissive icon set (Lucide, ISC) mapped by name from
-  the glyph names `present/status.rs` returns. The map is a table in the
-  token file; an unmapped name fails the build, not the screen.
-- **Provider logos** → the same image files exported from
-  `ProviderLogos.xcassets`.
-- **Menus, sheets, popovers** → GPUI's own, matching layout and wording.
-- **Accessibility** → none on Linux (accepted in M0).
+- **Glass** → the Mac keeps Liquid Glass. Linux draws the same shapes flat,
+  using the `surface` / `surfaceElevated` tokens; no blur and no glass
+  emulation.
+- **Font** → the Mac keeps SF Pro (Apple's license keeps it off other
+  platforms). Linux uses the closest open font, Inter, at the same sizes,
+  weights and tracking from the token file. Inter runs slightly wider than
+  SF, so labels that truncate on one side may not on the other; truncation
+  rules come from the spec, not from measured widths.
+- **Icons** → the Mac keeps SF Symbols (same license limit). Linux maps each
+  glyph name to the closest icon in a permissive set (Lucide, ISC; Phosphor,
+  MIT, where Lucide has no close match), at the same size and weight. The
+  map is a table in the token file; an unmapped name fails the build.
+
+Everything else matches the Mac, including what has no native GPUI
+equivalent: menus, sheets, popovers and toolbars are drawn to the Mac's
+layout and wording. Provider logos use the same image files exported from
+`ProviderLogos.xcassets`. Linux has no accessibility support (accepted in M0).
 
 ### Tokens: one file, two generated outputs
 
 `design/tokens.json` holds light and dark colors, the type scale, spacing,
 corner radii, elevation, motion durations, the terminal font stack and
-palette, and the icon map. A small generator (Rust, run by `make core`)
+palette, the icon map, and the **layout metrics** of every mirrored screen:
+sidebar width and row heights, toolbar and bar heights, card and badge
+sizes, paddings, icon sizes. Today many of these are literals inside SwiftUI
+views; L2 moves the ones the MVP screens use into the file, and the Mac reads
+them from there. A small generator (Rust, run by `make core`)
 writes `DesignSystem`'s Swift constants and `flotilla-gpui`'s theme. Neither
 generated file is edited by hand, so a token change cannot land on one side
 only. The Mac's look must not change when it switches to generated tokens:
 L2 checks that with before/after screenshots.
+
+### Per-screen specs
+
+Each mirrored screen gets a short spec in `docs/screens/`, written from the
+Mac: the element tree, which token sets each size, spacing, color and type
+role, every state (empty, loading, error, each status, hover, selected,
+focused, disabled), truncation and overflow, and keyboard behavior. Both
+implementations follow the spec; a change to a screen changes its spec, the
+Mac and Linux together. The spec is what a person working on one UI reads to
+know what the other UI must do.
 
 ### Fixtures: one fleet, both apps
 
@@ -125,6 +151,7 @@ package tests, and `make test`. It is committed and pushed to the branch.
 
 **L2: Tokens.**
 - `design/tokens.json`, the generator, and generated outputs for both apps.
+- Layout metrics of the MVP screens move from SwiftUI literals into the file.
 - Mac before/after screenshots of every fixture state, reviewed by a person:
   no visible change.
 
@@ -138,17 +165,25 @@ package tests, and `make test`. It is committed and pushed to the branch.
   harness runs in CI so a dependency bump that changes rendering shows up.
 
 **L4: The app.**
+- Specs in `docs/screens/` for the sidebar, session view, create-session
+  sheet, status badge and diff-stat badge, written from the Mac first.
 - Sidebar, session view with terminal, create-session sheet, status badges
-  and diff stats, all reading `Core` snapshots and events. Layout follows
-  the Mac's structure and spacing tokens.
+  and diff stats, all reading `Core` snapshots and events, built to the specs
+  and tokens.
 - GPUI behavior tests: create-session shortcut and focus, sidebar keyboard
   navigation, selection surviving a status change, terminal focus and resize.
 
 **L5: Gallery and exit.**
-- Gallery: launch each app on each fixture state, capture the window (the
-  Mac via `screencapture -l`, Linux from the VM's X11 display), and publish
-  one page with each pair side by side. Rerun after every UI change; a person
-  signs off on each pair, and differences are fixed or listed as intended.
+- Gallery: launch each app on each fixture state at the same window size,
+  capture the window (the Mac via `screencapture -l`, Linux from the VM's X11
+  display), and publish one page with each pair side by side and as an
+  overlay.
+- Geometry report on the same page: element frames by identifier from both
+  apps (the Mac's accessibility identifiers, GPUI's `debug_bounds`), listing
+  every element whose position or size differs by more than a couple of
+  pixels. It is a review aid, not a test.
+- Rerun after every UI change. A person signs off on each pair; any
+  difference outside the three stand-ins is fixed.
 - Supported matrix: distributions, architectures, tmux and git minimums,
   install format. Provider paths and versions recorded in `docs/providers/`.
 - Exit, as in rust-core.md: a clean-machine install and dogfood covers create,
@@ -156,6 +191,15 @@ package tests, and `make test`. It is committed and pushed to the branch.
   and error recovery, without touching the Mac's data. Includes Claude's
   Linux trust prompt, which preselects "No, exit"
   (`docs/providers/CHANGES.md`): the app shows it and never answers it.
+
+## Working on both UIs
+
+- A change to a mirrored screen updates its spec, the Mac and Linux in the
+  same change, with the gallery pair attached for review.
+- Changing a size, color or spacing means changing the token file; neither
+  app hard-codes a value a spec names.
+- A screen that exists only on the Mac (Kanban, Home and the rest until M5)
+  is free to change; it joins this process when Linux mirrors it.
 
 ## Bug ledger
 
@@ -171,10 +215,5 @@ status.
 
 ## Open questions
 
-- **Look:** this plan aims for "recognizably the same app". If the target is
-  closer to screen-by-screen identity, L4 needs a per-screen spec and more
-  gallery states.
-- **Icon set:** Lucide is the default. Phosphor (MIT) has more glyph
-  variants if the map runs short.
 - **Install format:** AppImage, deb or Flatpak. Decided in L5 from the
   supported matrix.
