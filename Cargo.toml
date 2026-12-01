@@ -1,3 +1,13 @@
 [workspace]
-members = ["flotilla-core", "flotilla-gpui"]
+members = ["flotilla-core", "flotilla-gpui", "flotilla-rune-mvp"]
 resolver = "2"
+
+[patch.crates-io]
+winit = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+sctk-adwaita = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+parley_engine = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+wgpu-hal = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+naga = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_windows = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_macos = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+accesskit_atspi_common = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }

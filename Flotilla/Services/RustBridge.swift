@@ -245,20 +245,20 @@ public final class RustFleetService: Sendable {
         isFailing: Bool
     ) -> (label: String, glyph: String, color: (r: UInt8, g: UInt8, b: UInt8), isBlocked: Bool) {
         if isFailing {
-            return ("Failing", "xmark.circle.fill", (r: 255, g: 76, b: 68), true)
+            return ("Failing", "xmark.octagon", (r: 255, g: 69, b: 59), true)
         }
 
         switch status {
         case .working:
-            return ("Working", "bolt.fill", (r: 255, g: 190, b: 76), false)
+            return ("Working", "gearshape.2", (r: 49, g: 199, b: 163), false)
         case .waitingForInput:
-            return ("Waiting", "hand.raised.fill", (r: 255, g: 159, b: 68), true)
+            return ("Waiting for Input", "exclamationmark.circle", (r: 255, g: 148, b: 0), true)
         case .readyForReview:
-            return ("Review", "checkmark.circle.fill", (r: 76, g: 196, b: 100), false)
+            return ("Ready for Review", "checkmark.circle", (r: 66, g: 184, b: 235), false)
         case .crashed:
-            return ("Crashed", "exclamationmark.octagon.fill", (r: 255, g: 118, b: 118), true)
+            return ("Crashed", "xmark.octagon", (r: 255, g: 69, b: 59), true)
         case nil:
-            return ("Starting", "ellipsis", (r: 142, g: 142, b: 147), false)
+            return ("Unstarted", "circle.dotted", (r: 255, g: 255, b: 255), false)
         }
     }
 
@@ -336,55 +336,60 @@ public final class RustStatusService: Sendable {
         case .working:
             return RustStatusPresentation(
                 label: "Working",
-                glyph: "bolt.fill",
-                color: (r: 255, g: 190, b: 76),
+                glyph: "gearshape.2",
+                color: (r: 49, g: 199, b: 163),
                 isWaiting: false
             )
 
         case .waitingForInput:
-            let waitLabel: String
+            let (label, glyph): (String, String)
             switch waitingReason {
             case .permission:
-                waitLabel = "Needs Permission"
+                label = "Needs Permission"
+                glyph = "lock.open"
             case .question:
-                waitLabel = "Needs Input"
+                label = "Needs Answer"
+                glyph = "questionmark.bubble"
             case .planApproval:
-                waitLabel = "Plan Review"
+                label = "Plan Ready"
+                glyph = "list.clipboard"
             case .ci:
-                waitLabel = "CI Failing"
+                label = "CI Failing"
+                glyph = "xmark.octagon"
             case nil:
-                waitLabel = "Waiting"
+                label = "Waiting for Input"
+                glyph = "exclamationmark.circle"
             }
 
             return RustStatusPresentation(
-                label: "Waiting",
-                glyph: "hand.raised.fill",
-                color: (r: 255, g: 159, b: 68),
+                label: label,
+                glyph: glyph,
+                color: (r: 255, g: 148, b: 0),
                 isWaiting: true,
-                waitingLabel: waitLabel
+                waitingLabel: label
             )
 
         case .readyForReview:
             return RustStatusPresentation(
                 label: "Ready for Review",
-                glyph: "checkmark.circle.fill",
-                color: (r: 76, g: 196, b: 100),
+                glyph: "checkmark.circle",
+                color: (r: 66, g: 184, b: 235),
                 isWaiting: false
             )
 
         case .crashed:
             return RustStatusPresentation(
                 label: "Crashed",
-                glyph: "exclamationmark.octagon.fill",
-                color: (r: 255, g: 118, b: 118),
+                glyph: "xmark.octagon",
+                color: (r: 255, g: 69, b: 59),
                 isWaiting: false
             )
 
         case nil:
             return RustStatusPresentation(
-                label: "Starting",
-                glyph: "ellipsis",
-                color: (r: 142, g: 142, b: 147),
+                label: "Unstarted",
+                glyph: "circle.dotted",
+                color: (r: 255, g: 255, b: 255),
                 isWaiting: false
             )
         }
@@ -467,55 +472,60 @@ extension RustStatusPresentation {
         case .working:
             return RustStatusPresentation(
                 label: "Working",
-                glyph: "bolt.fill",
-                color: (r: 255, g: 190, b: 76),
+                glyph: "gearshape.2",
+                color: (r: 49, g: 199, b: 163),
                 isWaiting: false
             )
 
         case .waitingForInput:
-            let waitLabel: String
+            let (label, glyph): (String, String)
             switch waitingReason {
             case .permission:
-                waitLabel = "Needs Permission"
+                label = "Needs Permission"
+                glyph = "lock.open"
             case .question:
-                waitLabel = "Needs Input"
+                label = "Needs Answer"
+                glyph = "questionmark.bubble"
             case .planApproval:
-                waitLabel = "Plan Review"
+                label = "Plan Ready"
+                glyph = "list.clipboard"
             case .ci:
-                waitLabel = "CI Failing"
+                label = "CI Failing"
+                glyph = "xmark.octagon"
             case nil:
-                waitLabel = "Waiting"
+                label = "Waiting for Input"
+                glyph = "exclamationmark.circle"
             }
 
             return RustStatusPresentation(
-                label: "Waiting",
-                glyph: "hand.raised.fill",
-                color: (r: 255, g: 159, b: 68),
+                label: label,
+                glyph: glyph,
+                color: (r: 255, g: 148, b: 0),
                 isWaiting: true,
-                waitingLabel: waitLabel
+                waitingLabel: label
             )
 
         case .readyForReview:
             return RustStatusPresentation(
                 label: "Ready for Review",
-                glyph: "checkmark.circle.fill",
-                color: (r: 76, g: 196, b: 100),
+                glyph: "checkmark.circle",
+                color: (r: 66, g: 184, b: 235),
                 isWaiting: false
             )
 
         case .crashed:
             return RustStatusPresentation(
                 label: "Crashed",
-                glyph: "exclamationmark.octagon.fill",
-                color: (r: 255, g: 118, b: 118),
+                glyph: "xmark.octagon",
+                color: (r: 255, g: 69, b: 59),
                 isWaiting: false
             )
 
         case nil:
             return RustStatusPresentation(
-                label: "Starting",
-                glyph: "ellipsis",
-                color: (r: 142, g: 142, b: 147),
+                label: "Unstarted",
+                glyph: "circle.dotted",
+                color: (r: 255, g: 255, b: 255),
                 isWaiting: false
             )
         }

@@ -322,6 +322,7 @@ mod tests {
                     SessionWaitingReason::Permission => "permission",
                     SessionWaitingReason::Question => "question",
                     SessionWaitingReason::PlanApproval => "planApproval",
+                    SessionWaitingReason::Ci => "ci",
                 });
                 assert_eq!(got_reason, want_reason, "{file} ({kind:?})");
                 checked += 1;

@@ -34,6 +34,7 @@ extension FlotillaCore.SessionWaitingReason {
         case .permission: return .permission
         case .question: return .question
         case .planApproval: return .planApproval
+        case .ci: return .ci
         }
     }
 }
@@ -44,7 +45,7 @@ extension SessionKit.SessionWaitingReason {
         case .permission: return .permission
         case .question: return .question
         case .planApproval: return .planApproval
-        case .ci: return .permission  // Map .ci to .permission as fallback
+        case .ci: return .ci
         }
     }
 }

@@ -18,6 +18,7 @@ pub enum SessionWaitingReason {
     Permission,
     Question,
     PlanApproval,
+    Ci,
 }
 
 /// Mirrors `SessionKit.AgentKind`.

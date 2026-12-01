@@ -6,8 +6,7 @@
 /// - Optional pulse animation on waiting (2.5s, respects reduce-motion)
 /// - Sub-label for waiting reason (permission/question/plan approval)
 
-use gpui::{prelude::*, Div, Text};
-use std::time::{Duration, SystemTime};
+use serde::{Deserialize, Serialize};
 
 /// Waiting reason sub-label.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -86,8 +85,7 @@ impl StatusBadge {
     /// Render: dot + label, with optional pulse animation.
     pub fn render(&self) -> impl IntoElement {
         let (r, g, b) = self.status.rgb();
-        let color = gpui::Rgba::new((r * 255.0) as u8 as f32 / 255.0, (g * 255.0) as u8 as f32 / 255.0, (b * 255.0 as f32 / 255.0, 1.0) as u8,
-        );
+        let color = Rgba::new(r, g, b, 1.0);
 
         div()
             .flex()
@@ -107,7 +105,7 @@ impl StatusBadge {
             )
     }
 
-    fn render_static_dot(&self, color: gpui::Rgba) -> impl IntoElement {
+    fn render_static_dot(&self, color: Rgba) -> impl IntoElement {
         div()
             .w(px(8.0))
             .h(px(8.0))
@@ -115,7 +113,7 @@ impl StatusBadge {
             .bg(color)
     }
 
-    fn render_pulsing_dot(&self, color: gpui::Rgba) -> impl IntoElement {
+    fn render_pulsing_dot(&self, color: Rgba) -> impl IntoElement {
         // Pulse animation: 2.5s cycle (opacity 1.0 → 0.5 → 1.0)
         // In a full GPUI implementation, this would use gpui::Animation.
         // For now, we render the base dot with a placeholder for animation.

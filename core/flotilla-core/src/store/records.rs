@@ -45,6 +45,7 @@ fn parse_waiting_reason(s: &str) -> Option<SessionWaitingReason> {
         "permission" => Some(SessionWaitingReason::Permission),
         "question" => Some(SessionWaitingReason::Question),
         "planApproval" => Some(SessionWaitingReason::PlanApproval),
+        "ci" => Some(SessionWaitingReason::Ci),
         _ => None,
     }
 }
@@ -54,6 +55,7 @@ fn waiting_reason_str(r: SessionWaitingReason) -> &'static str {
         SessionWaitingReason::Permission => "permission",
         SessionWaitingReason::Question => "question",
         SessionWaitingReason::PlanApproval => "planApproval",
+        SessionWaitingReason::Ci => "ci",
     }
 }
 

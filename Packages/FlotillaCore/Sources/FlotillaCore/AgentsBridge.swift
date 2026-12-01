@@ -694,6 +694,7 @@ extension SessionKit.SessionWaitingReason {
         case .permission: self = .permission
         case .question: self = .question
         case .planApproval: self = .planApproval
+        case .ci: self = .ci
         }
     }
 }
@@ -704,7 +705,7 @@ extension FlotillaCore.SessionWaitingReason {
         case .permission: self = .permission
         case .question: self = .question
         case .planApproval: self = .planApproval
-        case .ci: self = .permission  // Map .ci to .permission as fallback since generated Rust doesn't have .ci
+        case .ci: self = .ci
         }
     }
 }

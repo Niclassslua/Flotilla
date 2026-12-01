@@ -112,7 +112,7 @@ public enum CoreStoreBridge {
                 case .permission: return .permission
                 case .question: return .question
                 case .planApproval: return .planApproval
-                case .ci: return .permission  // Map .ci to .permission as fallback since generated Rust doesn't have .ci
+                case .ci: return .ci
                 }
             },
             statusChangedAtUnixMs: session.statusChangedAt.map(millis),
@@ -205,6 +205,7 @@ public enum CoreStoreBridge {
                 case .permission: return .permission
                 case .question: return .question
                 case .planApproval: return .planApproval
+                case .ci: return .ci
                 }
             },
             statusChangedAt: record.statusChangedAtUnixMs.map(date(fromMillis:)),

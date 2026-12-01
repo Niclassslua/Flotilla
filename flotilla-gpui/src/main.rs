@@ -21,7 +21,7 @@ use serde_json::json;
 
 use state::AppState;
 use views::{SessionDisplayData, ProjectDisplayData, SessionStatusColor};
-use flotilla_core::present::fleet::{SessionRef, ProjectRef, FleetPresentation, search_fleet};
+use flotilla_core::present::fleet::{SessionRef, FleetPresentation};
 use flotilla_core::present::status::SessionStatus;
 
 /// Minimal theme tokens for Flotilla dark mode.
@@ -187,29 +187,27 @@ fn extract_agent_from_title(title: &str) -> String {
 
 /// Root view: sidebar + session view layout.
 pub struct RootView {
-    app_state: Model<AppState>,
+    app_state: AppState,
 }
 
-impl Render for RootView {
-    fn render(&mut self, _cx: &mut ViewContext<Self>) -> impl IntoElement {
-        let theme = ThemeTokens::default();
+impl RootView {
+    fn new(app_state: AppState) -> Self {
+        Self { app_state }
+    }
 
+    /// Render: sidebar + session view layout.
+    pub fn render(&self) -> impl IntoElement {
         div()
             .flex()
             .w_full()
             .h_full()
-            .bg(gpui::Rgba::new(theme.surface_dark.0 as f32 / 255.0, theme.surface_dark.1 as f32 / 255.0, theme.surface_dark.2 as f32 / 255.0, 1.0))
             .child(
                 div()
                     .w(px(300.0))
                     .h_full()
-                    .bg(gpui::Rgba::new(theme.surface_elevated.0 as f32 / 255.0, theme.surface_elevated.1 as f32 / 255.0, theme.surface_elevated.2 as f32 / 255.0, 1.0))
-                    .border_r_1()
-                    .border_color(gpui::Rgba::new(theme.divider.0 as f32 / 255.0, theme.divider.1 as f32 / 255.0, theme.divider.2 as f32 / 255.0, 1.0))
                     .child(
                         div()
-                            .p_4()
-                            .text_color(gpui::Rgba::new(theme.text_primary.0 as f32 / 255.0, theme.text_primary.1 as f32 / 255.0, theme.text_primary.2 as f32 / 255.0, 1.0))
+                            .p(px(12.0))
                             .child("Sessions")
                     )
             )
@@ -217,11 +215,9 @@ impl Render for RootView {
                 div()
                     .flex_1()
                     .h_full()
-                    .bg(gpui::Rgba::new(theme.surface_dark.0 as f32 / 255.0, theme.surface_dark.1 as f32 / 255.0, theme.surface_dark.2 as f32 / 255.0, 1.0))
                     .child(
                         div()
-                            .p_4()
-                            .text_color(gpui::Rgba::new(theme.text_secondary.0 as f32 / 255.0, theme.text_secondary.1 as f32 / 255.0, theme.text_secondary.2 as f32 / 255.0, 1.0))
+                            .p(px(12.0))
                             .child("Select a session")
                     )
             )
@@ -234,7 +230,6 @@ fn main() {
         let (projects, sessions, fleet, fixture_name, load_error) = load_fixture();
 
         let initial_state = AppState::new(projects, sessions, fleet);
-        let app_state = cx.new_model(|_| initial_state);
 
         // Build window title with fixture name and error indicator if present.
         let window_title = if let Some(err) = &load_error {
@@ -245,11 +240,11 @@ fn main() {
 
         cx.open_window(
             Default::default(),
-            |cx| {
-                let root = cx.new_view(|_| RootView {
-                    app_state: app_state.clone(),
-                });
-                root
+            {
+                let initial_state = initial_state.clone();
+                move |_cx| {
+                    RootView::new(initial_state.clone()).render()
+                }
             },
         )
         .expect("Failed to open window");

@@ -68,6 +68,7 @@ pub fn reason_raw(r: SessionWaitingReason) -> &'static str {
         SessionWaitingReason::Permission => "permission",
         SessionWaitingReason::Question => "question",
         SessionWaitingReason::PlanApproval => "planApproval",
+        SessionWaitingReason::Ci => "ci",
     }
 }
 
