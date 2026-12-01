@@ -1,0 +1,10 @@
+/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/compression_core-a7e5a71d2fed0ae2.d: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/libcompression_core-a7e5a71d2fed0ae2.rlib: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/Users/niclasfrey/Documents/Projects/SwiftUi/Flotilla/target/release/deps/libcompression_core-a7e5a71d2fed0ae2.rmeta: /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs /Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs
+
+/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/lib.rs:
+/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/level.rs:
+/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/unshared.rs:
+/Users/niclasfrey/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/compression-core-0.4.34/src/util.rs:
