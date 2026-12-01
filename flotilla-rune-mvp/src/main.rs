@@ -8,9 +8,16 @@ mod api;
 use rune::{AppSpec, Cx, El};
 use views::MainView;
 
-#[derive(Default)]
 struct AppState {
     main_view: MainView,
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self {
+            main_view: MainView::with_mock_data(),
+        }
+    }
 }
 
 fn view(state: &AppState, _: &mut Cx<AppState>) -> El {
