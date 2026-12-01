@@ -146,6 +146,7 @@ enum CompanionSnapshotBuilder {
         case .permission: "Permission prompt"
         case .question: "Question"
         case .planApproval: "Plan approval"
+        case .ci: "CI Failing"
         case nil: "Waiting for input"
         }
         return [PendingInteraction(
@@ -164,6 +165,7 @@ enum CompanionSnapshotBuilder {
         case .permission: 1
         case .question: 2
         case .planApproval: 3
+        case .ci: 4
         case nil: 0
         }
         bytes[15] ^= 0xA5 ^ reason

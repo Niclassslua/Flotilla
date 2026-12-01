@@ -7,7 +7,26 @@ import SettingsKit
 
 extension SessionStatusMachine {
     /// Legality decided by the Rust core (docs/rust-core.md, M1).
-    static let rustCore = SessionStatusMachine.core
+    static let rustCore = SessionStatusMachine { from, to in
+        // Convert SessionKit types to FlotillaCore types for the Rust call
+        let ffiFfrom: FlotillaCore.SessionStatus? = from.map { s in
+            switch s {
+            case .working: return .working
+            case .waitingForInput: return .waitingForInput
+            case .readyForReview: return .readyForReview
+            case .crashed: return .crashed
+            }
+        }
+        let ffiTo: FlotillaCore.SessionStatus = {
+            switch to {
+            case .working: return .working
+            case .waitingForInput: return .waitingForInput
+            case .readyForReview: return .readyForReview
+            case .crashed: return .crashed
+            }
+        }()
+        return FlotillaCore.canTransition(from: ffiFfrom, to: ffiTo)
+    }
 }
 
 import TranscriptKit

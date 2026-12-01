@@ -593,3 +593,118 @@ public enum CoreOpenCodeSubscription: String, Sendable, Equatable {
         }
     }
 }
+
+// MARK: - FFI Enum Conversions
+
+extension SessionKit.AgentKind {
+    init(_ ffi: FlotillaCore.AgentKind) {
+        switch ffi {
+        case .claudeCode: self = .claudeCode
+        case .codexCli: self = .codexCLI
+        case .openCode: self = .openCode
+        case .antigravity: self = .antigravity
+        case .cursorAgent: self = .cursorAgent
+        }
+    }
+}
+
+extension FlotillaCore.AgentKind {
+    init(_ swift: SessionKit.AgentKind) {
+        switch swift {
+        case .claudeCode: self = .claudeCode
+        case .codexCLI: self = .codexCli
+        case .openCode: self = .openCode
+        case .antigravity: self = .antigravity
+        case .cursorAgent: self = .cursorAgent
+        }
+    }
+}
+
+extension SessionKit.AgentEffort {
+    init(_ ffi: FlotillaCore.AgentEffort) {
+        switch ffi {
+        case .minimal: self = .minimal
+        case .low: self = .low
+        case .medium: self = .medium
+        case .high: self = .high
+        case .xhigh: self = .xhigh
+        case .max: self = .max
+        case .ultra: self = .ultra
+        }
+    }
+}
+
+extension FlotillaCore.AgentEffort {
+    init(_ swift: SessionKit.AgentEffort) {
+        switch swift {
+        case .minimal: self = .minimal
+        case .low: self = .low
+        case .medium: self = .medium
+        case .high: self = .high
+        case .xhigh: self = .xhigh
+        case .max: self = .max
+        case .ultra: self = .ultra
+        }
+    }
+}
+
+extension SessionKit.SessionMode {
+    init(_ ffi: FlotillaCore.SessionMode) {
+        switch ffi {
+        case .act: self = .act
+        case .plan: self = .plan
+        }
+    }
+}
+
+extension FlotillaCore.SessionMode {
+    init(_ swift: SessionKit.SessionMode) {
+        switch swift {
+        case .act: self = .act
+        case .plan: self = .plan
+        }
+    }
+}
+
+extension SessionKit.SessionStatus {
+    init(_ ffi: FlotillaCore.SessionStatus) {
+        switch ffi {
+        case .working: self = .working
+        case .waitingForInput: self = .waitingForInput
+        case .readyForReview: self = .readyForReview
+        case .crashed: self = .crashed
+        }
+    }
+}
+
+extension FlotillaCore.SessionStatus {
+    init(_ swift: SessionKit.SessionStatus) {
+        switch swift {
+        case .working: self = .working
+        case .waitingForInput: self = .waitingForInput
+        case .readyForReview: self = .readyForReview
+        case .crashed: self = .crashed
+        }
+    }
+}
+
+extension SessionKit.SessionWaitingReason {
+    init(_ ffi: FlotillaCore.SessionWaitingReason) {
+        switch ffi {
+        case .permission: self = .permission
+        case .question: self = .question
+        case .planApproval: self = .planApproval
+        }
+    }
+}
+
+extension FlotillaCore.SessionWaitingReason {
+    init(_ swift: SessionKit.SessionWaitingReason) {
+        switch swift {
+        case .permission: self = .permission
+        case .question: self = .question
+        case .planApproval: self = .planApproval
+        case .ci: self = .permission  // Map .ci to .permission as fallback since generated Rust doesn't have .ci
+        }
+    }
+}

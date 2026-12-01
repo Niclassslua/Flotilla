@@ -29,6 +29,7 @@ public enum StatusPresentation {
             case .permission: return "Needs Permission"
             case .question: return "Needs Answer"
             case .planApproval: return "Plan Ready"
+            case .ci: return "CI Failing"
             case nil: return "Waiting for Input"
             }
         case .readyForReview: return "Ready for Review"
@@ -48,6 +49,7 @@ public enum StatusPresentation {
             case .permission: return "lock.open"
             case .question: return "questionmark.bubble"
             case .planApproval: return "list.clipboard"
+            case .ci: return "xmark.octagon"
             case nil: return "exclamationmark.circle"
             }
         case .readyForReview: return "checkmark.circle"
