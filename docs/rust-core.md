@@ -204,6 +204,8 @@ Progress (2026-12-01):
 
 ### M3 — Linux MVP (parallel with M4)
 
+Planned in [rust-core-linux.md](rust-core-linux.md): the UIs draw and the core decides. MVP view logic and design tokens move first (the Mac switches too), then terminal grid parity, the app, and a side-by-side gallery reviewed by eye.
+
 - Start after the M2 contracts and runtime exist; M3 and M4 may then proceed in parallel against a versioned shared interface.
 - GPUI app: sidebar (projects, sessions), create session, terminal, status badges, diff stats.
 - Out of scope for MVP: Kanban, Home, CI, handoff, companion, file browser, command palette.
