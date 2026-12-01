@@ -10,6 +10,7 @@
 /// status indicators, and collapse state persistence.
 
 use gpui::prelude::*;
+use gpui::{div, px, Text};
 use std::collections::HashSet;
 use std::fs;
 use std::path::PathBuf;
@@ -300,7 +301,7 @@ impl Sidebar {
             .flex_col()
             .h_full()
             .w(px(SIDEBAR_WIDTH))
-            .bg(gpui::rgb(0x12, 0x12, 0x16)) // sidebar color
+            .bg(gpui::rgb(0x121216)) // sidebar color
             .p(px(8.0))
             .gap(px(8.0))
             .child(self.render_search_bar())
@@ -315,21 +316,21 @@ impl Sidebar {
             .h(px(32.0))
             .p_x(px(8.0))
             .rounded(px(6.0))
-            .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+            .bg(gpui::rgb(0x1e1e23))
             .border(px(1.0))
-            .border_color(gpui::rgb(0x50, 0x50, 0x52).opacity(0.3))
+            .border_color(gpui::rgb(0x505052).opacity(0.3))
             .border_color_if(
                 self.state.search_focused,
-                gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                gpui::rgb(0x4dd0e1), // teal focus ring
             )
             .accessible(|a| {
                 a.label("Search sessions")
-                    .role(gpui::AccessibilityRole::SearchBox)
+                    .role(gpui::Role::SearchBox)
             })
             .child(
                 Text::new("🔍")
                     .size(px(12.0))
-                    .color(gpui::rgb(0x99, 0x99, 0x99))
+                    .color(gpui::rgb(0x999999))
                     .margin_r(px(6.0)),
             )
     }
@@ -369,7 +370,7 @@ impl Sidebar {
                     .h(px(28.0))
                     .p_x(px(6.0))
                     .rounded(px(4.0))
-                    .hover(|s| s.bg(gpui::rgb(0x22, 0x22, 0x28)))
+                    .hover(|s| s.bg(gpui::rgb(0x222228)))
                     .accessible(|a| {
                         a.label(format!(
                             "Project: {}. {} sessions. {} to {}.",
@@ -378,7 +379,7 @@ impl Sidebar {
                             if is_collapsed { "Space or Right" } else { "Left" },
                             if is_collapsed { "expand" } else { "collapse" }
                         ))
-                        .role(gpui::AccessibilityRole::Button)
+                        .role(gpui::Role::Button)
                     })
                     .child(
                         div()
@@ -388,19 +389,19 @@ impl Sidebar {
                             .child(
                                 Text::new(if is_collapsed { "▶" } else { "▼" })
                                     .size(px(10.0))
-                                    .color(gpui::rgb(0x99, 0x99, 0x99)),
+                                    .color(gpui::rgb(0x999999)),
                             )
                             .child(
                                 Text::new(&proj.name)
                                     .size(px(12.0))
                                     .weight(gpui::FontWeight::Semibold)
-                                    .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                                    .color(gpui::rgb(0xffffff)),
                             ),
                     )
                     .child(
                         Text::new(format!("({})", proj.session_count))
                             .size(px(10.0))
-                            .color(gpui::rgb(0x99, 0x99, 0x99)),
+                            .color(gpui::rgb(0x999999)),
                     ),
             )
             .child_if(!is_collapsed, {
@@ -416,7 +417,7 @@ impl Sidebar {
     fn render_session_row(&self, session: &SessionDisplayData) -> impl IntoElement {
         let is_selected = Some(session.id) == self.state.selected_session_id;
         let (r, g, b) = session.status_color.rgb();
-        let status_color = gpui::rgb(r, g, b);
+        let status_color = gpui::Rgba::new(r as f32 / 255.0, g as f32 / 255.0, b as f32 / 255.0, 1.0);
 
         // Semantic status description for screen readers.
         let status_text = match &session.status_color {
@@ -434,16 +435,16 @@ impl Sidebar {
             .h(px(24.0))
             .p_x(px(6.0))
             .rounded(px(4.0))
-            .bg_if(is_selected, gpui::rgb(0x2E, 0x2E, 0x36))
+            .bg_if(is_selected, gpui::rgb(0x2e2e36))
             .border_if(is_selected, px(1.0))
-            .border_color_if(is_selected, gpui::rgb(0x4D, 0xD0, 0xE1)) // teal focus ring
-            .hover(|s| s.bg(gpui::rgb(0x22, 0x22, 0x28)))
+            .border_color_if(is_selected, gpui::rgb(0x4dd0e1)) // teal focus ring
+            .hover(|s| s.bg(gpui::rgb(0x222228)))
             .accessible(|a| {
                 a.label(format!(
                     "Session: {}. {}. {} · {} ago. Press Enter to select.",
                     session.title, status_text, session.agent_provider, session.last_active_relative
                 ))
-                .role(gpui::AccessibilityRole::Button)
+                .role(gpui::Role::Button)
             })
             .child(
                 div()
@@ -461,7 +462,7 @@ impl Sidebar {
                     .child(
                         Text::new(&session.title)
                             .size(px(11.0))
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF))
+                            .color(gpui::rgb(0xffffff))
                             .line_height(px(14.0)),
                     )
                     .child(
@@ -471,7 +472,7 @@ impl Sidebar {
                             &session.last_active_relative
                         ))
                         .size(px(9.0))
-                        .color(gpui::rgb(0x99, 0x99, 0x99)),
+                        .color(gpui::rgb(0x999999)),
                     ),
             )
     }
@@ -483,13 +484,13 @@ impl Sidebar {
             .justify_center()
             .h(px(36.0))
             .rounded(px(6.0))
-            .bg(gpui::rgb(0xFF, 0x98, 0x00)) // ocean accent
-            .hover(|s| s.bg(gpui::rgb(0xFF, 0xA8, 0x20)))
+            .bg(gpui::rgb(0xff9800)) // ocean accent
+            .hover(|s| s.bg(gpui::rgb(0xffa820)))
             .child(
                 Text::new("+ New Session")
                     .size(px(12.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                    .color(gpui::rgb(0xffffff)),
             )
     }
 }

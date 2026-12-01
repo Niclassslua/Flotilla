@@ -22,7 +22,7 @@ extension TranscriptKit.CanonicalEntry {
         case let .image(mimeType, base64, filename, timestamp):
             self = .image(mimeType: mimeType, base64: base64, filename: filename, timestamp: timestamp)
         case let .handoffMarker(from, to, reason, timestamp):
-            self = .handoffMarker(from: SessionKit.AgentKind(from), to: SessionKit.AgentKind(to), reason: reason, timestamp: timestamp)
+            self = .handoffMarker(from: from.swift, to: to.swift, reason: reason, timestamp: timestamp)
         case let .systemNote(text, timestamp):
             self = .systemNote(text: text, timestamp: timestamp)
         }
@@ -43,7 +43,7 @@ extension FlotillaCore.CanonicalEntry {
         case let .image(mimeType, base64, filename, timestamp):
             self = .image(mimeType: mimeType, base64: base64, filename: filename, timestamp: timestamp)
         case let .handoffMarker(from, to, reason, timestamp):
-            self = .handoffMarker(from: FlotillaCore.AgentKind(from), to: FlotillaCore.AgentKind(to), reason: reason, timestamp: timestamp)
+            self = .handoffMarker(from: from.ffi, to: to.ffi, reason: reason, timestamp: timestamp)
         case let .systemNote(text, timestamp):
             self = .systemNote(text: text, timestamp: timestamp)
         }

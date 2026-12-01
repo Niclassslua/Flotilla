@@ -9,6 +9,7 @@
 /// Integrates with core to validate and create sessions.
 
 use gpui::prelude::*;
+use gpui::{div, px, Text};
 use uuid::Uuid;
 use serde::{Deserialize, Serialize};
 
@@ -214,7 +215,7 @@ impl CreateSessionView {
         div()
             .absolute()
             .inset(px(0.0))
-            .bg(gpui::rgb(0, 0, 0).opacity(0.5))
+            .bg(gpui::Rgba::new(0 as f32 / 255.0, 0 as f32 / 255.0, 0 as f32 / 255.0, 1.0).opacity(0.5))
             .flex()
             .items_center()
             .justify_center()
@@ -227,9 +228,9 @@ impl CreateSessionView {
         div()
             .w(px(MODAL_WIDTH))
             .rounded(px(10.0))
-            .bg(gpui::rgb(0x16, 0x16, 0x1A))
+            .bg(gpui::rgb(0x16161a))
             .border(px(1.0))
-            .border_color(gpui::rgb(0x50, 0x50, 0x52).opacity(0.3))
+            .border_color(gpui::rgb(0x505052).opacity(0.3))
             .shadow(
                 gpui::hsla(0.0, 0.0, 0.0, 0.5),
                 gpui::Point::new(0.0, 10.0),
@@ -254,7 +255,7 @@ impl CreateSessionView {
         Text::new("New Session")
             .size(px(16.0))
             .weight(gpui::FontWeight::Semibold)
-            .color(gpui::rgb(0xFF, 0xFF, 0xFF))
+            .color(gpui::rgb(0xffffff))
     }
 
     fn render_title_field(&self) -> impl IntoElement {
@@ -267,43 +268,43 @@ impl CreateSessionView {
                 Text::new("Title *")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         self.form.title_error.is_some(),
-                        gpui::rgb(0xEF, 0x53, 0x50).opacity(0.5),
+                        gpui::rgb(0xef5350).opacity(0.5),
                     )
                     .border_color_if(
                         self.form.title_error.is_none() && !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p_x(px(8.0))
                     .flex()
                     .items_center()
                     .accessible(|a| {
                         a.label("Session title. Required field.")
-                            .role(gpui::AccessibilityRole::TextBox)
+                            .role(gpui::Role::TextBox)
                     })
                     .child(
                         Text::new(&self.form.title)
                             .size(px(12.0))
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                            .color(gpui::rgb(0xffffff)),
                     ),
             )
             .child_if(self.form.title_error.is_some(), {
                 Text::new(self.form.title_error.as_ref().unwrap())
                     .size(px(10.0))
-                    .color(gpui::rgb(0xEF, 0x53, 0x50))
+                    .color(gpui::rgb(0xef5350))
             })
     }
 
@@ -317,31 +318,31 @@ impl CreateSessionView {
                 Text::new("Goal")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(60.0))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p(px(8.0))
                     .accessible(|a| {
                         a.label("Session goal. Optional field.")
-                            .role(gpui::AccessibilityRole::TextBox)
+                            .role(gpui::Role::TextBox)
                     })
                     .child(
                         Text::new(&self.form.goal)
                             .size(px(12.0))
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                            .color(gpui::rgb(0xffffff)),
                     ),
             )
     }
@@ -356,28 +357,28 @@ impl CreateSessionView {
                 Text::new("Project (Optional)")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p_x(px(8.0))
                     .flex()
                     .items_center()
                     .accessible(|a| {
                         a.label("Project selection. Optional.")
-                            .role(gpui::AccessibilityRole::ComboBox)
+                            .role(gpui::Role::ComboBox)
                     })
                     .child(
                         Text::new(
@@ -389,7 +390,7 @@ impl CreateSessionView {
                                 .unwrap_or_else(|| "– None –".to_string()),
                         )
                         .size(px(12.0))
-                        .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                        .color(gpui::rgb(0xffffff)),
                     ),
             )
     }
@@ -404,33 +405,33 @@ impl CreateSessionView {
                 Text::new("Agent")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p_x(px(8.0))
                     .flex()
                     .items_center()
                     .accessible(|a| {
                         a.label(format!("Agent selection. Currently selected: {}", self.form.agent))
-                            .role(gpui::AccessibilityRole::ComboBox)
+                            .role(gpui::Role::ComboBox)
                     })
                     .child(
                         Text::new(&self.form.agent)
                             .size(px(12.0))
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                            .color(gpui::rgb(0xffffff)),
                     ),
             )
     }
@@ -445,33 +446,33 @@ impl CreateSessionView {
                 Text::new("Model (Optional)")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p_x(px(8.0))
                     .flex()
                     .items_center()
                     .accessible(|a| {
                         a.label("Model selection. Optional.")
-                            .role(gpui::AccessibilityRole::ComboBox)
+                            .role(gpui::Role::ComboBox)
                     })
                     .child(
                         Text::new(self.form.model.as_ref().unwrap_or(&"–".to_string()))
                             .size(px(12.0))
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                            .color(gpui::rgb(0xffffff)),
                     ),
             )
     }
@@ -486,21 +487,21 @@ impl CreateSessionView {
                 Text::new("Effort")
                     .size(px(11.0))
                     .weight(gpui::FontWeight::Semibold)
-                    .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                    .color(gpui::rgb(0xcccccc)),
             )
             .child(
                 div()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border(px(1.0))
                     .border_color_if(
                         !is_focused,
-                        gpui::rgb(0x50, 0x50, 0x52).opacity(0.3),
+                        gpui::rgb(0x505052).opacity(0.3),
                     )
                     .border_color_if(
                         is_focused,
-                        gpui::rgb(0x4D, 0xD0, 0xE1), // teal focus ring
+                        gpui::rgb(0x4dd0e1), // teal focus ring
                     )
                     .p_x(px(8.0))
                     .flex()
@@ -510,14 +511,14 @@ impl CreateSessionView {
                             "Effort level selection. Currently selected: {}",
                             self.form.effort.as_ref().map(|e| e.as_str()).unwrap_or("medium")
                         ))
-                        .role(gpui::AccessibilityRole::ComboBox)
+                        .role(gpui::Role::ComboBox)
                     })
                     .child(
                         Text::new(
                             self.form.effort.as_ref().map(|e| e.as_str()).unwrap_or("medium"),
                         )
                         .size(px(12.0))
-                        .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                        .color(gpui::rgb(0xffffff)),
                     ),
             )
     }
@@ -535,22 +536,22 @@ impl CreateSessionView {
                     .flex_1()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0x1E, 0x1E, 0x23))
+                    .bg(gpui::rgb(0x1e1e23))
                     .border_if(cancel_focused, px(1.0))
-                    .border_color_if(cancel_focused, gpui::rgb(0x4D, 0xD0, 0xE1)) // teal focus ring
-                    .hover(|s| s.bg(gpui::rgb(0x22, 0x22, 0x28)))
+                    .border_color_if(cancel_focused, gpui::rgb(0x4dd0e1)) // teal focus ring
+                    .hover(|s| s.bg(gpui::rgb(0x222228)))
                     .flex()
                     .items_center()
                     .justify_center()
                     .accessible(|a| {
                         a.label("Cancel button. Press Escape or click to dismiss without creating.")
-                            .role(gpui::AccessibilityRole::Button)
+                            .role(gpui::Role::Button)
                     })
                     .child(
                         Text::new("Cancel")
                             .size(px(12.0))
                             .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0xCC, 0xCC, 0xCC)),
+                            .color(gpui::rgb(0xcccccc)),
                     ),
             )
             .child(
@@ -558,10 +559,10 @@ impl CreateSessionView {
                     .flex_1()
                     .h(px(FIELD_HEIGHT))
                     .rounded(px(6.0))
-                    .bg(gpui::rgb(0xFF, 0x98, 0x00)) // ocean accent
+                    .bg(gpui::rgb(0xff9800)) // ocean accent
                     .border_if(create_focused, px(1.0))
-                    .border_color_if(create_focused, gpui::rgb(0xFF, 0xD0, 0x80)) // lighter teal for contrast
-                    .hover(|s| s.bg(gpui::rgb(0xFF, 0xA8, 0x20)))
+                    .border_color_if(create_focused, gpui::rgb(0xffd080)) // lighter teal for contrast
+                    .hover(|s| s.bg(gpui::rgb(0xffa820)))
                     .flex()
                     .items_center()
                     .justify_center()
@@ -571,13 +572,13 @@ impl CreateSessionView {
                             self.form.title,
                             if self.form.title_error.is_some() { " (validation error)" } else { "" }
                         ))
-                        .role(gpui::AccessibilityRole::Button)
+                        .role(gpui::Role::Button)
                     })
                     .child(
                         Text::new("Create")
                             .size(px(12.0))
                             .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0xFF, 0xFF, 0xFF)),
+                            .color(gpui::rgb(0xffffff)),
                     ),
             )
     }

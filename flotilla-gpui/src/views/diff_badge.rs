@@ -53,8 +53,8 @@ impl DiffBadge {
             .p_x(px(8.0))
             .p_y(px(4.0))
             .rounded(px(6.0))
-            .bg(gpui::rgb(0x1E, 0x1E, 0x23))
-            .child(Text::new("…").size(px(12.0)).color(gpui::rgb(0xCC, 0xCC, 0xCC)))
+            .bg(gpui::rgb(0x1e1e23))
+            .child(Text::new("…").size(px(12.0)).color(gpui::rgb(0xcccccc)))
     }
 
     fn render_ready(&self, stats: &DiffStats) -> impl IntoElement {
@@ -66,7 +66,7 @@ impl DiffBadge {
             .p_y(px(2.0))
             .rounded(px(6.0))
             .border(px(1.0))
-            .border_color(gpui::rgb(0x50, 0x50, 0x52).opacity(0.5))
+            .border_color(gpui::rgb(0x505052).opacity(0.5))
             .child(
                 div()
                     .flex()
@@ -75,20 +75,20 @@ impl DiffBadge {
                     .flex_1()
                     .h(px(20.0))
                     .p_x(px(6.0))
-                    .bg(gpui::rgb(0x2E, 0x7D, 0x32).opacity(0.3)) // green background
+                    .bg(gpui::rgb(0x2e7d32).opacity(0.3)) // green background
                     .child(
                         Text::new(format!("+{}", stats.additions))
                             .size(px(12.0))
                             .font_family("JetBrains Mono")
                             .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0x66, 0xBB, 0x6A)) // signal green
+                            .color(gpui::rgb(0x66bb6a)) // signal green
                     ),
             )
             .child(
                 div()
                     .h(px(1.0))
                     .w(px(1.0))
-                    .bg(gpui::rgb(0x50, 0x50, 0x52).opacity(0.3))
+                    .bg(gpui::rgb(0x505052).opacity(0.3))
             )
             .child(
                 div()
@@ -98,13 +98,13 @@ impl DiffBadge {
                     .flex_1()
                     .h(px(20.0))
                     .p_x(px(6.0))
-                    .bg(gpui::rgb(0xC6, 0x28, 0x28).opacity(0.3)) // red background
+                    .bg(gpui::rgb(0xc62828).opacity(0.3)) // red background
                     .child(
                         Text::new(format!("−{}", stats.deletions))
                             .size(px(12.0))
                             .font_family("JetBrains Mono")
                             .weight(gpui::FontWeight::Semibold)
-                            .color(gpui::rgb(0xEF, 0x53, 0x50)) // red
+                            .color(gpui::rgb(0xef5350)) // red
                     ),
             )
     }
@@ -118,11 +118,11 @@ impl DiffBadge {
             .p_x(px(8.0))
             .p_y(px(4.0))
             .rounded(px(6.0))
-            .bg(gpui::rgb(0xC6, 0x28, 0x28).opacity(0.2))
+            .bg(gpui::rgb(0xc62828).opacity(0.2))
             .child(
                 Text::new(format!("Error: {}", msg))
                     .size(px(11.0))
-                    .color(gpui::rgb(0xEF, 0x53, 0x50))
+                    .color(gpui::rgb(0xef5350))
             )
     }
 
@@ -135,11 +135,11 @@ impl DiffBadge {
             .p_x(px(8.0))
             .p_y(px(4.0))
             .rounded(px(6.0))
-            .bg(gpui::rgb(0x1E, 0x1E, 0x23).opacity(0.5))
+            .bg(gpui::rgb(0x1e1e23).opacity(0.5))
             .child(
                 Text::new("stale")
                     .size(px(11.0))
-                    .color(gpui::rgb(0x99, 0x99, 0x99))
+                    .color(gpui::rgb(0x999999))
             )
     }
 }

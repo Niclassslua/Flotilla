@@ -77,9 +77,19 @@ public enum CoreStoreBridge {
             id: session.id.uuidString,
             title: session.title,
             goal: session.goal,
-            agent: FlotillaCore.AgentKind(session.agent),
+            agent: session.agent == .claudeCode ? .claudeCode : session.agent == .codexCLI ? .codexCli : session.agent == .openCode ? .openCode : session.agent == .antigravity ? .antigravity : .cursorAgent,
             model: session.model,
-            effort: session.effort.map(FlotillaCore.AgentEffort.init),
+            effort: session.effort.map { e in
+                switch e {
+                case .minimal: return .minimal
+                case .low: return .low
+                case .medium: return .medium
+                case .high: return .high
+                case .xhigh: return .xhigh
+                case .max: return .max
+                case .ultra: return .ultra
+                }
+            },
             projectId: session.projectID?.uuidString,
             workingDirectory: session.workingDirectory.path,
             worktree: session.worktree.map {
@@ -89,21 +99,44 @@ public enum CoreStoreBridge {
                     baseCheckoutPath: $0.baseCheckoutPath.path
                 )
             },
-            status: session.status.map(FlotillaCore.SessionStatus.init),
-            waitingReason: session.waitingReason.map(FlotillaCore.SessionWaitingReason.init),
+            status: session.status.map { s in
+                switch s {
+                case .working: return .working
+                case .waitingForInput: return .waitingForInput
+                case .readyForReview: return .readyForReview
+                case .crashed: return .crashed
+                }
+            },
+            waitingReason: session.waitingReason.map { r in
+                switch r {
+                case .permission: return .permission
+                case .question: return .question
+                case .planApproval: return .planApproval
+                }
+            },
             statusChangedAtUnixMs: session.statusChangedAt.map(millis),
             kanbanColumnId: session.kanbanColumnID?.uuidString,
             workflowStage: session.workflowStage?.rawValue,
-            startingMode: FlotillaCore.SessionMode(session.startingMode),
+            startingMode: session.startingMode == .act ? .act : .plan,
             agentSessionId: session.agentSessionID,
             nativeTranscriptPath: session.nativeTranscriptPath?.path,
             pendingHandoff: session.pendingHandoff.map {
                 CorePendingHandoffRecord(
-                    sourceAgent: FlotillaCore.AgentKind($0.sourceAgent),
+                    sourceAgent: $0.sourceAgent == .claudeCode ? .claudeCode : $0.sourceAgent == .codexCLI ? .codexCli : $0.sourceAgent == .openCode ? .openCode : $0.sourceAgent == .antigravity ? .antigravity : .cursorAgent,
                     sourceSessionId: $0.sourceSessionID,
                     sourceTranscriptPath: $0.sourceTranscriptPath.path,
                     sourceModel: $0.sourceModel,
-                    sourceEffort: $0.sourceEffort.map(FlotillaCore.AgentEffort.init),
+                    sourceEffort: $0.sourceEffort.map { e in
+                        switch e {
+                        case .minimal: return .minimal
+                        case .low: return .low
+                        case .medium: return .medium
+                        case .high: return .high
+                        case .xhigh: return .xhigh
+                        case .max: return .max
+                        case .ultra: return .ultra
+                        }
+                    },
                     startedAtUnixMs: millis(from: $0.startedAt)
                 )
             },
@@ -124,13 +157,31 @@ public enum CoreStoreBridge {
 
     static func toDomain(_ record: CoreSessionRecord) -> Session? {
         guard let id = UUID(uuidString: record.id) else { return nil }
+        let agent: SessionKit.AgentKind = switch record.agent {
+        case .claudeCode: .claudeCode
+        case .codexCli: .codexCLI
+        case .openCode: .openCode
+        case .antigravity: .antigravity
+        case .cursorAgent: .cursorAgent
+        }
+        let effort: SessionKit.AgentEffort? = record.effort.map { e in
+            switch e {
+            case .minimal: return .minimal
+            case .low: return .low
+            case .medium: return .medium
+            case .high: return .high
+            case .xhigh: return .xhigh
+            case .max: return .max
+            case .ultra: return .ultra
+            }
+        }
         return Session(
             id: id,
             title: record.title,
             goal: record.goal,
-            agent: SessionKit.AgentKind(record.agent),
+            agent: agent,
             model: record.model,
-            effort: record.effort.map(SessionKit.AgentEffort.init),
+            effort: effort,
             projectID: record.projectId.flatMap(UUID.init(uuidString:)),
             workingDirectory: URL(fileURLWithPath: record.workingDirectory),
             worktree: record.worktree.map {
@@ -140,21 +191,52 @@ public enum CoreStoreBridge {
                     baseCheckoutPath: URL(fileURLWithPath: $0.baseCheckoutPath)
                 )
             },
-            status: record.status.map(SessionKit.SessionStatus.init),
-            waitingReason: record.waitingReason.map(SessionKit.SessionWaitingReason.init),
+            status: record.status.map { s in
+                switch s {
+                case .working: return .working
+                case .waitingForInput: return .waitingForInput
+                case .readyForReview: return .readyForReview
+                case .crashed: return .crashed
+                }
+            },
+            waitingReason: record.waitingReason.map { r in
+                switch r {
+                case .permission: return .permission
+                case .question: return .question
+                case .planApproval: return .planApproval
+                }
+            },
             statusChangedAt: record.statusChangedAtUnixMs.map(date(fromMillis:)),
             kanbanColumnID: record.kanbanColumnId.flatMap(UUID.init(uuidString:)),
             workflowStage: record.workflowStage.flatMap(WorkflowStage.init(rawValue:)),
-            startingMode: SessionKit.SessionMode(record.startingMode),
+            startingMode: record.startingMode == .act ? .act : .plan,
             agentSessionID: record.agentSessionId,
             nativeTranscriptPath: record.nativeTranscriptPath.map { URL(fileURLWithPath: $0) },
             pendingHandoff: record.pendingHandoff.map {
-                PendingHandoff(
-                    sourceAgent: SessionKit.AgentKind($0.sourceAgent),
+                let sourceAgent: SessionKit.AgentKind = switch $0.sourceAgent {
+                case .claudeCode: .claudeCode
+                case .codexCli: .codexCLI
+                case .openCode: .openCode
+                case .antigravity: .antigravity
+                case .cursorAgent: .cursorAgent
+                }
+                let sourceEffort: SessionKit.AgentEffort? = $0.sourceEffort.map { e in
+                    switch e {
+                    case .minimal: return .minimal
+                    case .low: return .low
+                    case .medium: return .medium
+                    case .high: return .high
+                    case .xhigh: return .xhigh
+                    case .max: return .max
+                    case .ultra: return .ultra
+                    }
+                }
+                return PendingHandoff(
+                    sourceAgent: sourceAgent,
                     sourceSessionID: $0.sourceSessionId,
                     sourceTranscriptPath: URL(fileURLWithPath: $0.sourceTranscriptPath),
                     sourceModel: $0.sourceModel,
-                    sourceEffort: $0.sourceEffort.map(SessionKit.AgentEffort.init),
+                    sourceEffort: sourceEffort,
                     startedAt: date(fromMillis: $0.startedAtUnixMs)
                 )
             },
@@ -176,7 +258,7 @@ public enum CoreStoreBridge {
             id: id,
             title: col.title,
             order: Int(col.order),
-            statusFilter: col.statusFilter.map(SessionKit.SessionStatus.init),
+            statusFilter: col.statusFilter.map { $0.swift },
             agentFilter: col.agentFilter.map(SessionKit.AgentKind.init),
             workflowStageFilter: col.workflowStageFilter.flatMap(WorkflowStage.init(rawValue:)),
             color: col.color
@@ -194,7 +276,14 @@ public enum CoreStoreBridge {
                     id: $0.id.uuidString,
                     title: $0.title,
                     order: Int64($0.order),
-                    statusFilter: $0.statusFilter.map(FlotillaCore.SessionStatus.init),
+                    statusFilter: $0.statusFilter.map { s in
+                        switch s {
+                        case .working: return .working
+                        case .waitingForInput: return .waitingForInput
+                        case .readyForReview: return .readyForReview
+                        case .crashed: return .crashed
+                        }
+                    },
                     agentFilter: $0.agentFilter.map(FlotillaCore.AgentKind.init),
                     workflowStageFilter: $0.workflowStageFilter?.rawValue,
                     color: $0.color
