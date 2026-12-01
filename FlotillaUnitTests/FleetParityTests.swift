@@ -28,7 +28,7 @@ final class FleetParityTests: XCTestCase {
             workingDirectory: URL(fileURLWithPath: "/tmp"),
             status: status,
             statusChangedAt: statusChangedAt,
-            lastActiveAt: lastActiveAt
+            lastActiveAt: lastActiveAt ?? Date()
         )
     }
 
