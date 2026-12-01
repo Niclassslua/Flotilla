@@ -132,6 +132,18 @@ struct FlotillaApp: App {
         }
         _store = State(initialValue: appStore)
         TerminationDelegate.shutdown = { await appStore.shutdown() }
+
+        // Load fleet fixtures if FLOTILLA_FIXTURE env var is set (for screenshot capture)
+        if FleetFixtureLoader.isFixtureMode {
+            Task { @MainActor in
+                let fixtureSessions = await FleetFixtureLoader.loadFixture()
+                for session in fixtureSessions {
+                    try? await appStore.repository.createSession(session)
+                }
+                _ = appStore.reload()
+            }
+        }
+
         if Self.isBoardDemo {
             BoardDemoFixtures.seedPermissions(into: appStore.permissionLogStore)
             BoardDemoFixtures.seedCI(into: appStore.ciStatusStore)

@@ -349,6 +349,8 @@ public final class RustStatusService: Sendable {
                 waitLabel = "Needs Input"
             case .planApproval:
                 waitLabel = "Plan Review"
+            case .ci:
+                waitLabel = "CI Failing"
             case nil:
                 waitLabel = "Waiting"
             }
@@ -479,6 +481,8 @@ extension StatusPresentation {
                 waitLabel = "Needs Input"
             case .planApproval:
                 waitLabel = "Plan Review"
+            case .ci:
+                waitLabel = "CI Failing"
             case nil:
                 waitLabel = "Waiting"
             }

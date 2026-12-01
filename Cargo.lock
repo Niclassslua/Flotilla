@@ -430,16 +430,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "collections"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
-dependencies = [
- "gpui_util",
- "indexmap",
- "rustc-hash",
-]
-
-[[package]]
 name = "color_quant"
 version = "1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -546,7 +536,7 @@ dependencies = [
 [[package]]
 name = "derive_refineable"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -987,7 +977,7 @@ dependencies = [
 [[package]]
 name = "gpui"
 version = "0.2.2"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -996,7 +986,6 @@ dependencies = [
  "backtrace",
  "bitflags",
  "chrono",
- "collections",
  "derive_more",
  "embed-resource",
  "etagere",
@@ -1053,7 +1042,7 @@ dependencies = [
 [[package]]
 name = "gpui_macros"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "heck",
  "proc-macro2",
@@ -1064,7 +1053,7 @@ dependencies = [
 [[package]]
 name = "gpui_shared_string"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "schemars",
  "serde",
@@ -1074,10 +1063,11 @@ dependencies = [
 [[package]]
 name = "gpui_util"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "anyhow",
  "log",
+ "rustc-hash",
  "which",
 ]
 
@@ -1173,7 +1163,7 @@ dependencies = [
 [[package]]
 name = "http_client"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1414,8 +1404,6 @@ checksum = "cc4e190f5d26ca7051642629da2c52fc03bde85a03197c99408dcd291734c855"
 dependencies = [
  "equivalent",
  "hashbrown",
- "serde",
- "serde_core",
 ]
 
 [[package]]
@@ -2255,7 +2243,7 @@ dependencies = [
 [[package]]
 name = "refineable"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "derive_refineable",
 ]
@@ -2391,7 +2379,7 @@ checksum = "9774ba4a74de5f7b1c1451ed6cd5285a32eddb5cccb8cc655a4e50009e06477f"
 [[package]]
 name = "scheduler"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "async-task",
  "backtrace",
@@ -2726,12 +2714,10 @@ dependencies = [
 [[package]]
 name = "sum_tree"
 version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
+source = "git+https://github.com/zed-industries/zed#48293a780e93c758b15fe947a6a8e235fa6bde91"
 dependencies = [
  "heapless",
  "rayon",
- "tracing",
- "ztracing",
 ]
 
 [[package]]
@@ -2996,37 +2982,6 @@ name = "toml_writer"
 version = "1.2.0+spec-1.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
-
-[[package]]
-name = "tracing"
-version = "0.1.44"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "63e71662fa4b2a2c3a26f570f037eb95bb1f85397f3cd8076caed2f026a6d100"
-dependencies = [
- "pin-project-lite",
- "tracing-attributes",
- "tracing-core",
-]
-
-[[package]]
-name = "tracing-attributes"
-version = "0.1.31"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7490cfa5ec963746568740651ac6781f701c9c5ea257c58e057f3ba8cf69e8da"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 2.0.119",
-]
-
-[[package]]
-name = "tracing-core"
-version = "0.1.36"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "db97caf9d906fbde555dd62fa95ddba9eecfd14cb388e4f491a66d74cd5fb79a"
-dependencies = [
- "once_cell",
-]
 
 [[package]]
 name = "ttf-parser"
@@ -3976,20 +3931,6 @@ name = "zmij"
 version = "1.0.23"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "29666d0abbfad1e3dc4dcf6144730dd3a3ab225bbbdac83319345b1b44ccfc1b"
-
-[[package]]
-name = "ztracing"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
-dependencies = [
- "tracing",
- "ztracing_macro",
-]
-
-[[package]]
-name = "ztracing_macro"
-version = "0.1.0"
-source = "git+https://github.com/zed-industries/zed?tag=v1.30.2#610ea4b8de1c6e887f03563f067278002f41256e"
 
 [[package]]
 name = "zune-core"
