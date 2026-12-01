@@ -164,7 +164,12 @@ struct FleetSessionList: View {
     @Binding var collapsedProjects: Set<UUID>
     @State private var editingIconProject: Project? = nil
 
-    private var filtered: SidebarFilterResult { store.sidebarFilter(matching: searchText) }
+    private var filtered: SidebarFilterResult {
+        // ponytail: local Swift filtering for now. Future: replace with
+        // `store.rustFleetService.searchFleet()` when Rust core exposes FFI.
+        // Upgrade path: transform SearchResult matches back to SidebarFilterResult.
+        store.sidebarFilter(matching: searchText)
+    }
 
     private var isSearching: Bool {
         !searchText.trimmingCharacters(in: .whitespaces).isEmpty

@@ -17,6 +17,9 @@ struct DiffStatBadge: View {
 
     var body: some View {
         HStack(spacing: FlotillaSpacing.xSmall) {
+            // ponytail: local comparison for now. Future: replace with
+            // `RustDiffStatService.polledStat()` for Rust-side validation when available.
+            // Upgrade path: call rustService after establishing FFI contract.
             if stat.additions > 0 {
                 count("+\(stat.additions)", color: FlotillaColors.statusWorking)
             }
