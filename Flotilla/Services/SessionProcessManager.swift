@@ -46,6 +46,7 @@ final class SessionProcessManager {
     private static let tmuxProbeCacheLifetime: TimeInterval = 5
     private let tmuxConfig: RustCoreTmuxConfig
     private let tmuxSupervisor: TmuxServerSupervisor
+    private let tmuxScrollbackCapturer: @Sendable (UUID, URL, RustCoreTmuxConfig) -> Data?
     var eventHandler: ((SessionProcessEvent) -> Void)?
     /// Extends a launching agent's environment so its git records commit
     /// attribution. Set by `AppStore`, which owns the attribution service;
@@ -113,7 +114,8 @@ final class SessionProcessManager {
         gitService: any GitServiceProtocol = GitService(),
         resizeVerification: ResizeVerificationPolicy = .default,
         tmuxConfig: RustCoreTmuxConfig = TmuxSessionWrapping.defaultConfiguration(),
-        tmuxSupervisor: TmuxServerSupervisor? = nil
+        tmuxSupervisor: TmuxServerSupervisor? = nil,
+        tmuxScrollbackCapturer: (@Sendable (UUID, URL, RustCoreTmuxConfig) -> Data?)? = nil
     ) {
         self.locator = locator
         self.gitService = gitService
@@ -132,6 +134,13 @@ final class SessionProcessManager {
         self.resizeVerification = resizeVerification
         self.tmuxConfig = tmuxConfig
         self.tmuxSupervisor = tmuxSupervisor ?? TmuxServerSupervisor(config: tmuxConfig)
+        self.tmuxScrollbackCapturer = tmuxScrollbackCapturer ?? { sessionID, executable, config in
+            RustCoreSessionLifecycle.captureTmuxScrollback(
+                tmuxExecutable: executable,
+                config: config,
+                sessionID: sessionID
+            )
+        }
     }
 
     /// How patiently a resize is verified against tmux before the client is
@@ -197,6 +206,9 @@ final class SessionProcessManager {
         defer {
             if starting[session.id] == attempt { starting[session.id] = nil }
         }
+        if launchStartedAtBySession[session.id] == nil || restartInFlight {
+            launchStartedAtBySession[session.id] = Date()
+        }
 
         do {
             try ProtectedFolderAccess.requireReadable(session.workingDirectory)
@@ -232,6 +244,9 @@ final class SessionProcessManager {
             hasLiveTmuxSession = false
         }
         guard !shuttingDown, starting[session.id] == attempt else { throw CancellationError() }
+        if !hasLiveTmuxSession {
+            launchStartedAtBySession[session.id] = Date()
+        }
         if session.agent == .antigravity,
            case let .resume(conversationID) = resumeIntent,
            !hasLiveTmuxSession {
@@ -472,6 +487,20 @@ final class SessionProcessManager {
         tmuxWrappedSessions[sessionID] != nil
     }
 
+    func captureTmuxScrollback(for sessionID: UUID) async -> Data? {
+        guard let executable = tmuxWrappedSessions[sessionID] else { return nil }
+        let config = tmuxConfig
+        let capturer = tmuxScrollbackCapturer
+        return await Task.detached(priority: .utility) {
+            capturer(sessionID, executable, config)
+        }.value
+    }
+
+    func captureTmuxScrollbackSync(for sessionID: UUID) -> Data? {
+        guard let executable = tmuxWrappedSessions[sessionID] else { return nil }
+        return tmuxScrollbackCapturer(sessionID, executable, tmuxConfig)
+    }
+
     /// How this session's agent exited, if tmux holds its pane open dead.
     /// `nil` for a live pane and for a session not wrapped in tmux — the
     /// latter's exit arrives through `terminationHandler` instead.
@@ -556,6 +585,11 @@ final class SessionProcessManager {
     }
 
     private var latestExpectedSizes: [UUID: PTYSize] = [:]
+    private var launchStartedAtBySession: [UUID: Date] = [:]
+
+    func launchStartedAt(for sessionID: UUID) -> Date? {
+        launchStartedAtBySession[sessionID]
+    }
 
     /// Verifies whether tmux registered the resize that was sent to the outer PTY.
     /// If tmux's client size still does not match after several probes, the
@@ -724,7 +758,10 @@ final class SessionProcessManager {
         let delivery = goalDeliveryTasks[sessionID]
         let client = processes[sessionID]
         stopClient(sessionID: sessionID)
-        if includingDetached { latestExpectedSizes[sessionID] = nil }
+        if includingDetached {
+            latestExpectedSizes[sessionID] = nil
+            launchStartedAtBySession[sessionID] = nil
+        }
         let executable = wrapped ?? (includingDetached ? locator.locate("tmux") : nil)
         let terminator = tmuxTerminator
         let name = TmuxSessionWrapping.sessionName(for: sessionID)

@@ -68,7 +68,6 @@ final class AppStore {
     var namingSource: SessionNamingSource { settingsProvider().sessionDefaults.namingSource }
     /// Legality is decided by the Rust core (docs/rust-core.md, M1).
     private let statusMachine = SessionStatusMachine.rustCore
-    private let scrollbackStore = SessionScrollbackStore()
     private let metadataMonitor: SessionMetadataMonitor
     private let handoffService: HandoffService
     /// Sessions whose handoff destination has not yet proved it can run.
@@ -95,6 +94,10 @@ final class AppStore {
     private var sessionResumeStarts: [UUID: Date] = [:]
     @ObservationIgnored
     private var sessionResumeRetried: Set<UUID> = []
+    @ObservationIgnored
+    private var liveIdentityReported: Set<UUID> = []
+    @ObservationIgnored
+    private var titleResolvedSessions: Set<UUID> = []
     /// Agents that exited inside a pane tmux kept open. Tied to the client
     /// process that was attached at the time, so any relaunch — restart,
     /// handoff, reattach — retires the entry without explicit bookkeeping.
@@ -217,7 +220,6 @@ final class AppStore {
             let loaded = try repository.loadAll()
             projects = loaded.projects
             sessions = loaded.sessions
-            scrollbackStore.seed(loaded.sessions)
         } catch {
             lastOperationError = "Session data could not be loaded: \(error.localizedDescription)"
             return false
@@ -295,13 +297,9 @@ final class AppStore {
                 await handleHandoffTermination(sessionID: id, exitCode: 1)
                 return
             }
-            let canRetry: Bool
-            if case .conversationAlreadyActive = error as? SessionProcessManager.LaunchError {
-                canRetry = false
-            } else {
-                canRetry = sessions[index].agentSessionID != nil
-            }
-            if canRetry {
+            let failureKind = Self.classifyRestoreLaunchError(error)
+            if RustCoreSessionLifecycle.canRetryRestoreError(failureKind),
+               sessions[index].agentSessionID != nil {
                 sessions[index].agentSessionID = nil
                 try? repository.save(mergingLiveScrollback(sessions[index]))
                 do {
@@ -317,6 +315,17 @@ final class AppStore {
             sessions[currentIndex] = transition(sessions[currentIndex], to: .crashed, origin: .restoreFailed)
             try? repository.save(mergingLiveScrollback(sessions[currentIndex]))
             lastOperationError = error.localizedDescription
+        }
+    }
+
+    private static func classifyRestoreLaunchError(_ error: Error) -> RustCoreRestoreFailureKind {
+        if error is CancellationError { return .cancelled }
+        switch error as? SessionProcessManager.LaunchError {
+        case .executableNotFound: return .binaryMissing
+        case .folderAccessDenied: return .folderAccessDenied
+        case .failedToStart: return .ptyStartFailed
+        case .conversationAlreadyActive: return .conversationAlreadyActive
+        case nil: return .otherCrash
         }
     }
 
@@ -575,20 +584,13 @@ final class AppStore {
     /// `SessionStatusMachine` so illegal transitions (e.g. a heuristic
     /// false-positive after the session already finished) are ignored
     /// rather than corrupting state.
-    /// The terminal output a session's renderer should replay, preferring
-    /// the live buffer over whatever `terminalScrollback` last persisted.
+    /// The terminal output captured from tmux for this session.
     func scrollback(for sessionID: UUID) -> Data {
-        scrollbackStore.buffer(for: sessionID) ?? sessions.first(where: { $0.id == sessionID })?.terminalScrollback ?? Data()
+        sessions.first(where: { $0.id == sessionID })?.terminalScrollback ?? Data()
     }
 
-    /// Returns `session` with its `terminalScrollback` replaced by the live
-    /// buffer, if any. Every `repository.save` of a session pulled from
-    /// `sessions` must go through this — `sessions[index].terminalScrollback`
-    /// is not kept current (see `SessionScrollbackStore`), so saving it unmerged
-    /// would overwrite the persisted history with a stale, possibly empty,
-    /// snapshot.
     private func mergingLiveScrollback(_ session: Session) -> Session {
-        scrollbackStore.merging(session)
+        session
     }
 
     /// `SessionStatusMachine.transition` with a trace line attached, so every
@@ -687,7 +689,12 @@ final class AppStore {
     func syncAgentSessionMetadata(forSessionID sessionID: UUID) async {
         guard let session = sessions.first(where: { $0.id == sessionID }) else { return }
         let generation = metadataMonitor.generation(for: sessionID)
-        if let discovered = await metadataMonitor.discover(session) {
+        let launchStartedAt = processManager.launchStartedAt(for: sessionID)
+        if let discovered = await metadataMonitor.discover(
+            session,
+            supportDirectory: supportDirectory,
+            launchStartedAt: launchStartedAt
+        ) {
             guard metadataMonitor.isCurrent(generation, for: sessionID),
                   sessions.contains(where: { $0.id == sessionID }) else { return }
             // Pin the discovered native session ID before title guards.
@@ -707,15 +714,22 @@ final class AppStore {
             // Apple Intelligence and our agent setup-step titles are authoritative.
             // A native title discovered later must not clobber them and create
             // a title/worktree mismatch.
-            guard settingsProvider().sessionDefaults.namingSource == .promptDerived else { return }
+            guard settingsProvider().sessionDefaults.namingSource == .promptDerived else {
+                titleResolvedSessions.insert(sessionID)
+                return
+            }
             // So is an issue's title: the session and its branch are named after it.
-            guard session.linkedIssue == nil else { return }
+            guard session.linkedIssue == nil else {
+                titleResolvedSessions.insert(sessionID)
+                return
+            }
 
             let discoveredTitle = discovered.title.trimmingCharacters(in: .whitespacesAndNewlines)
             guard !discoveredTitle.isEmpty else { return }
             guard !discoveredTitle.contains("\n"), discoveredTitle.count <= 120 else { return }
             guard !discoveredTitle.hasPrefix("New session - ") else { return }
             syncDiscoveredTitle(discoveredTitle, toSessionID: sessionID)
+            titleResolvedSessions.insert(sessionID)
         }
     }
 
@@ -726,6 +740,7 @@ final class AppStore {
     /// Like discovery, an id another session already holds is never taken —
     /// two sessions resuming one conversation would fork its history.
     func adoptAgentSessionID(_ nativeSessionID: String, forSessionID sessionID: UUID) {
+        liveIdentityReported.insert(sessionID)
         guard let index = sessions.firstIndex(where: { $0.id == sessionID }),
               sessions[index].agentSessionID != nativeSessionID,
               !sessions.contains(where: { $0.id != sessionID && $0.agentSessionID == nativeSessionID })
@@ -740,11 +755,26 @@ final class AppStore {
     }
 
     func scheduleTitleSync(forSessionID sessionID: UUID) {
-        metadataMonitor.startDiscovery(for: sessionID, isActive: { [weak self] in
-            self?.isSessionActive(sessionID) ?? false
-        }, refresh: { [weak self] in
-            await self?.syncAgentSessionMetadata(forSessionID: sessionID)
-        })
+        metadataMonitor.startDiscovery(
+            for: sessionID,
+            isActive: { [weak self] in
+                self?.isSessionActive(sessionID) ?? false
+            },
+            shouldContinue: { [weak self] in
+                guard let self, let session = self.sessions.first(where: { $0.id == sessionID }) else {
+                    return false
+                }
+                return RustCoreSessionLifecycle.shouldContinueMetadataDiscovery(
+                    hasAgentSessionID: session.agentSessionID?.isEmpty == false,
+                    hasResolvedTitle: self.titleResolvedSessions.contains(sessionID),
+                    identityReportedLive: self.liveIdentityReported.contains(sessionID),
+                    sessionIsActive: self.isSessionActive(sessionID)
+                )
+            },
+            refresh: { [weak self] in
+                await self?.syncAgentSessionMetadata(forSessionID: sessionID)
+            }
+        )
     }
 
     /// Whether a session is still in a state where its agent process is
@@ -949,31 +979,11 @@ final class AppStore {
     /// via `updateScrollback` without replacing the session record or
     /// resurrecting deleted sessions.
     func appendTerminalOutput(_ data: Data, toSessionID sessionID: UUID) {
-        guard !data.isEmpty, sessions.contains(where: { $0.id == sessionID }) else { return }
-        scrollbackStore.append(data, to: sessionID) { [weak self] in
-            guard let self else { return }
-            guard self.sessions.contains(where: { $0.id == sessionID }) else { return }
-            guard let buffer = self.scrollbackStore.buffer(for: sessionID) else { return }
-            let repository = self.repository
-            // Off the main actor: `AppStore` is `@MainActor`, so an unstructured
-            // `Task` here inherits that isolation, and `updateScrollback` is a synchronous
-            // fsyncing GRDB write.
-            let failure: String? = await Task.detached(priority: .utility) {
-                do {
-                    try repository.updateScrollback(sessionID: sessionID, scrollback: buffer)
-                    return nil
-                } catch {
-                    return error.localizedDescription
-                }
-            }.value
-            guard !Task.isCancelled, let failure else { return }
-            self.lastOperationError = "Terminal history could not be saved: \(failure)"
-        }
+        // B13-B15: scrollback is captured cleanly from tmux panes on exit/shutdown;
+        // non-tmux scrollback is dropped across restarts rather than streaming PTY chunks.
     }
 
-    /// Immediately flushes all debounced live scrollback buffers to the persistent
-    /// repository, cancelling in-flight debounce timers. Called before app termination
-    /// to guarantee zero terminal history loss on Cmd+Q.
+    /// Captures all live tmux scrollbacks before tearing down the non-daemon tmux server.
     func shutdown() async {
         restorationTask?.cancel()
         metadataMonitor.cancelAll()
@@ -985,15 +995,18 @@ final class AppStore {
     }
 
     func flushLiveScrollback() {
-        scrollbackStore.cancelPendingSaves()
         var flushFailure: String?
         for session in sessions {
-            if let buffer = scrollbackStore.buffer(for: session.id) {
-                do {
-                    try repository.updateScrollback(sessionID: session.id, scrollback: buffer)
-                } catch {
-                    flushFailure = error.localizedDescription
-                }
+            guard let captured = processManager.captureTmuxScrollbackSync(for: session.id) else {
+                continue
+            }
+            if let index = sessions.firstIndex(where: { $0.id == session.id }) {
+                sessions[index].terminalScrollback = captured
+            }
+            do {
+                try repository.updateScrollback(sessionID: session.id, scrollback: captured)
+            } catch {
+                flushFailure = error.localizedDescription
             }
         }
         if let flushFailure {
@@ -1034,6 +1047,8 @@ final class AppStore {
             break
         case .unsupported:
             sessions[index].agentSessionID = nil
+            // Fresh conversation: let B23's stop check rediscover its identity.
+            liveIdentityReported.remove(sessionID)
         }
         do {
             try await processManager.start(session: sessions[index], deliverGoal: false)
@@ -1355,7 +1370,9 @@ final class AppStore {
         // destination after the row is gone nor leave its transcript orphaned.
         handoffProbation.remove(sessionID)
         metadataMonitor.cancel(sessionID)
-        scrollbackStore.remove(sessionID)
+        liveIdentityReported.remove(sessionID)
+        titleResolvedSessions.remove(sessionID)
+        sessionResumeStarts.removeValue(forKey: sessionID)
 
         RustCoreHooks.cleanupSessionFiles(sessionID: sessionID, supportDirectory: supportDirectory)
         try? FileManager.default.removeItem(at: SessionAttachment.directory(for: sessionID, supportDirectory: supportDirectory))
@@ -1657,15 +1674,24 @@ final class AppStore {
             }
             if exitCode != 0,
                let index = sessions.firstIndex(where: { $0.id == sessionID }),
-               sessions[index].agent != .antigravity,
                sessions[index].agentSessionID != nil,
                !sessionResumeRetried.contains(sessionID),
                let start = sessionResumeStarts[sessionID],
                Date().timeIntervalSince(start) < 4.0 {
-                Task { await retryResume(sessionID: sessionID, exitCode: exitCode) }
+                let agent = sessions[index].agent
+                Task {
+                    await handlePotentialResumeExit(
+                        sessionID: sessionID,
+                        agent: agent,
+                        exitCode: exitCode
+                    )
+                }
                 return
             }
             sessionResumeStarts.removeValue(forKey: sessionID)
+            if processManager.isTmuxWrapped(sessionID: sessionID) {
+                Task { await captureAndPersistTmuxScrollback(for: sessionID) }
+            }
             applyObservedStatus(
                 exitCode == 0 ? .readyForReview : .crashed,
                 origin: .processExit(code: exitCode),
@@ -1682,6 +1708,36 @@ final class AppStore {
         case .hooksConfigurationFailed:
             lastOperationError = "Session status hooks could not be installed; status may be less reliable until relaunch."
         }
+    }
+
+    private func captureAndPersistTmuxScrollback(for sessionID: UUID) async {
+        guard let captured = await processManager.captureTmuxScrollback(for: sessionID) else { return }
+        if let index = sessions.firstIndex(where: { $0.id == sessionID }) {
+            sessions[index].terminalScrollback = captured
+        }
+        try? repository.updateScrollback(sessionID: sessionID, scrollback: captured)
+    }
+
+    private func handlePotentialResumeExit(sessionID: UUID, agent: AgentKind, exitCode: Int32) async {
+        let captured = await processManager.captureTmuxScrollback(for: sessionID)
+        if let captured {
+            if let index = sessions.firstIndex(where: { $0.id == sessionID }) {
+                sessions[index].terminalScrollback = captured
+            }
+            try? repository.updateScrollback(sessionID: sessionID, scrollback: captured)
+        }
+        let diagnosticData = captured ?? sessions.first(where: { $0.id == sessionID })?.terminalScrollback ?? Data()
+        let diagnosticText = String(decoding: diagnosticData, as: UTF8.self)
+        if RustCoreSessionLifecycle.isMissingConversationOutput(
+            agent: agent,
+            exitCode: exitCode,
+            screenText: diagnosticText
+        ) {
+            await retryResume(sessionID: sessionID, exitCode: exitCode)
+            return
+        }
+        sessionResumeStarts.removeValue(forKey: sessionID)
+        applyObservedStatus(.crashed, origin: .processExit(code: exitCode), toSessionID: sessionID)
     }
     private func retryResume(sessionID: UUID, exitCode: Int32) async {
         guard let index = sessions.firstIndex(where: { $0.id == sessionID }),

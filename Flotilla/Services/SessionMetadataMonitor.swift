@@ -58,29 +58,41 @@ final class SessionMetadataMonitor {
     }
 
     struct Dependencies {
-        var discover: @MainActor (Session) async -> DiscoveredAgentSession? = { session in
+        var discover: (@MainActor (Session) async -> DiscoveredAgentSession?)?
+        var readDescriptor: @MainActor (URL, Duration) async -> AgentSelfReportDescriptor? = { path, timeout in
+            await AgentSelfReportCoordinator.waitForDescriptor(at: path, timeout: timeout)
+        }
+
+        static func defaultDiscover(
+            _ session: Session,
+            supportDirectory: URL,
+            launchStartedAt: Date?
+        ) async -> DiscoveredAgentSession? {
+            let since = RustCoreSessionLifecycle.discoverySince(
+                createdAt: session.createdAt,
+                launchStartedAt: launchStartedAt
+            )
             if session.agent == .codexCLI,
                let descriptor = CompanionRuntimeDescriptor.read(
                 session.id,
-                support: TmuxSessionWrapping.defaultSupportDirectory()
+                support: supportDirectory
                ),
                descriptor.agent == .codexCLI,
                let found = try? await CodexAppServerAccess.latestSession(
                 endpoint: descriptor.endpoint,
                 workingDirectory: session.workingDirectory,
-                since: session.createdAt
+                since: since
                ) {
                 discoveryLogger.debug("discovery path=codex_app_server agent=\(session.agent.rawValue, privacy: .public) session=\(session.id.uuidString, privacy: .public) id=\(found.id, privacy: .public)")
                 return found
             }
 
             // Consolidated discovery (docs/rust-core-agents.md, P4):
-            // IDs come from transcript discovery (creation time >= launch +
-            // exact cwd); titles are looked up by that exact ID.
+            // IDs come from transcript discovery (creation time >= max(createdAt, launchStartedAt)
+            // + exact cwd); titles are looked up by that exact ID.
             let agent = session.agent
             let knownID = session.agentSessionID
             let workingDirectory = session.workingDirectory
-            let since = session.createdAt
             let found = await Task.detached(priority: .utility) {
                 RustCoreAgents.discoverSessionMetadata(
                     agent: agent,
@@ -104,20 +116,23 @@ final class SessionMetadataMonitor {
                 isCustomTitle: found.isCustomTitle
             )
         }
-        var readDescriptor: @MainActor (URL, Duration) async -> AgentSelfReportDescriptor? = { path, timeout in
-            await AgentSelfReportCoordinator.waitForDescriptor(at: path, timeout: timeout)
-        }
     }
 
     private let timing: Timing
     private let dependencies: Dependencies
+    private let defaultSupportDirectory: URL
     private var discoveryTasks: [UUID: Task<Void, Never>] = [:]
     private var descriptorTasks: [UUID: Task<Void, Never>] = [:]
     private var generations: [UUID: UUID] = [:]
 
-    init(timing: Timing = Timing(), dependencies: Dependencies = Dependencies()) {
+    init(
+        timing: Timing = Timing(),
+        dependencies: Dependencies = Dependencies(),
+        supportDirectory: URL = TmuxSessionWrapping.defaultSupportDirectory()
+    ) {
         self.timing = timing
         self.dependencies = dependencies
+        self.defaultSupportDirectory = supportDirectory
     }
 
     deinit {
@@ -136,24 +151,40 @@ final class SessionMetadataMonitor {
         !Task.isCancelled && generations[id] == generation
     }
 
-    func discover(_ session: Session) async -> DiscoveredAgentSession? {
-        await dependencies.discover(session)
+    func discover(
+        _ session: Session,
+        supportDirectory: URL? = nil,
+        launchStartedAt: Date? = nil
+    ) async -> DiscoveredAgentSession? {
+        if let custom = dependencies.discover {
+            return await custom(session)
+        }
+        return await Dependencies.defaultDiscover(
+            session,
+            supportDirectory: supportDirectory ?? defaultSupportDirectory,
+            launchStartedAt: launchStartedAt
+        )
     }
 
-    func startDiscovery(for id: UUID, isActive: @escaping @MainActor () -> Bool,
-                        refresh: @escaping @MainActor () async -> Void) {
+    func startDiscovery(
+        for id: UUID,
+        isActive: @escaping @MainActor () -> Bool,
+        shouldContinue: @escaping @MainActor () -> Bool = { true },
+        refresh: @escaping @MainActor () async -> Void
+    ) {
         discoveryTasks[id]?.cancel()
         let timing = timing
         discoveryTasks[id] = Task {
             var elapsed: Duration = .zero
             var burstIndex = 0
             while elapsed < timing.giveUpAfter {
+                guard !Task.isCancelled, isActive(), shouldContinue() else { return }
                 let delay = burstIndex < timing.burstDelays.count
                     ? timing.burstDelays[burstIndex] : timing.steadyInterval
                 burstIndex += 1
                 do { try await Task.sleep(for: delay) } catch { return }
                 elapsed += delay
-                guard !Task.isCancelled, isActive() else { return }
+                guard !Task.isCancelled, isActive(), shouldContinue() else { return }
                 await refresh()
             }
         }

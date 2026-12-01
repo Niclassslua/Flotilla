@@ -120,13 +120,13 @@ final class SessionMetadataMonitorTests: XCTestCase {
 }
 
 @MainActor
-private final class Counter {
+final class Counter {
     private(set) var value = 0
     func increment() { value += 1 }
 }
 
 @MainActor
-private final class Box<T> {
+final class Box<T> {
     var value: T
     init(_ value: T) { self.value = value }
 }

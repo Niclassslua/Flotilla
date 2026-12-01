@@ -23,19 +23,26 @@ final class SessionShutdownAndInitialSizeTests: XCTestCase {
         )
         try repo.save(session)
 
+        let pm = SessionProcessManager(
+            locator: AppLayerExecutableLocator(
+                executable: URL(fileURLWithPath: "/bin/echo"),
+                tmuxExecutable: URL(fileURLWithPath: "/usr/bin/tmux")
+            ),
+            processFactory: RecordingProcessFactory(),
+            tmuxServerProbe: AppLayerTmuxServerProbe(usable: true),
+            tmuxScrollbackCapturer: { id, _, _ in
+                id == session.id ? Data("output-to-flush\n".utf8) : nil
+            }
+        )
         let store = AppStore(
             repository: repo,
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/bin/echo")),
-                processFactory: RecordingProcessFactory()
-            ),
+            processManager: pm,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp") }
         )
+        await store.restorationTask?.value
 
-        store.appendTerminalOutput(Data("output-to-flush\n".utf8), toSessionID: session.id)
-
-        // Calling flushLiveScrollback immediately forces persistence without waiting for debounce
+        // Flushing captures tmux scrollback synchronously and writes it to storage.
         store.flushLiveScrollback()
 
         let (_, loadedSessions) = try repo.loadAll()
@@ -56,16 +63,24 @@ final class SessionShutdownAndInitialSizeTests: XCTestCase {
         try inner.save(session)
 
         let failing = ScrollbackUpdateFailingRepository(inner: inner)
+        let pm = SessionProcessManager(
+            locator: AppLayerExecutableLocator(
+                executable: URL(fileURLWithPath: "/bin/echo"),
+                tmuxExecutable: URL(fileURLWithPath: "/usr/bin/tmux")
+            ),
+            processFactory: RecordingProcessFactory(),
+            tmuxServerProbe: AppLayerTmuxServerProbe(usable: true),
+            tmuxScrollbackCapturer: { id, _, _ in
+                id == session.id ? Data("tail\n".utf8) : nil
+            }
+        )
         let store = AppStore(
             repository: failing,
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/bin/echo")),
-                processFactory: RecordingProcessFactory()
-            ),
+            processManager: pm,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp") }
         )
-        store.appendTerminalOutput(Data("tail\n".utf8), toSessionID: session.id)
+        await store.restorationTask?.value
         store.flushLiveScrollback()
         XCTAssertEqual(
             store.lastOperationError,

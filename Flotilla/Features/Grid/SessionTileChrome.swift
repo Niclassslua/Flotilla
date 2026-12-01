@@ -50,9 +50,7 @@ struct TileTerminalBody: View {
                         scrollback: store.scrollback(for: session.id),
                         customReflowHandler: store.customReflowHandler(for: session.id),
                         onPTYResize: store.resizeHandler(for: session.id),
-                        outputHandler: { [weak store] data in
-                            store?.appendTerminalOutput(data, toSessionID: session.id)
-                        },
+                        outputHandler: { _ in },
                         // See ContentView.terminal(for:) — keystrokes
                         // are not evidence the agent is working.
                         inputHandler: {}
