@@ -80,7 +80,7 @@ final class HandoffService {
         }
     }
 
-    private let processManager: any SessionProcessStarting
+    private let processStarter: any SessionProcessStarting
     private let registry: TranscriptCodecRegistry
     private let now: () -> Date
 
@@ -103,7 +103,7 @@ final class HandoffService {
         probationWindow: Duration = .seconds(6),
         now: @escaping () -> Date = { Date() }
     ) {
-        self.processManager = processManager
+        self.processStarter = processManager
         self.registry = registry
         self.probationWindow = probationWindow
         self.now = now
@@ -202,7 +202,7 @@ final class HandoffService {
     /// session's process running. `isCancelled` is checked after the write and
     /// again before start so a delete mid-flight can abort without orphaning a
     /// destination PTY.
-    func perform(_ plan: Plan, isCancelled: () -> Bool = { false }) async throws -> Session {
+    func perform(_ plan: Plan, isCancelled: @MainActor () async -> Bool = { false }) async throws -> Session {
         guard let writer = registry.writer(for: plan.target) else {
             throw HandoffError.targetNotWritable(plan.target)
         }
@@ -219,7 +219,7 @@ final class HandoffService {
             sessionID: targetSessionID
         )
 
-        if isCancelled() {
+        if await isCancelled() {
             try? writer.removeNativeState(
                 sessionID: handle.nativeSessionID,
                 workingDirectory: session.workingDirectory
@@ -229,7 +229,7 @@ final class HandoffService {
 
         // Source stays up until the destination transcript exists — a plan or
         // write failure must not leave a live session with no process.
-        guard await processManager.terminate(sessionID: session.id, includingDetached: true) else {
+        guard await processStarter.terminate(sessionID: session.id, includingDetached: true) else {
             try? writer.removeNativeState(
                 sessionID: handle.nativeSessionID,
                 workingDirectory: session.workingDirectory
@@ -251,16 +251,18 @@ final class HandoffService {
         // are remembered for a rollback.
         moved.model = nil
         moved.effort = nil
+        // Core persists timestamps at millisecond precision.
+        let startedAt = Date(timeIntervalSince1970: (now().timeIntervalSince1970 * 1000).rounded() / 1000)
         moved.pendingHandoff = PendingHandoff(
             sourceAgent: session.agent,
             sourceSessionID: sourceSessionID,
             sourceTranscriptPath: plan.sourceTranscript,
             sourceModel: session.model,
             sourceEffort: session.effort,
-            startedAt: now()
+            startedAt: startedAt
         )
 
-        if isCancelled() {
+        if await isCancelled() {
             try? writer.removeNativeState(
                 sessionID: handle.nativeSessionID,
                 workingDirectory: session.workingDirectory
@@ -269,10 +271,10 @@ final class HandoffService {
         }
 
         do {
-            try await processManager.startSession(moved, deliverGoal: false)
+            try await processStarter.startSession(moved, deliverGoal: false)
         } catch {
-            if isCancelled() {
-                abandon(moved)
+            if await isCancelled() {
+                await stopAndAbandon(moved)
                 throw HandoffError.aborted
             }
             // Nothing has been deleted, so the session can simply go back.
@@ -281,6 +283,12 @@ final class HandoffService {
         }
 
         return moved
+    }
+
+    /// The session can disappear while the destination is starting.
+    func stopAndAbandon(_ session: Session) async {
+        guard await processStarter.terminate(sessionID: session.id, includingDetached: true) else { return }
+        abandon(session)
     }
 
     /// Session vanished mid-handoff (delete). Drops the unused destination
@@ -320,17 +328,8 @@ final class HandoffService {
 
     /// The destination never got going. Puts the session back on the agent it
     /// came from, which still has its transcript because nothing was deleted.
-    func rollback(_ session: Session, isCancelled: () -> Bool = { false }) async throws -> Session {
+    func rollback(_ session: Session, isCancelled: @MainActor () async -> Bool = { false }) async throws -> Session {
         guard let pending = session.pendingHandoff else { return session }
-
-        // Discard the destination transcript we wrote; it is unreferenced now.
-        if let writer = registry.writer(for: session.agent),
-           let targetSessionID = session.agentSessionID {
-            try? writer.removeNativeState(
-                sessionID: targetSessionID,
-                workingDirectory: session.workingDirectory
-            )
-        }
 
         var restored = session
         restored.agent = pending.sourceAgent
@@ -340,11 +339,12 @@ final class HandoffService {
         restored.effort = pending.sourceEffort
         restored.pendingHandoff = nil
 
-        guard await processManager.terminate(sessionID: session.id, includingDetached: true) else {
+        guard await processStarter.terminate(sessionID: session.id, includingDetached: true) else {
             throw HandoffError.sourceCouldNotStop
         }
-        guard !isCancelled() else { throw HandoffError.aborted }
-        try await processManager.startSession(restored, deliverGoal: false)
+        abandon(session)
+        guard await !isCancelled() else { throw HandoffError.aborted }
+        try await processStarter.startSession(restored, deliverGoal: false)
 
         return restored
     }

@@ -38,27 +38,46 @@ final class AppEnvironment {
     let isBoardDemo: Bool
     let startupWarning: String?
     /// Non-nil when `Core` is the authoritative session/lifecycle owner
-    /// (all non-UI-testing, non-demo launches).
+    /// (all non-demo launches, including `UI_TESTING=1`).
     let rustCoreConfig: CoreConfig?
 
     init() {
+        let isUnitTestHost = NSClassFromString("XCTestCase") != nil
         isUITesting = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
         isBoardDemo = ProcessInfo.processInfo.environment["FLOTILLA_DEMO_DATA"] == "1"
-        // Same support root as hooks/tmux/companion (`TmuxSessionWrapping`),
-        // so Ephemeral never shares prod sqlite or Worktrees.
-        let supportDirectory = TmuxSessionWrapping.defaultSupportDirectory()
-        worktreeBaseDirectory = isUITesting
-            ? Self.uiTestWorktreeBasePath
-            : supportDirectory.appendingPathComponent("Worktrees", isDirectory: true)
+        let useCoreInUITesting = isUITesting && !isBoardDemo
 
         let locator = PATHExecutableLocator()
         gitService = GitService(gitExecutable: locator.locate("git"))
         ghService = locator.locate("gh").map { GhService(ghExecutable: $0) }
-        if !isUITesting && !isBoardDemo {
-            GitService.sweepWorktreeTrash(in: worktreeBaseDirectory)
+
+        let uiCorePaths: (supportDir: URL, dbPath: URL)?
+        let coreConfig: CoreConfig?
+        if useCoreInUITesting {
+            do {
+                let prepared = try Self.prepareIsolatedUITestCoreEnvironment(
+                    worktreeBaseDirectory: Self.uiTestWorktreeBasePath,
+                    locator: locator
+                )
+                uiCorePaths = (prepared.supportDir, prepared.dbPath)
+                coreConfig = prepared.config
+            } catch {
+                preconditionFailure("UI test Core setup failed: \(error.localizedDescription)")
+            }
+        } else {
+            uiCorePaths = nil
+            coreConfig = nil
         }
 
-        if !isUITesting && !isBoardDemo {
+        // Same support root as hooks/tmux/companion (`TmuxSessionWrapping`),
+        // so Ephemeral never shares prod sqlite or Worktrees.
+        let supportDirectory = uiCorePaths?.supportDir ?? TmuxSessionWrapping.defaultSupportDirectory()
+        worktreeBaseDirectory = isUITesting
+            ? Self.uiTestWorktreeBasePath
+            : supportDirectory.appendingPathComponent("Worktrees", isDirectory: true)
+
+        if !isUITesting && !isBoardDemo && !isUnitTestHost {
+            GitService.sweepWorktreeTrash(in: worktreeBaseDirectory)
             let dbPath = supportDirectory.appendingPathComponent("flotilla.sqlite")
             let tmuxConfig = TmuxSessionWrapping.defaultConfiguration(supportDirectory: supportDirectory).ffi
             #if FLOTILLA_EPHEMERAL
@@ -84,18 +103,29 @@ final class AppEnvironment {
                 baseEnvironment: [:]
             )
         } else {
-            rustCoreConfig = nil
+            rustCoreConfig = coreConfig
         }
 
-        if isBoardDemo {
-            // In-memory on purpose: the demo fleet must never reach the
-            // user's `flotilla.sqlite`.
+        if isBoardDemo || isUnitTestHost {
+            // In-memory on purpose: the demo fleet and unit-test host must
+            // never reach the user's `flotilla.sqlite`.
             let repository = Self.makeInMemoryRepositoryOrCrash()
-            BoardDemoFixtures.seed(into: repository)
+            if isBoardDemo {
+                BoardDemoFixtures.seed(into: repository)
+            }
             sessionRepository = repository
             startupWarning = nil
         } else if isUITesting {
-            let repository = (try? GRDBSessionRepository()) ?? Self.makeInMemoryRepositoryOrCrash()
+            let repository: GRDBSessionRepository
+            if let uiDbPath = uiCorePaths?.dbPath {
+                do {
+                    repository = try GRDBSessionRepository(path: uiDbPath)
+                } catch {
+                    preconditionFailure("UI test Core database setup failed: \(error.localizedDescription)")
+                }
+            } else {
+                repository = (try? GRDBSessionRepository()) ?? Self.makeInMemoryRepositoryOrCrash()
+            }
             Self.seedFixtures(into: repository)
             sessionRepository = repository
             startupWarning = nil
@@ -129,6 +159,84 @@ final class AppEnvironment {
                 startupWarning = "Persistent session storage is unavailable (\(detail)). Creating or changing sessions is blocked until storage works again."
             }
         }
+    }
+
+    private static func prepareIsolatedUITestCoreEnvironment(
+        worktreeBaseDirectory: URL,
+        locator: ExecutableLocating
+    ) throws -> (config: CoreConfig, supportDir: URL, dbPath: URL) {
+        let fileManager = FileManager.default
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let env = ProcessInfo.processInfo.environment
+
+        let coreRoot = fileManager.temporaryDirectory
+            .appendingPathComponent("flotilla-uitest-core-\(pid)-\(UUID().uuidString.prefix(8))", isDirectory: true)
+        let supportDir = env["FLOTILLA_SUPPORT_DIR"].map { URL(fileURLWithPath: $0, isDirectory: true) }
+            ?? coreRoot.appendingPathComponent("support", isDirectory: true)
+        let hookGlobalsDir = coreRoot.appendingPathComponent("hook-globals", isDirectory: true)
+        let fakeHome = coreRoot.appendingPathComponent("home", isDirectory: true)
+        let mockBinDir = fakeHome.appendingPathComponent(".local/bin", isDirectory: true)
+        let dbPath = supportDir.appendingPathComponent("flotilla.sqlite")
+
+        for dir in [coreRoot, supportDir, hookGlobalsDir, fakeHome, mockBinDir] {
+            try fileManager.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+
+        let mockScript = """
+        #!/bin/sh
+        for arg in "$@"; do
+          case "$arg" in
+            --version|-v|-V) echo "1.0.0-mock"; exit 0 ;;
+          esac
+        done
+        stty -ixon 2>/dev/null || true
+        echo "Mock agent ready"
+        exec /bin/cat
+        """
+        for tool in ["claude", "codex", "opencode", "agy", "cursor-agent"] {
+            let toolURL = mockBinDir.appendingPathComponent(tool)
+            try mockScript.write(to: toolURL, atomically: true, encoding: .utf8)
+            try fileManager.setAttributes([.posixPermissions: 0o755], ofItemAtPath: toolURL.path)
+        }
+
+        let socketName = env["FLOTILLA_TMUX_SOCKET"] ?? "flotilla-uitest-\(pid)"
+        setenv("FLOTILLA_SUPPORT_DIR", supportDir.path, 1)
+        setenv("FLOTILLA_TMUX_SOCKET", socketName, 1)
+        setenv("FLOTILLA_TMUX_TEST_MODE", "1", 1)
+        setenv("HOME", fakeHome.path, 1)
+
+        var baseEnvironment = env
+        let existingPath = env["PATH"] ?? "/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin"
+        baseEnvironment["PATH"] = "\(mockBinDir.path):\(existingPath)"
+        baseEnvironment["HOME"] = fakeHome.path
+        baseEnvironment["FLOTILLA_SUPPORT_DIR"] = supportDir.path
+        baseEnvironment["FLOTILLA_TMUX_SOCKET"] = socketName
+        baseEnvironment["FLOTILLA_TMUX_TEST_MODE"] = "1"
+
+        let tmuxConfig = TmuxSessionWrapping.defaultConfiguration(
+            supportDirectory: supportDir,
+            socketName: socketName,
+            fallbackIfUnavailable: true
+        ).ffi
+
+        let config = CoreConfig(
+            dbPath: dbPath.path,
+            settingsPath: nil,
+            supportDir: supportDir.path,
+            defaultWorktreeDir: worktreeBaseDirectory.path,
+            tmux: tmuxConfig,
+            tmuxExecutable: locator.locate("tmux")?.path,
+            gitExecutable: locator.locate("git")?.path,
+            hookGlobalPaths: HookGlobalConfigPaths(
+                antigravityGlobalHooksFile: hookGlobalsDir.appendingPathComponent("antigravity-hooks.json").path,
+                cursorGlobalHooksFile: hookGlobalsDir.appendingPathComponent("cursor-hooks.json").path,
+                opencodeGlobalPluginsDir: hookGlobalsDir.appendingPathComponent("opencode-plugins").path
+            ),
+            hostName: "Flotilla UITest",
+            hostBundleIdentifier: Bundle.main.bundleIdentifier,
+            baseEnvironment: baseEnvironment
+        )
+        return (config, supportDir, dbPath)
     }
 
     private static func resetUITestWorktreeDirectories() {

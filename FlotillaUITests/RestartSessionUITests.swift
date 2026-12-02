@@ -55,4 +55,23 @@ final class RestartSessionUITests: XCTestCase {
             XCTAssertTrue(workingIndicator.waitForExistence(timeout: 3))
         }
     }
+
+    func testCoreBackedRestartCrashedSessionRecoversToWorking() {
+        let app = XCUIApplication()
+        app.launchArguments.append(contentsOf: ["-ApplePersistenceIgnoreState", "YES"])
+        app.launchEnvironment["UI_TESTING"] = "1"
+        app.launchEnvironment["UI_TESTING_USE_CORE"] = "1"
+        app.launch()
+
+        let row = element(app, AXID.sessionRow("Build pipeline error"))
+        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        row.click()
+
+        let restartButton = element(app, .restartSessionButton)
+        XCTAssertTrue(restartButton.waitForExistence(timeout: 3))
+        restartButton.click()
+
+        let workingIndicator = element(app, AXID.sessionRowStatus("Build pipeline error"))
+        XCTAssertTrue(workingIndicator.waitForExistence(timeout: 5))
+    }
 }

@@ -143,7 +143,7 @@ final class CompanionHost {
         adapters.screen = { id in await screenReader?.readScreen(for: id) }
         adapters.send = { [weak store] id, data in store?.process(for: id)?.send(input: data) }
         adapters.deliver = { [weak store] id, text in
-            guard let store else { throw SessionProcessManager.MessageDeliveryError.noLiveProcess }
+            guard let store else { throw MessageDeliveryError.noLiveProcess }
             try await store.deliverMessage(text, to: id)
         }
         adapters.bridge = bridge

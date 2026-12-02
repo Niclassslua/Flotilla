@@ -468,14 +468,9 @@ final class AgentSessionProviderTests: XCTestCase {
     func testAppStoreSyncDiscoveredTitleUpdatesSessionAndPersists() throws {
         let repo = try GRDBSessionRepository()
         let gitService = MockGitService()
-        let processManager = SessionProcessManager(
-            locator: TestExecutableLocator(),
-            processFactory: TestProcessFactory()
-        )
         let store = AppStore(
             repository: repo,
             gitService: gitService,
-            processManager: processManager,
             worktreeBaseDirectoryProvider: { FileManager.default.temporaryDirectory }
         )
 

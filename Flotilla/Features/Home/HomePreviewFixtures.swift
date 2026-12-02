@@ -334,7 +334,6 @@ enum HomePreviewData {
         AppStore(
             repository: PreviewSessionRepository(projects: projects, sessions: sessions),
             gitService: PreviewGitService(),
-            processManager: SessionProcessManager(processFactory: MockPTYProcessFactory()),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: NSTemporaryDirectory()) }
         )
     }

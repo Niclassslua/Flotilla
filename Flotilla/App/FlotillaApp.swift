@@ -15,7 +15,7 @@ struct FlotillaApp: App {
     @NSApplicationDelegateAdaptor(TerminationDelegate.self) private var terminationDelegate
     @State private var store: AppStore
     @State private var terminalManager: TerminalManager
-    @State private var hookCoordinator: HookCoordinator
+    @State private var notificationCoordinator: NotificationCoordinator
     @State private var settingsViewModel: SettingsViewModel
     @State private var startupCheck: StartupCheckViewModel
     @State private var navigator: WorkspaceNavigator
@@ -101,16 +101,6 @@ struct FlotillaApp: App {
         let locator: any ExecutableLocating = environment.isUITesting
             ? UITestExecutableLocator()
             : PATHExecutableLocator()
-        let processFactory: any PTYProcessCreating = environment.isUITesting
-            ? MockPTYProcessFactory(echoesInput: true)
-            : SystemPTYProcessFactory()
-
-        let processManager = SessionProcessManager(
-            locator: locator,
-            processFactory: processFactory,
-            settingsProvider: { settingsViewModel.settings }
-        )
-        processManager.preparesCompanionRuntimes = !environment.isUITesting
         let corePilot: (any CorePilotDriving)?
         var coreStartupError: String?
         if let rustCoreConfig = environment.rustCoreConfig {
@@ -133,7 +123,6 @@ struct FlotillaApp: App {
             repository: environment.sessionRepository,
             gitService: environment.gitService,
             ghService: environment.ghService,
-            processManager: processManager,
             worktreeBaseDirectoryProvider: {
                 let configuredPath = settingsViewModel.settings.worktreeBaseDirectory
                 return configuredPath.isEmpty ? environment.worktreeBaseDirectory : URL(fileURLWithPath: configuredPath)
@@ -174,12 +163,12 @@ struct FlotillaApp: App {
         ))
         let terminalManager = TerminalManager()
         _terminalManager = State(initialValue: terminalManager)
-        let hookCoordinator = HookCoordinator(
+        let screenReader = SessionScreenReader(
+            terminalManager: terminalManager,
+            tmuxExecutable: locator.locate("tmux")
+        )
+        let notificationCoordinator = NotificationCoordinator(
             store: appStore,
-            screenReader: SessionScreenReader(
-                terminalManager: terminalManager,
-                tmuxExecutable: locator.locate("tmux")
-            ),
             isConfiguredToNotify: {
                 settingsViewModel.settings.notifications.isConfiguredToNotify
             },
@@ -188,7 +177,7 @@ struct FlotillaApp: App {
                 return settingsViewModel.settings.notifications.shouldNotifyWaitingForInput(isActive: isActive)
             }
         )
-        _hookCoordinator = State(initialValue: hookCoordinator)
+        _notificationCoordinator = State(initialValue: notificationCoordinator)
 
         let navigator = WorkspaceNavigator()
         _navigator = State(initialValue: navigator)
@@ -222,7 +211,7 @@ struct FlotillaApp: App {
         _companionHost = State(initialValue: CompanionHost(
             store: appStore,
             gitService: environment.gitService,
-            screenReader: environment.isUITesting ? nil : hookCoordinator.screenReader,
+            screenReader: environment.isUITesting ? nil : screenReader,
             defaults: environment.isUITesting ? UserDefaults(suiteName: "FlotillaUITests-companion-\(ProcessInfo.processInfo.processIdentifier)")! : .standard,
             openCodeSubscription: { settingsViewModel.settings.openCodeSubscription }
         ))
@@ -296,7 +285,7 @@ struct FlotillaApp: App {
                 store: store,
                 terminalManager: terminalManager,
                 navigator: navigator,
-                hookCoordinator: hookCoordinator,
+                notificationCoordinator: notificationCoordinator,
                 startupCheck: startupCheck,
                 settingsViewModel: settingsViewModel,
                 // The demo fleet has no live PTYs, so the real screen
@@ -304,7 +293,10 @@ struct FlotillaApp: App {
                 // would render empty.
                 screenReader: Self.isBoardDemo
                     ? BoardDemoScreenReader()
-                    : hookCoordinator.screenReader
+                    : SessionScreenReader(
+                        terminalManager: terminalManager,
+                        tmuxExecutable: PATHExecutableLocator().locate("tmux")
+                    )
             )
             .environment(companionHost)
             .environment(screenshotMonitor)
@@ -312,7 +304,7 @@ struct FlotillaApp: App {
             .environment(\.editorFontSize, settingsViewModel.settings.terminal.editorFontSize)
             .onChange(of: settingsViewModel.settings.notifications.delivery) { _, delivery in
                 foregroundNotificationGate.withLock { $0 = (delivery == .always) }
-                if delivery != .never { Task { await HookCoordinator.requestAuthorizationIfUndetermined() } }
+                if delivery != .never { Task { await NotificationCoordinator.requestAuthorizationIfUndetermined() } }
             }
         }
         .windowToolbarStyle(.unified(showsTitle: false))

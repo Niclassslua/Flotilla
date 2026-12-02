@@ -49,18 +49,14 @@ final class IssueSessionTests: XCTestCase {
     )
 
     private func makeStore(settings: AppSettings = AppSettings(), git: MockGitService = MockGitService(), repository: GRDBSessionRepository? = nil) throws -> AppStore {
-        AppStore(
-            repository: try repository ?? GRDBSessionRepository(),
+        let repo = try repository ?? GRDBSessionRepository()
+        return AppStore(
+            repository: repo,
             gitService: git,
             ghService: MockGhService(),
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-                processFactory: RecordingProcessFactory(),
-                settingsProvider: { settings },
-                tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
-            ),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
-            settingsProvider: { settings }
+            settingsProvider: { settings },
+            corePilot: StubCorePilotDriver(repository: repo, gitService: git)
         )
     }
 

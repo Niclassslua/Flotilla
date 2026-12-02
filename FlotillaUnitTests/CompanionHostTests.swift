@@ -52,10 +52,6 @@ final class CompanionHostPairingTests: XCTestCase {
         let appStore = AppStore(
             repository: try GRDBSessionRepository(),
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-                processFactory: RecordingProcessFactory()
-            ),
             worktreeBaseDirectoryProvider: { directory }
         )
         let host = CompanionHost(
@@ -114,10 +110,6 @@ final class CompanionHostPairingTests: XCTestCase {
         let appStore = AppStore(
             repository: try GRDBSessionRepository(),
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-                processFactory: RecordingProcessFactory()
-            ),
             worktreeBaseDirectoryProvider: { directory }
         )
         let host = CompanionHost(

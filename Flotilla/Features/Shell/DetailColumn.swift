@@ -321,6 +321,11 @@ struct DetailColumn: View {
             }
         } else {
             terminalUnavailableState(for: session)
+                .overlay {
+                    agentExitOverlay(for: session)
+                        .flotillaAnimation(.normal, value: store.agentExit(for: session.id))
+                        .flotillaAnimation(.normal, value: store.isAgentExitOutputRevealed(for: session.id))
+                }
         }
     }
 

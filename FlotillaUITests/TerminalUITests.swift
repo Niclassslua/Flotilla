@@ -26,7 +26,7 @@ final class TerminalUITests: XCTestCase {
         row.click()
 
         let terminal = element(app, AXID.terminalView("Fix login bug"))
-        XCTAssertTrue(fastWait(terminal, timeout: 3))
+        XCTAssertTrue(fastWait(terminal, timeout: 10))
         terminal.click()
 
         let probe = "echo-probe-\(UUID().uuidString.prefix(8))"

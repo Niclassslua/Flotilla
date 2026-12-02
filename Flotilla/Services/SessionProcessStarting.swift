@@ -1,15 +1,7 @@
 import Foundation
 import SessionKit
-import ProcessKit
 
-/// The slice of `SessionProcessManager` that relaunching a session needs.
-///
-/// It exists so `HandoffService` can be tested without standing up a real
-/// process manager, tmux probe and PTY factory to assert something as simple
-/// as "the source was killed before the destination started". `SessionProcessManager`
-/// is otherwise the one collaborator in the app layer with no protocol seam,
-/// and this is deliberately the narrowest one that does the job rather than an
-/// interface over the whole class.
+/// Starts and stops an agent when a handoff replaces the process for a session.
 @MainActor
 protocol SessionProcessStarting: AnyObject {
     /// Launches `session` under the agent it currently names.
@@ -19,8 +11,23 @@ protocol SessionProcessStarting: AnyObject {
     func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool
 }
 
-extension SessionProcessManager: SessionProcessStarting {
-    func startSession(_ session: Session, deliverGoal: Bool) async throws {
-        try await start(session: session, deliverGoal: deliverGoal)
+/// Used only for demo/in-memory `AppStore` instances that have no `CorePilotDriver`.
+@MainActor
+final class NoOpSessionProcessStarter: SessionProcessStarting {
+    func startSession(_ session: Session, deliverGoal: Bool) async throws {}
+    func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool { true }
+}
+
+enum MessageDeliveryError: LocalizedError, Equatable {
+    case emptyMessage
+    case noLiveProcess
+    case reliableTransportUnavailable
+
+    var errorDescription: String? {
+        switch self {
+        case .emptyMessage: "The review message is empty."
+        case .noLiveProcess: "The session has no running agent."
+        case .reliableTransportUnavailable: "Reliable message delivery requires a tmux-backed session."
+        }
     }
 }

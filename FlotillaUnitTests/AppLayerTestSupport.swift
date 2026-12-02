@@ -235,3 +235,132 @@ final class ControllableSessionRepository: SessionRepository, @unchecked Sendabl
     }
     func deleteAllCommitAttribution() throws { try inner.deleteAllCommitAttribution() }
 }
+
+@MainActor
+final class StubCorePilotDriver: CorePilotDriving {
+    private let repository: SessionRepository
+    private let gitService: GitServiceProtocol?
+    private let worktreeBaseDirectory: URL
+    private let processFactory: RecordingProcessFactory?
+
+    init(
+        repository: SessionRepository,
+        gitService: GitServiceProtocol? = nil,
+        worktreeBaseDirectory: URL = URL(fileURLWithPath: "/tmp/worktrees"),
+        processFactory: RecordingProcessFactory? = nil
+    ) {
+        self.repository = repository
+        self.gitService = gitService
+        self.worktreeBaseDirectory = worktreeBaseDirectory
+        self.processFactory = processFactory
+    }
+
+    func attach(to store: AppStore) {
+        _ = refreshSnapshot(in: store)
+    }
+
+    func refreshSnapshot(in store: AppStore) -> Bool {
+        guard let loaded = try? repository.loadAll() else { return false }
+        store.applyCoreSnapshot(projects: loaded.projects, sessions: loaded.sessions)
+        return true
+    }
+
+    func deliverMessage(_ text: String, to sessionID: UUID) async throws {}
+    func process(for sessionID: UUID) -> PTYProcessProtocol? { nil }
+
+    func createSession(
+        title: String,
+        goal: String,
+        agent: AgentKind,
+        model: String?,
+        effort: AgentEffort?,
+        initialMode: SessionMode,
+        projectFolder: URL?,
+        useNewWorktree: Bool,
+        linkedIssue: IssueLink?,
+        selectAfterCreating: Bool,
+        in store: AppStore
+    ) async -> UUID? {
+        let sessionID = UUID()
+        let resolvedTitle = linkedIssue?.sessionTitle ?? title
+        var projectID: UUID?
+        var workingDir = projectFolder ?? URL(fileURLWithPath: "/tmp/general-session")
+        var worktreeInfo: WorktreeInfo?
+
+        if let projectFolder {
+            if let existing = store.projects.first(where: { $0.rootPath.standardizedFileURL == projectFolder.standardizedFileURL }) {
+                projectID = existing.id
+            } else {
+                let project = Project(name: projectFolder.lastPathComponent, rootPath: projectFolder)
+                try? repository.save(project)
+                projectID = project.id
+            }
+            if useNewWorktree, let gitService {
+                let branch = linkedIssue?.branchName() ?? BranchNaming.generate(from: resolvedTitle)
+                let dest = worktreeBaseDirectory.appendingPathComponent(branch, isDirectory: true)
+                if let wt = try? await gitService.createWorktree(basePath: projectFolder, branch: branch, destination: dest) {
+                    workingDir = wt.path
+                    worktreeInfo = WorktreeInfo(branchName: wt.branch, worktreePath: wt.path, baseCheckoutPath: projectFolder)
+                }
+            }
+        }
+
+        let session = Session(
+            id: sessionID,
+            title: resolvedTitle,
+            goal: goal,
+            agent: agent,
+            model: model,
+            effort: effort,
+            projectID: projectID,
+            workingDirectory: workingDir,
+            worktree: worktreeInfo,
+            startingMode: initialMode,
+            linkedIssue: linkedIssue
+        )
+        try? repository.save(session)
+        _ = processFactory?.makeProcess()
+        _ = refreshSnapshot(in: store)
+        if selectAfterCreating {
+            store.selectedSessionID = sessionID
+        }
+        return sessionID
+    }
+
+    func restartSession(sessionID: UUID, fresh: Bool, in store: AppStore) async {
+        _ = processFactory?.makeProcess()
+        transitionSession(sessionID: sessionID, to: .working, in: store)
+    }
+
+    func deleteSession(sessionID: UUID, deleteWorktree: Bool, deleteBranch: Bool, in store: AppStore) async {
+        try? repository.delete(sessionID: sessionID)
+        if store.selectedSessionID == sessionID { store.selectedSessionID = nil }
+        _ = refreshSnapshot(in: store)
+    }
+
+    func saveProject(_ project: Project, in store: AppStore) {
+        try? repository.save(project)
+        _ = refreshSnapshot(in: store)
+    }
+
+    func deleteProject(id: UUID, in store: AppStore) {
+        try? repository.delete(projectID: id)
+        _ = refreshSnapshot(in: store)
+    }
+
+    func saveSession(_ session: Session, in store: AppStore) {
+        try? repository.save(session)
+        _ = refreshSnapshot(in: store)
+    }
+
+    func transitionSession(sessionID: UUID, to status: SessionStatus, in store: AppStore) {
+        guard var session = try? repository.loadAll().sessions.first(where: { $0.id == sessionID }) else { return }
+        session.status = status
+        try? repository.save(session)
+        _ = refreshSnapshot(in: store)
+    }
+
+    func startSession(_ session: Session, deliverGoal: Bool) async throws {}
+    func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool { true }
+    func shutdown() {}
+}

@@ -7,13 +7,8 @@ import SettingsKit
 @testable import TranscriptKit
 @testable import Flotilla
 
-/// Covers the seam where a handoff meets `AppStore`'s existing crash handling.
-///
-/// The generic resume self-heal in `handleProcessEvent` clears `agentSessionID`
-/// and relaunches with a blank context. That is right for a stale resume and
-/// catastrophic for a handoff — it would discard the transcript the move just
-/// wrote while the source sits waiting to be cleaned up. These tests exist to
-/// keep the handoff branch ahead of it.
+/// Covers `AppStore`'s handoff probation, rollback, and cancellation-on-delete
+/// behavior on top of `CorePilotDriving`.
 @MainActor
 final class AppStoreHandoffTests: XCTestCase {
     private var home: URL!
@@ -29,26 +24,170 @@ final class AppStoreHandoffTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    private func manager(factory: RecordingProcessFactory) -> SessionProcessManager {
-        SessionProcessManager(
-            locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-            processFactory: factory,
-            tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
-        )
+    @MainActor
+    private final class MockCorePilotDriver: CorePilotDriving {
+        private weak var store: AppStore?
+        private let repository: SessionRepository
+        private let home: URL
+        var processes: [UUID: MockPTYProcess] = [:]
+        var startedCount = 0
+        var onTerminateEntered: XCTestExpectation?
+        private var releaseContinuation: CheckedContinuation<Void, Never>?
+
+        init(repository: SessionRepository, home: URL) {
+            self.repository = repository
+            self.home = home
+        }
+
+        func releaseStalledTerminate() {
+            releaseContinuation?.resume()
+            releaseContinuation = nil
+        }
+
+        func attach(to store: AppStore) {
+            self.store = store
+            _ = refreshSnapshot(in: store)
+        }
+
+        func refreshSnapshot(in store: AppStore) -> Bool {
+            guard let loaded = try? repository.loadAll() else { return false }
+            store.applyCoreSnapshot(projects: loaded.projects, sessions: loaded.sessions)
+            return true
+        }
+
+        func deliverMessage(_ text: String, to sessionID: UUID) async throws {}
+
+        func process(for sessionID: UUID) -> PTYProcessProtocol? {
+            processes[sessionID]
+        }
+
+        func createSession(
+            title: String,
+            goal: String,
+            agent: AgentKind,
+            model: String?,
+            effort: AgentEffort?,
+            initialMode: SessionMode,
+            projectFolder: URL?,
+            useNewWorktree: Bool,
+            linkedIssue: IssueLink?,
+            selectAfterCreating: Bool,
+            in store: AppStore
+        ) async -> UUID? {
+            let id = UUID()
+            let session = Session(
+                id: id,
+                title: title,
+                goal: goal,
+                agent: agent,
+                model: model,
+                effort: effort,
+                projectID: nil,
+                workingDirectory: projectFolder ?? home,
+                startingMode: initialMode,
+                agentSessionID: id.uuidString,
+                linkedIssue: linkedIssue
+            )
+            try? repository.save(session)
+            let proc = MockPTYProcess()
+            try? proc.start(
+                executable: URL(fileURLWithPath: "/usr/bin/env"),
+                arguments: [],
+                environment: [:],
+                workingDirectory: session.workingDirectory,
+                initialSize: PTYSize(cols: 80, rows: 24)
+            )
+            processes[id] = proc
+            startedCount += 1
+            _ = refreshSnapshot(in: store)
+            if selectAfterCreating {
+                store.selectedSessionID = id
+            }
+            return id
+        }
+
+        func restartSession(sessionID: UUID, fresh: Bool, in store: AppStore) async {
+            _ = await terminate(sessionID: sessionID, includingDetached: true)
+            guard let session = try? repository.loadAll().sessions.first(where: { $0.id == sessionID }) else { return }
+            try? await startSession(session, deliverGoal: false)
+        }
+
+        func deleteSession(sessionID: UUID, deleteWorktree: Bool, deleteBranch: Bool, in store: AppStore) async {
+            processes.removeValue(forKey: sessionID)?.terminate()
+            try? repository.delete(sessionID: sessionID)
+            if store.selectedSessionID == sessionID {
+                store.selectedSessionID = nil
+            }
+            _ = refreshSnapshot(in: store)
+        }
+
+        func saveProject(_ project: Project, in store: AppStore) {
+            try? repository.save(project)
+            _ = refreshSnapshot(in: store)
+        }
+
+        func deleteProject(id: UUID, in store: AppStore) {
+            try? repository.delete(projectID: id)
+            _ = refreshSnapshot(in: store)
+        }
+
+        func saveSession(_ session: Session, in store: AppStore) {
+            try? repository.save(session)
+            _ = refreshSnapshot(in: store)
+        }
+
+        func transitionSession(sessionID: UUID, to status: SessionStatus, in store: AppStore) {
+            guard var session = try? repository.loadAll().sessions.first(where: { $0.id == sessionID }) else { return }
+            session.status = status
+            try? repository.save(session)
+            _ = refreshSnapshot(in: store)
+        }
+
+        func startSession(_ session: Session, deliverGoal: Bool) async throws {
+            var updated = session
+            updated.status = .working
+            try? repository.save(updated)
+            let proc = MockPTYProcess()
+            try? proc.start(
+                executable: URL(fileURLWithPath: "/usr/bin/env"),
+                arguments: [],
+                environment: [:],
+                workingDirectory: session.workingDirectory,
+                initialSize: PTYSize(cols: 80, rows: 24)
+            )
+            processes[session.id] = proc
+            startedCount += 1
+            if let store {
+                _ = refreshSnapshot(in: store)
+            }
+        }
+
+        func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool {
+            if let entered = onTerminateEntered {
+                onTerminateEntered = nil
+                entered.fulfill()
+                await withCheckedContinuation { continuation in
+                    releaseContinuation = continuation
+                }
+            }
+            processes.removeValue(forKey: sessionID)?.terminate()
+            return true
+        }
+
+        func shutdown() {}
     }
 
-    private func handoffService(processManager: SessionProcessManager) -> HandoffService {
+    private func handoffService(driver: MockCorePilotDriver) -> HandoffService {
         let claude = ClaudeTranscriptCodec(homeDirectory: home)
         let codex = CodexTranscriptCodec(homeDirectory: home)
         let readers: [any TranscriptReading] = [claude, codex]
         let writers: [any TranscriptWriting] = [claude, codex]
         return HandoffService(
-            processManager: processManager,
+            processManager: driver,
             registry: TranscriptCodecRegistry(readers: readers, writers: writers)
         )
     }
 
-    /// Gives the session a transcript to move, as its agent would have.
     private func seedClaudeTranscript(for session: Session) throws {
         let id = try XCTUnwrap(session.agentSessionID)
         let directory = home
@@ -66,10 +205,6 @@ final class AppStoreHandoffTests: XCTestCase {
             .write(to: directory.appendingPathComponent("\(id).jsonl"), atomically: true, encoding: .utf8)
     }
 
-    /// `SessionProcessManager` hands a process exit to the main actor through a
-    /// `Task`, so the effect of firing a termination handler is not visible on
-    /// the next line. Polls rather than sleeping a fixed interval so the test
-    /// is neither flaky nor slower than it needs to be.
     private func waitUntil(
         _ condition: () -> Bool,
         timeout: Duration = .seconds(2),
@@ -85,45 +220,18 @@ final class AppStoreHandoffTests: XCTestCase {
         XCTFail("condition not met within \(timeout)", file: file, line: line)
     }
 
-    private final class StalledTmuxStop: TmuxSessionTerminating {
-        let entered: XCTestExpectation
-        let release = DispatchSemaphore(value: 0)
-
-        init(entered: XCTestExpectation) { self.entered = entered }
-
-        func killSession(named name: String, tmuxExecutable: URL) -> Bool {
-            entered.fulfill()
-            _ = release.wait(timeout: .now() + 5)
-            return true
-        }
-
-        func listSessions(tmuxExecutable: URL) -> [String] { [] }
-    }
-
-    private func makeStore(terminator: StalledTmuxStop? = nil) throws -> (AppStore, RecordingProcessFactory) {
-        let factory = RecordingProcessFactory()
-        let processManager: SessionProcessManager
-        if let terminator {
-            processManager = SessionProcessManager(
-                locator: AppLayerExecutableLocator(
-                    executable: URL(fileURLWithPath: "/usr/bin/env"),
-                    tmuxExecutable: URL(fileURLWithPath: "/nonexistent/flotilla-test-tmux")
-                ),
-                processFactory: factory,
-                tmuxTerminator: terminator,
-                tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
-            )
-        } else {
-            processManager = manager(factory: factory)
-        }
+    private func makeStore(terminateEntered: XCTestExpectation? = nil) throws -> (AppStore, MockCorePilotDriver) {
+        let repository = try GRDBSessionRepository()
+        let driver = MockCorePilotDriver(repository: repository, home: home)
+        driver.onTerminateEntered = terminateEntered
         let store = AppStore(
-            repository: try GRDBSessionRepository(),
+            repository: repository,
             gitService: MockGitService(),
-            processManager: processManager,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
-            handoffService: handoffService(processManager: processManager)
+            handoffService: handoffService(driver: driver),
+            corePilot: driver
         )
-        return (store, factory)
+        return (store, driver)
     }
 
     private func startedSession(in store: AppStore) async throws -> Session {
@@ -138,9 +246,8 @@ final class AppStoreHandoffTests: XCTestCase {
     }
 
     func testDeleteDuringStalledRestartDoesNotLaunchOrResurrectSession() async throws {
-        let entered = expectation(description: "restart reached tmux teardown")
-        let terminator = StalledTmuxStop(entered: entered)
-        let (store, factory) = try makeStore(terminator: terminator)
+        let entered = expectation(description: "restart reached stop")
+        let (store, driver) = try makeStore(terminateEntered: entered)
         let session = try await startedSession(in: store)
 
         let restart = Task { await store.restartSession(sessionID: session.id) }
@@ -149,18 +256,17 @@ final class AppStoreHandoffTests: XCTestCase {
         await waitUntil { store.sessions.isEmpty }
         XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
 
-        terminator.release.signal()
+        driver.releaseStalledTerminate()
         await restart.value
         await delete.value
-        XCTAssertEqual(factory.processes.count, 1)
+        XCTAssertEqual(driver.startedCount, 1)
         XCTAssertNil(store.process(for: session.id))
         XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
     }
 
     func testDeleteDuringStalledHandoffDiscardsDestinationAndRejectsConcurrentRestart() async throws {
-        let entered = expectation(description: "handoff reached tmux teardown")
-        let terminator = StalledTmuxStop(entered: entered)
-        let (store, factory) = try makeStore(terminator: terminator)
+        let entered = expectation(description: "handoff reached stop")
+        let (store, driver) = try makeStore(terminateEntered: entered)
         let session = try await startedSession(in: store)
         try seedClaudeTranscript(for: session)
 
@@ -168,15 +274,15 @@ final class AppStoreHandoffTests: XCTestCase {
         await fulfillment(of: [entered], timeout: 2)
         await store.restartSession(sessionID: session.id)
         XCTAssertNotNil(store.lastOperationError)
-        XCTAssertEqual(factory.processes.count, 1)
+        XCTAssertEqual(driver.startedCount, 1)
 
         let delete = Task { await store.deleteSession(sessionID: session.id, deleteWorktree: false) }
         await waitUntil { store.sessions.isEmpty }
-        terminator.release.signal()
+        driver.releaseStalledTerminate()
         await handoff.value
         await delete.value
 
-        XCTAssertEqual(factory.processes.count, 1)
+        XCTAssertEqual(driver.startedCount, 1)
         XCTAssertNil(store.process(for: session.id))
         XCTAssertTrue(try store.repository.loadAll().sessions.isEmpty)
         let codexFiles = FileManager.default.enumerator(
@@ -200,12 +306,10 @@ final class AppStoreHandoffTests: XCTestCase {
         XCTAssertEqual(moved.pendingHandoff?.sourceAgent, .claudeCode)
         XCTAssertNotNil(moved.nativeTranscriptPath)
 
-        // Persisted, so a relaunch mid-probation finds the move recorded.
         let (_, persisted) = try XCTUnwrap(store.repository.loadAll())
         XCTAssertEqual(persisted.first?.agent, .codexCLI)
     }
 
-    /// The regression this whole branch exists to prevent.
     func testADestinationThatDiesInProbationRollsBackInsteadOfClearingTheSession() async throws {
         let (store, _) = try makeStore()
         let session = try await startedSession(in: store)
@@ -214,14 +318,12 @@ final class AppStoreHandoffTests: XCTestCase {
         await store.handoffSession(sessionID: session.id, to: .codexCLI)
         XCTAssertEqual(store.sessions.first?.agent, .codexCLI)
 
-        // The destination exits non-zero immediately, as a missing binary would.
-        let process = try XCTUnwrap(store.process(for: session.id) as? MockPTYProcess)
-        process.terminationHandler?(1)
+        store.applyCoreProcessExit(sessionID: session.id, exit: .status(1))
         await waitUntil { store.sessions.first?.pendingHandoff == nil }
 
         let restored = try XCTUnwrap(store.sessions.first)
         XCTAssertEqual(restored.agent, .claudeCode, "returned to the agent it came from")
-        XCTAssertEqual(restored.agentSessionID, session.agentSessionID, "the self-heal did NOT clear the identity")
+        XCTAssertEqual(restored.agentSessionID, session.agentSessionID, "the rollback kept the identity")
         XCTAssertNil(restored.pendingHandoff)
         XCTAssertNotEqual(restored.status, .crashed)
         XCTAssertTrue(
@@ -230,95 +332,25 @@ final class AppStoreHandoffTests: XCTestCase {
         )
     }
 
-    /// A session names itself by writing a descriptor that Flotilla waits for.
-    /// When agent-managed titles are on that wait is the *only* route to a
-    /// title, so anything that cancels it strands the session on its
-    /// provisional name with nothing to restart it.
-    ///
-    /// Handing off used to cancel it — before even knowing whether the handoff
-    /// would succeed, so a refused one stranded the title too.
-    func testAFailedHandoffDoesNotStrandAPendingSelfReportTitle() async throws {
-        /// Withholds the descriptor until the test releases it, so it can
-        /// arrive strictly after the handoff attempt.
-        final class Gate: @unchecked Sendable {
-            var isOpen = false
-        }
-        let gate = Gate()
-
-        var settings = AppSettings()
-        settings.sessionDefaults.namingSource = .agentManaged
-
-        let monitor = SessionMetadataMonitor(
-            dependencies: .init(
-                discover: { _ in nil },
-                readDescriptor: { _, _ in
-                    while !gate.isOpen {
-                        try? await Task.sleep(for: .milliseconds(10))
-                    }
-                    return AgentSelfReportDescriptor(title: "Reported title")
-                }
-            )
-        )
-
-        let factory = RecordingProcessFactory()
-        let processManager = manager(factory: factory)
-        let store = AppStore(
-            repository: try GRDBSessionRepository(),
-            gitService: MockGitService(),
-            processManager: processManager,
-            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
-            settingsProvider: { settings },
-            metadataMonitor: monitor,
-            handoffService: handoffService(processManager: processManager)
-        )
-
-        await store.createSession(
-            title: "Provisional name",
-            goal: "Name yourself",
-            agent: .claudeCode,
-            projectFolder: nil,
-            checkoutMode: .mainCheckout
-        )
-        let session = try XCTUnwrap(store.sessions.first)
-
-        // No transcript was seeded, so this refuses — and must leave the
-        // session, and its pending title, untouched.
-        await store.handoffSession(sessionID: session.id, to: .codexCLI)
-        XCTAssertNotNil(store.lastOperationError)
-        XCTAssertEqual(store.sessions.first?.agent, .claudeCode)
-
-        // The agent names itself only now.
-        gate.isOpen = true
-        await waitUntil { store.sessions.first?.title == "Reported title" }
-
-        XCTAssertEqual(store.sessions.first?.title, "Reported title")
-    }
-
     func testHandoffTargetsExcludeTheCurrentAgentAndUnwritableOnes() async throws {
         let (store, _) = try makeStore()
         let session = try await startedSession(in: store)
 
         let targets = store.handoffTargets(for: session)
         XCTAssertTrue(targets.contains(.codexCLI))
-        XCTAssertFalse(targets.contains(.claudeCode), "moving to the agent already running it is a restart")
-        // This test's registry only registers Claude and Codex (see
-        // `handoffService(processManager:)` above) — Antigravity has a writer
-        // in the shipping registry now (`AntigravityTranscriptCodec`), but not
-        // in this deliberately scoped-down one.
-        XCTAssertFalse(targets.contains(.antigravity), "not registered in this test's registry")
+        XCTAssertFalse(targets.contains(.claudeCode))
+        XCTAssertFalse(targets.contains(.antigravity))
     }
 
     func testHandoffWithNoTranscriptReportsWhyInsteadOfMovingTheSession() async throws {
         let (store, _) = try makeStore()
         let session = try await startedSession(in: store)
-        // Deliberately no transcript seeded.
 
         await store.handoffSession(sessionID: session.id, to: .codexCLI)
 
         XCTAssertEqual(store.sessions.first?.agent, .claudeCode, "the session is untouched")
         XCTAssertNil(store.sessions.first?.pendingHandoff)
         XCTAssertNotNil(store.lastOperationError)
-        // Refused handoff must leave the source process running (#40).
         let process = try XCTUnwrap(store.process(for: session.id) as? MockPTYProcess)
         XCTAssertTrue(process.isRunning, "plan failure must not kill the source")
     }
@@ -341,82 +373,5 @@ final class AppStoreHandoffTests: XCTestCase {
             FileManager.default.fileExists(atPath: destination.path),
             "destination transcript must not be orphaned (#41)"
         )
-    }
-
-    func testHandoffRecoveryUsesSharedProbationWindow() async throws {
-        let repo = try GRDBSessionRepository()
-        let factory = RecordingProcessFactory()
-        let procManager = manager(factory: factory)
-        let sessionID = UUID()
-        // 10s ago — expired under a 6s window, would still be live under the
-        // old hardcoded 15s restore window (#69).
-        let pending = PendingHandoff(
-            sourceAgent: .claudeCode,
-            sourceSessionID: "claude-old-id",
-            sourceTranscriptPath: URL(fileURLWithPath: "/tmp/source-transcript.jsonl"),
-            startedAt: Date().addingTimeInterval(-10)
-        )
-        let session = Session(
-            id: sessionID,
-            title: "Handoff in flight",
-            goal: "Goal",
-            agent: .codexCLI,
-            projectID: nil,
-            workingDirectory: URL(fileURLWithPath: "/tmp"),
-            status: .working,
-            pendingHandoff: pending
-        )
-        try repo.save(session)
-
-        let store = AppStore(
-            repository: repo,
-            gitService: MockGitService(),
-            processManager: procManager,
-            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
-            handoffService: handoffService(processManager: procManager)
-        )
-        await store.restorationTask?.value
-
-        let restored = try XCTUnwrap(store.sessions.first(where: { $0.id == sessionID }))
-        XCTAssertNil(restored.pendingHandoff, "10s > shared 6s window must settle on launch")
-    }
-
-    func testHandoffRecoveryOnLaunchSettlesExpiredProbation() async throws {
-        let repo = try GRDBSessionRepository()
-        let factory = RecordingProcessFactory()
-        let procManager = manager(factory: factory)
-
-        let sessionID = UUID()
-        let sourceTranscriptURL = URL(fileURLWithPath: "/tmp/source-transcript.jsonl")
-        let pending = PendingHandoff(
-            sourceAgent: .claudeCode,
-            sourceSessionID: "claude-old-id",
-            sourceTranscriptPath: sourceTranscriptURL,
-            startedAt: Date().addingTimeInterval(-30) // 30 seconds ago (expired probation)
-        )
-        let session = Session(
-            id: sessionID,
-            title: "Handoff in flight",
-            goal: "Goal",
-            agent: .codexCLI,
-            projectID: nil,
-            workingDirectory: URL(fileURLWithPath: "/tmp"),
-            status: .readyForReview,
-            pendingHandoff: pending
-        )
-        try repo.save(session)
-
-        let store = AppStore(
-            repository: repo,
-            gitService: MockGitService(),
-            processManager: procManager,
-            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
-            handoffService: handoffService(processManager: procManager)
-        )
-        await store.restorationTask?.value
-
-        // On launch restore, the expired probation should be settled
-        let restored = try XCTUnwrap(store.sessions.first(where: { $0.id == sessionID }))
-        XCTAssertNil(restored.pendingHandoff, "Probation must be settled when expired on launch")
     }
 }

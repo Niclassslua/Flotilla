@@ -223,6 +223,13 @@ Exit: a clean-machine install and dogfood covers create, terminal input/output a
 
 Exit: documented ownership inventory resolved, Mac feature and data parity verified, companion integration and targeted lifecycle/UI tests green, and release/archive builds validated on Apple Silicon.
 
+Progress (2026-12-02):
+
+- Done: `CoreProjectionAdapter`, `CorePilotDriver`, and `CorePTYAdapter` (`CoreTerminalStream`) own all non-demo Mac orchestration (including `UI_TESTING=1`), with `Core`-side polling, `StopSession`, `DeliverMessage`, atomic `linked_issue` creation, and `ProcessExited` pane-exit metadata.
+- Handoff (`HandoffService`), `CompanionHost`, and dead-pane exit UX run on `CorePilotDriver`; unit-test host launches isolate to an in-memory store (`isUnitTestHost`).
+- Retired `SessionProcessManager.swift`, `SessionMetadataMonitor.swift`, `HookCoordinator.swift` (notification dispatch extracted to `NotificationCoordinator.swift`), and `CodexAppServerStatusObserver.swift`. `SessionKit`, `TranscriptKit`, `DesignSystem`, and `CompanionKit` remain intact for `FlotillaCompanion` (iOS).
+- Verified: `cargo test --locked -p flotilla-core`, `make test`, `make test-companion`, `make archive`, and `make install` pass on Apple Silicon.
+
 ### M5 — Breadth
 
 - Linux: CI status, commit attribution, Kanban, handoff, file browser, the rest of the Mac feature set as demand dictates.
