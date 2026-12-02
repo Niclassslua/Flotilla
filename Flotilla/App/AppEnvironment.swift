@@ -3,6 +3,7 @@ import SessionKit
 import PersistenceKit
 import GitKit
 import ProcessKit
+import FlotillaCore
 
 /// Assembles the app's protocol-typed services. `UI_TESTING=1` swaps in an
 /// in-memory repository seeded with fixture data so UI tests never touch
@@ -36,6 +37,9 @@ final class AppEnvironment {
     /// review board/card designs without touching the real session store.
     let isBoardDemo: Bool
     let startupWarning: String?
+    /// Non-nil when `Core` is the authoritative session/lifecycle owner
+    /// (all non-UI-testing, non-demo launches).
+    let rustCoreConfig: CoreConfig?
 
     init() {
         isUITesting = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
@@ -47,10 +51,40 @@ final class AppEnvironment {
             ? Self.uiTestWorktreeBasePath
             : supportDirectory.appendingPathComponent("Worktrees", isDirectory: true)
 
-        gitService = GitService(gitExecutable: PATHExecutableLocator().locate("git"))
-        ghService = PATHExecutableLocator().locate("gh").map { GhService(ghExecutable: $0) }
+        let locator = PATHExecutableLocator()
+        gitService = GitService(gitExecutable: locator.locate("git"))
+        ghService = locator.locate("gh").map { GhService(ghExecutable: $0) }
         if !isUITesting && !isBoardDemo {
             GitService.sweepWorktreeTrash(in: worktreeBaseDirectory)
+        }
+
+        if !isUITesting && !isBoardDemo {
+            let dbPath = supportDirectory.appendingPathComponent("flotilla.sqlite")
+            let tmuxConfig = TmuxSessionWrapping.defaultConfiguration(supportDirectory: supportDirectory).ffi
+            #if FLOTILLA_EPHEMERAL
+            let hostName = "Flotilla Ephemeral"
+            #else
+            let hostName = Host.current().localizedName ?? "Flotilla"
+            #endif
+            rustCoreConfig = CoreConfig(
+                dbPath: dbPath.path,
+                settingsPath: nil,
+                supportDir: supportDirectory.path,
+                defaultWorktreeDir: worktreeBaseDirectory.path,
+                tmux: tmuxConfig,
+                tmuxExecutable: locator.locate("tmux")?.path,
+                gitExecutable: locator.locate("git")?.path,
+                hookGlobalPaths: HookGlobalConfigPaths(
+                    antigravityGlobalHooksFile: nil,
+                    cursorGlobalHooksFile: nil,
+                    opencodeGlobalPluginsDir: nil
+                ),
+                hostName: hostName,
+                hostBundleIdentifier: Bundle.main.bundleIdentifier,
+                baseEnvironment: [:]
+            )
+        } else {
+            rustCoreConfig = nil
         }
 
         if isBoardDemo {

@@ -418,7 +418,7 @@ public struct AppSettings: Codable, Equatable, Sendable {
         self.onboardingVersion = Int(core.onboardingVersion)
     }
 
-    func toCore() -> CoreAppSettings {
+    public func toCore() -> CoreAppSettings {
         CoreAppSettings(
             agentOverrides: CoreAgentOverrides(paths: agentOverrides.paths, arguments: agentOverrides.arguments),
             openCodeSubscription: Self.coreSubscription(openCodeSubscription),

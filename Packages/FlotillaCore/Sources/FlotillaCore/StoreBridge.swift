@@ -39,7 +39,7 @@ public enum CoreStoreBridge {
 
     // MARK: - Domain <-> FFI Record Mapping
 
-    static func toRecord(_ project: Project) -> CoreProjectRecord {
+    public static func toRecord(_ project: Project) -> CoreProjectRecord {
         let icon: CoreProjectIcon? = switch project.icon {
         case .symbol(let name): .symbol(name: name)
         case .emoji(let value): .emoji(value: value)
@@ -55,7 +55,7 @@ public enum CoreStoreBridge {
         )
     }
 
-    static func toDomain(_ record: CoreProjectRecord) -> Project? {
+    public static func toDomain(_ record: CoreProjectRecord) -> Project? {
         guard let id = UUID(uuidString: record.id) else { return nil }
         let icon: ProjectIcon? = switch record.icon {
         case .symbol(let name): .symbol(name: name)
@@ -72,7 +72,7 @@ public enum CoreStoreBridge {
         )
     }
 
-    static func toRecord(_ session: Session) -> CoreSessionRecord {
+    public static func toRecord(_ session: Session) -> CoreSessionRecord {
         CoreSessionRecord(
             id: session.id.uuidString,
             title: session.title,
@@ -156,7 +156,7 @@ public enum CoreStoreBridge {
         )
     }
 
-    static func toDomain(_ record: CoreSessionRecord) -> Session? {
+    public static func toDomain(_ record: CoreSessionRecord) -> Session? {
         guard let id = UUID(uuidString: record.id) else { return nil }
         let agent: SessionKit.AgentKind = switch record.agent {
         case .claudeCode: .claudeCode

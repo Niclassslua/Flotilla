@@ -96,8 +96,8 @@ impl EventCollector {
 }
 
 impl EventSink for EventCollector {
-    fn on_event(&self, event: Event) {
-        self.events.lock().unwrap().push(event);
+    fn on_event(&self, envelope: flotilla_core::core::CoreEvent) {
+        self.events.lock().unwrap().push(envelope.event);
     }
 }
 
@@ -253,7 +253,7 @@ sleep 30
     assert!(sink1.wait_for(Duration::from_secs(3), |evs| {
         evs.iter().any(|e| matches!(e, Event::ScrollbackCaptured { session_id, bytes_len } if session_id == &sid && *bytes_len > 0))
     }));
-    let snap1 = core1.session_snapshot(sid.clone()).expect("session snapshot");
+    let snap1 = core1.session_snapshot(sid.clone()).expect("core available").expect("session snapshot");
     assert!(String::from_utf8_lossy(&snap1.terminal_scrollback).contains("AGENT_READY_ANSI"));
     let created_wt_path = snap1.worktree.as_ref().expect("worktree created").worktree_path.clone();
     assert!(Path::new(&created_wt_path).exists());
@@ -267,7 +267,7 @@ sleep 30
         evs.iter().any(|e| matches!(e, Event::SessionRestored { session_id, reattached: true } if session_id == &sid))
     }), "expected SessionRestored(reattached: true); got {:?}", sink2.snapshot());
 
-    let snap2 = core2.session_snapshot(sid.clone()).expect("restored snapshot");
+    let snap2 = core2.session_snapshot(sid.clone()).expect("core available").expect("restored snapshot");
     assert!(String::from_utf8_lossy(&snap2.terminal_scrollback).contains("AGENT_READY_ANSI"));
 
     // Post-reattach hook line (UserPromptSubmit -> Working) must be tailed from EOF (B11).
@@ -595,7 +595,7 @@ fn live_claude_create_hook_status_restart_resume_and_delete() {
         sink1.snapshot(), fs::read_to_string(&ev_file).unwrap_or_default(),
         tmux(&["capture-pane", "-p", "-t", &pane]).map(|o| o.stdout));
     let hooks1 = fs::read_to_string(&ev_file).unwrap_or_default();
-    let snap1 = core1.session_snapshot(sid.clone()).expect("snapshot");
+    let snap1 = core1.session_snapshot(sid.clone()).expect("core available").expect("snapshot");
     let agent_id = snap1.agent_session_id.clone().expect("agent session id assigned");
     assert!(hooks1.contains(&agent_id), "hook lines carry the assigned Claude session id");
     let names: Vec<String> = hooks1.lines().filter_map(|l| serde_json::from_str::<serde_json::Value>(l).ok())
@@ -623,7 +623,7 @@ fn live_claude_create_hook_status_restart_resume_and_delete() {
     };
     assert!(resumed, "resumed claude did not report SessionStart for {agent_id}; pane: {:?}",
         tmux(&["capture-pane", "-p", "-t", &pane]).map(|o| o.stdout));
-    assert_eq!(core2.session_snapshot(sid.clone()).unwrap().agent_session_id.as_deref(), Some(agent_id.as_str()));
+    assert_eq!(core2.session_snapshot(sid.clone()).unwrap().unwrap().agent_session_id.as_deref(), Some(agent_id.as_str()));
 
     // 3. Delete kills the pane and removes side files.
     assert!(core2.send(Command::DeleteSession { session_id: sid.clone(), remove_worktree: None, delete_branch: None }));

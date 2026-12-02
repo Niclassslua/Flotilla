@@ -77,6 +77,7 @@ final class AppStore {
     private var lifecycleOperations: Set<UUID> = []
     @ObservationIgnored
     private(set) var restorationTask: Task<Void, Never>?
+    let corePilot: (any CorePilotDriving)?
 
     private func beginLifecycleOperation(_ sessionID: UUID) -> Bool {
         guard lifecycleOperations.insert(sessionID).inserted else {
@@ -120,8 +121,10 @@ final class AppStore {
         metadataMonitor: SessionMetadataMonitor = SessionMetadataMonitor(),
         handoffService: HandoffService? = nil,
         supportDirectory: URL = TmuxSessionWrapping.defaultSupportDirectory(),
-        permissionLogStore: PermissionLogStore? = nil
+        permissionLogStore: PermissionLogStore? = nil,
+        corePilot: (any CorePilotDriving)? = nil
     ) {
+        self.corePilot = corePilot
         self.metadataMonitor = metadataMonitor
         self.handoffService = handoffService ?? HandoffService(processManager: processManager)
         self.repository = repository
@@ -153,7 +156,9 @@ final class AppStore {
         processManager.eventHandler = { [weak self] event in
             self?.handleProcessEvent(event)
         }
-        if reload() {
+        if let corePilot {
+            corePilot.attach(to: self)
+        } else if reload() {
             let initialSessionIDs = sessions.map(\.id)
             restorationTask = Task { [weak self] in
                 await self?.restoreSessions(initialSessionIDs)
@@ -216,6 +221,9 @@ final class AppStore {
 
     @discardableResult
     func reload() -> Bool {
+        if let corePilot {
+            return corePilot.refreshSnapshot(in: self)
+        }
         do {
             let loaded = try repository.loadAll()
             projects = loaded.projects
@@ -455,7 +463,15 @@ final class AppStore {
 
     /// The live process backing a session, if one has been started.
     func process(for sessionID: UUID) -> PTYProcessProtocol? {
-        processManager.process(for: sessionID)
+        if let corePilot {
+            return corePilot.process(for: sessionID)
+        }
+        return processManager.process(for: sessionID)
+    }
+
+    func applyCoreSnapshot(projects: [Project], sessions: [Session]) {
+        self.projects = projects
+        self.sessions = sessions
     }
 
     func isLaunching(_ sessionID: UUID) -> Bool {
@@ -514,6 +530,10 @@ final class AppStore {
     /// Delivers a message to a running session's agent and returns only after
     /// the reliable tmux submission path succeeds.
     func deliverMessage(_ text: String, to sessionID: UUID) async throws {
+        if let corePilot {
+            try await corePilot.deliverMessage(text, to: sessionID)
+            return
+        }
         try await processManager.deliverMessage(text, to: sessionID)
     }
 
@@ -985,6 +1005,12 @@ final class AppStore {
 
     /// Captures all live tmux scrollbacks before tearing down the non-daemon tmux server.
     func shutdown() async {
+        if let corePilot {
+            restorationTask?.cancel()
+            ciStatusStore.stop()
+            corePilot.shutdown()
+            return
+        }
         restorationTask?.cancel()
         metadataMonitor.cancelAll()
         ciStatusStore.stop()
@@ -1015,6 +1041,10 @@ final class AppStore {
     }
 
     func restartSession(sessionID: UUID) async {
+        if let corePilot {
+            await corePilot.restartSession(sessionID: sessionID, in: self)
+            return
+        }
         guard containsSession(sessionID), beginLifecycleOperation(sessionID) else { return }
         defer { lifecycleOperations.remove(sessionID) }
         await restart(sessionID: sessionID)
@@ -1354,6 +1384,15 @@ final class AppStore {
         deleteWorktree: Bool,
         deleteBranch: Bool = true
     ) async {
+        if let corePilot {
+            await corePilot.deleteSession(
+                sessionID: sessionID,
+                deleteWorktree: deleteWorktree,
+                deleteBranch: deleteBranch,
+                in: self
+            )
+            return
+        }
         guard let session = sessions.first(where: { $0.id == sessionID }) else { return }
         lastOperationError = nil
 
@@ -1456,6 +1495,20 @@ final class AppStore {
         linkedIssue: IssueLink? = nil,
         attachments: [SessionAttachment] = []
     ) async -> UUID? {
+        if let corePilot {
+            return await corePilot.createSession(
+                title: title,
+                goal: goal,
+                agent: agent,
+                model: model,
+                effort: effort,
+                initialMode: initialMode,
+                projectFolder: projectFolder,
+                useNewWorktree: checkoutMode == .newWorktree,
+                selectAfterCreating: selectAfterCreating,
+                in: self
+            )
+        }
         lastCreationError = nil
         guard repository.acceptsMutations else {
             lastCreationError = "Persistent session storage is unavailable. Creating a session would lose it on quit."

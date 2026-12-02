@@ -152,7 +152,7 @@ public struct CoreTmuxConfig: Sendable, Equatable {
         self.tmuxTmpDir = tmuxTmpDir
     }
 
-    var ffi: TmuxConfig {
+    public var ffi: TmuxConfig {
         TmuxConfig(
             socketName: socketName,
             supportDir: supportDir,
