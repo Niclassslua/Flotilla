@@ -8,10 +8,10 @@ use uuid::Uuid;
 use flotilla_core::core::{Command, Core, CoreConfig, Event, EventSink};
 use flotilla_core::domain::{AgentKind, SessionMode, SessionStatus};
 use flotilla_core::hooks::config::{hook_event_file_path, HookGlobalConfigPaths};
-use flotilla_core::runtime::tmux::{tmux_list_sessions, tmux_session_name, TmuxConfig, TmuxServerLifetime};
+use flotilla_core::runtime::tmux::{tmux_list_sessions, tmux_session_name, TmuxConfig, TmuxPaneExit, TmuxServerLifetime};
 use flotilla_core::runtime::{locate_executable, run_command, CommandSpec};
 use flotilla_core::settings::{save_settings_file, CoreAppSettings};
-use flotilla_core::store::StoreError;
+use flotilla_core::store::{CoreIssueLinkRecord, StoreError};
 
 struct Sandbox {
     root: PathBuf,
@@ -207,6 +207,9 @@ sleep 30
 
     let core_cfg_restore = core_cfg.clone();
     let sid = Uuid::new_v4().to_string();
+    let issue = CoreIssueLinkRecord {
+        number: 42, title: "Ship M2".into(), url: "https://example.test/issues/42".into(),
+    };
     let sink1 = EventCollector::new();
     let core1 = Core::with_config(core_cfg.clone(), sink1.clone()).expect("open core1");
 
@@ -223,11 +226,17 @@ sleep 30
         branch_name: Some("feat-s4-e2e".into()),
         starting_mode: SessionMode::Act,
         auto_start: true,
+        linked_issue: Some(issue.clone()),
     }));
 
     assert!(sink1.wait_for(Duration::from_secs(5), |evs| {
         evs.iter().any(|e| matches!(e, Event::SessionStarted { session_id, .. } if session_id == &sid))
     }), "expected SessionStarted; got {:?}", sink1.snapshot());
+
+    assert!(sink1.snapshot().iter().any(|event| matches!(
+        event, Event::SessionCreated { session }
+            if session.id == sid && session.linked_issue.as_ref() == Some(&issue)
+    )), "the first projected session must include its issue link");
 
     // Wait briefly for scripted agent inside tmux pane to write Stop hook JSONL.
     let ev_file = PathBuf::from(hook_event_file_path(sid.clone(), support_dir.to_string_lossy().into_owned()));
@@ -268,6 +277,7 @@ sleep 30
     }), "expected SessionRestored(reattached: true); got {:?}", sink2.snapshot());
 
     let snap2 = core2.session_snapshot(sid.clone()).expect("core available").expect("restored snapshot");
+    assert_eq!(snap2.linked_issue, Some(issue));
     assert!(String::from_utf8_lossy(&snap2.terminal_scrollback).contains("AGENT_READY_ANSI"));
 
     // Post-reattach hook line (UserPromptSubmit -> Working) must be tailed from EOF (B11).
@@ -369,6 +379,7 @@ fn session_exit_failure_paths_missing_tmux_unwritable_hooks_locked_db_and_newer_
             branch_name: None,
             starting_mode: SessionMode::Act,
             auto_start: true,
+            linked_issue: None,
         }));
         assert!(sink.wait_for(Duration::from_secs(3), |evs| {
             evs.iter().any(|e| matches!(e, Event::OperationFailed { operation, session_id: Some(s), .. } if operation == "start_session" && s == &sid))
@@ -411,6 +422,7 @@ fn session_exit_failure_paths_missing_tmux_unwritable_hooks_locked_db_and_newer_
             branch_name: None,
             starting_mode: SessionMode::Act,
             auto_start: true,
+            linked_issue: None,
         }));
         assert!(sink.wait_for(Duration::from_secs(3), |evs| {
             evs.iter().any(|e| matches!(e, Event::OperationFailed { operation, session_id: Some(s), .. } if operation == "prepare_hooks" && s == &sid))
@@ -460,6 +472,7 @@ fn session_exit_failure_paths_missing_tmux_unwritable_hooks_locked_db_and_newer_
             branch_name: None,
             starting_mode: SessionMode::Act,
             auto_start: false,
+            linked_issue: None,
         }));
         assert!(sink.wait_for(Duration::from_secs(10), |evs| {
             evs.iter().any(|e| matches!(e, Event::OperationFailed { operation, session_id: Some(s), .. } if operation == "create_session" && s == &sid))
@@ -589,6 +602,7 @@ fn live_claude_create_hook_status_restart_resume_and_delete() {
         branch_name: None,
         starting_mode: SessionMode::Act,
         auto_start: true,
+        linked_issue: None,
     }));
     assert!(drive(&core1, &sink1, 120, &ready(&sid)),
         "no ReadyForReview from live hooks; events {:?}\nhook file: {}\npane: {:?}",
@@ -683,4 +697,134 @@ fn locked_delete_preserves_running_session_and_worktree() {
     let deleted = engine.delete_session(&id, Some(true), Some(false));
     assert!(deleted.iter().any(|e| matches!(e, LifecycleEvent::SessionDeleted { .. })), "{deleted:?}");
     assert!(!worktree.exists());
+}
+
+#[test]
+fn tracked_message_restart_and_stop_control_the_owned_pane() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let tmux = locate_executable("tmux".into(), None, None, vec![]).expect("tmux installed");
+    let mut sandbox = Sandbox::new("commands");
+    let tmux_config = sandbox.tmux_config(tmux.clone(), "isolated");
+    let script = sandbox.root.join("claude.sh");
+    let args_log = sandbox.root.join("args");
+    let submitted = sandbox.root.join("submitted");
+    fs::write(&script, format!(
+        r#"#!/bin/sh
+printf '%s\n' "$*" >> '{}'
+printf '❯ '
+while IFS= read -r line; do
+    printf '%s\n' "$line" >> '{}'
+    if [ "$line" = quit ]; then exit 42; fi
+done
+"#,
+        args_log.display(), submitted.display()
+    )).unwrap();
+    fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+
+    let config = CoreConfig {
+        db_path: sandbox.root.join("state.sqlite").to_string_lossy().into_owned(),
+        settings_path: None,
+        support_dir: tmux_config.support_dir.clone(),
+        default_worktree_dir: sandbox.root.join("wt").to_string_lossy().into_owned(),
+        tmux: Some(tmux_config.clone()),
+        tmux_executable: Some(tmux.clone()),
+        git_executable: None,
+        hook_global_paths: HookGlobalConfigPaths::default(),
+        host_name: None,
+        host_bundle_identifier: None,
+        base_environment: HashMap::new(),
+    };
+    let sink = EventCollector::new();
+    let core = Core::with_config(config.clone(), sink.clone()).unwrap();
+    let send = |core: &Core, sink: &EventCollector, id: &str, command, expected| {
+        assert!(core.send_tracked(id.into(), command));
+        assert!(sink.wait_for(Duration::from_secs(8), |events| events.iter().any(|event| matches!(
+            event, Event::CommandCompleted { command_id, succeeded }
+                if command_id == id && *succeeded == expected
+        ))), "{id}: {:?}", sink.snapshot());
+    };
+    let mut settings = CoreAppSettings::default_with_worktree_dir(&sandbox.root.join("wt").to_string_lossy());
+    settings.agent_overrides.paths.insert("claudeCode".into(), script.to_string_lossy().into_owned());
+    send(&core, &sink, "settings", Command::UpdateSettings { settings }, true);
+    let session_id = Uuid::new_v4().to_string();
+    let pane = tmux_session_name(session_id.clone());
+    let live_session = || tmux_list_sessions(tmux.clone(), tmux_config.clone()).contains(&pane);
+    let deliver = |text: &str| Command::DeliverMessage { session_id: session_id.clone(), text: text.into() };
+    let stop = |including_detached| Command::StopSession { session_id: session_id.clone(), including_detached };
+    send(&core, &sink, "create", Command::CreateSession {
+        id: Some(session_id.clone()),
+        title: "Track A".into(),
+        goal: "original goal".into(),
+        agent: AgentKind::ClaudeCode,
+        model: None,
+        effort: None,
+        project_id: None,
+        working_directory: sandbox.root.to_string_lossy().into_owned(),
+        use_new_worktree: false,
+        branch_name: None,
+        starting_mode: SessionMode::Act,
+        auto_start: true,
+        linked_issue: None,
+    }, true);
+    assert!(live_session());
+    let mut original = core.session_snapshot(session_id.clone()).unwrap().unwrap();
+    let original_identity = original.agent_session_id.clone().unwrap();
+    original.native_transcript_path = Some(sandbox.root.join("original.jsonl").to_string_lossy().into_owned());
+    send(&core, &sink, "save-transcript", Command::SaveSession { session: original }, true);
+    send(&core, &sink, "empty", deliver(" \n "), false);
+    send(&core, &sink, "message", deliver("  literal ; $text  "), true);
+
+    let deadline = Instant::now() + Duration::from_secs(3);
+    loop {
+        if fs::read_to_string(&submitted).unwrap_or_default().contains("literal ; $text\n") {
+            break;
+        }
+        assert!(Instant::now() < deadline, "the agent never read a submitted message");
+        std::thread::sleep(Duration::from_millis(25));
+    }
+
+    send(&core, &sink, "poll", Command::EnablePolling { home: sandbox.root.to_string_lossy().into_owned() }, true);
+    send(&core, &sink, "quit", deliver("quit"), true);
+    assert!(sink.wait_for(Duration::from_secs(5), |events| events.iter().any(|event| matches!(
+        event, Event::ProcessExited { session_id: id, pane_exit: Some(TmuxPaneExit::Status { code: 42 }) }
+            if id == &session_id
+    ))), "Core did not publish the dead pane status: {:?}", sink.snapshot());
+    assert_eq!(core.session_snapshot(session_id.clone()).unwrap().unwrap().status, Some(SessionStatus::Crashed));
+    send(&core, &sink, "dead", deliver("cannot submit to a dead pane"), false);
+
+    send(&core, &sink, "fresh", Command::RestartSession { session_id: session_id.clone(), fresh: true }, true);
+    let fresh = core.session_snapshot(session_id.clone()).unwrap().unwrap();
+    let new_identity = fresh.agent_session_id.unwrap();
+    assert_ne!(original_identity, new_identity);
+    assert_eq!(fresh.native_transcript_path, None);
+    assert_eq!(fresh.status, Some(SessionStatus::Working));
+    let deadline = Instant::now() + Duration::from_secs(3);
+    let args = loop {
+        let args = fs::read_to_string(&args_log).unwrap_or_default();
+        if args.lines().count() == 2 { break args; }
+        assert!(Instant::now() < deadline, "replacement agent did not launch: {args}");
+        std::thread::sleep(Duration::from_millis(25));
+    };
+    let launch = args.lines().last().unwrap();
+    assert!(launch.contains(&new_identity), "{launch}");
+    assert!(!launch.contains("--resume") && !launch.contains("original goal"), "{launch}");
+
+    send(&core, &sink, "stop-owned", stop(false), true);
+    assert!(!live_session());
+    assert!(core.session_snapshot(session_id.clone()).unwrap().is_some());
+    send(&core, &sink, "stopped", deliver("cannot submit after stopping"), false);
+    send(&core, &sink, "start", Command::StartSession {
+        session_id: session_id.clone(), cols: 120, rows: 36, reattaching: true, deliver_goal: false,
+    }, true);
+    core.shutdown();
+    assert!(live_session());
+
+    let sink = EventCollector::new();
+    let core = Core::with_config(config, sink.clone()).unwrap();
+    send(&core, &sink, "leave-detached", stop(false), true);
+    assert!(live_session());
+    send(&core, &sink, "stop-detached", stop(true), true);
+    assert!(!live_session());
+    assert!(core.session_snapshot(session_id).unwrap().is_some());
 }

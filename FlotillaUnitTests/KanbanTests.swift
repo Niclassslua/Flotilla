@@ -150,11 +150,8 @@ final class KanbanAppStoreTests: XCTestCase {
         let store = AppStore(
             repository: repository,
             gitService: MockGitService(),
-            processManager: SessionProcessManager(
-                locator: FixedExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-                processFactory: factory
-            ),
-            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
+            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
+            corePilot: StubCorePilotDriver(repository: repository, processFactory: factory)
         )
         return (store, factory)
     }

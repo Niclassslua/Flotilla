@@ -35,20 +35,13 @@ private final class StubTmuxServerProbe: TmuxServerProbing, @unchecked Sendable 
 /// launching, and what a launch leaves behind in the draft afterward.
 @MainActor
 final class SessionDraftTests: XCTestCase {
-    private func manager(factory: RecordingProcessFactory) -> SessionProcessManager {
-        SessionProcessManager(
-            locator: FixedExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-            processFactory: factory,
-            tmuxServerProbe: StubTmuxServerProbe(usable: false)
-        )
-    }
-
     private func makeStore() throws -> AppStore {
-        AppStore(
-            repository: try GRDBSessionRepository(),
+        let repository = try GRDBSessionRepository()
+        return AppStore(
+            repository: repository,
             gitService: MockGitService(),
-            processManager: manager(factory: RecordingProcessFactory()),
-            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") }
+            worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
+            corePilot: StubCorePilotDriver(repository: repository)
         )
     }
 

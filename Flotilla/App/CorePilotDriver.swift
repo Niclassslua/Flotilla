@@ -4,7 +4,7 @@ import ProcessKit
 import SessionKit
 
 @MainActor
-protocol CorePilotDriving: AnyObject {
+protocol CorePilotDriving: SessionProcessStarting {
     func attach(to store: AppStore)
     func refreshSnapshot(in store: AppStore) -> Bool
     func deliverMessage(_ text: String, to sessionID: UUID) async throws
@@ -18,16 +18,21 @@ protocol CorePilotDriving: AnyObject {
         initialMode: SessionKit.SessionMode,
         projectFolder: URL?,
         useNewWorktree: Bool,
+        linkedIssue: IssueLink?,
         selectAfterCreating: Bool,
         in store: AppStore
     ) async -> UUID?
-    func restartSession(sessionID: UUID, in store: AppStore) async
+    func restartSession(sessionID: UUID, fresh: Bool, in store: AppStore) async
     func deleteSession(
         sessionID: UUID,
         deleteWorktree: Bool,
         deleteBranch: Bool,
         in store: AppStore
     ) async
+    func saveProject(_ project: Project, in store: AppStore)
+    func deleteProject(id: UUID, in store: AppStore)
+    func saveSession(_ session: Session, in store: AppStore)
+    func transitionSession(sessionID: UUID, to status: SessionKit.SessionStatus, in store: AppStore)
     func shutdown()
 }
 
@@ -36,7 +41,6 @@ final class CorePilotDriver: CorePilotDriving {
     private let projection: CoreProjectionAdapter
     private weak var store: AppStore?
     private var processes: [UUID: CorePTYAdapter] = [:]
-    private var pollTask: Task<Void, Never>?
 
     init(projection: CoreProjectionAdapter) {
         self.projection = projection
@@ -59,7 +63,7 @@ final class CorePilotDriver: CorePilotDriving {
         Task { [weak self, weak store] in
             guard let self, let store else { return }
             do {
-                _ = try await self.projection.sendTracked(.restoreAll)
+                try await self.projection.sendRequired(.restoreAll)
                 try self.projection.refreshSnapshot()
                 store.applyCoreSnapshot(projects: self.projection.projects, sessions: self.projection.sessions)
             } catch {
@@ -67,25 +71,10 @@ final class CorePilotDriver: CorePilotDriving {
             }
         }
 
-        pollTask = Task { [weak self, weak store] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(500))
-                guard let self, let store, !Task.isCancelled, self.projection.isAvailable else { break }
-                for session in store.sessions where session.status != .crashed {
-                    let id = session.id.uuidString
-                    try? self.projection.send(.pollHooks(sessionId: id))
-                    try? self.projection.send(.pollScreen(sessionId: id))
-                    if session.agentSessionID == nil {
-                        try? self.projection.send(.discoverMetadata(
-                            sessionId: id,
-                            home: FileManager.default.homeDirectoryForCurrentUser.path,
-                            antigravityBrain: nil,
-                            allowCli: false
-                        ))
-                    }
-                }
-            }
-        }
+        sendMutation(
+            .enablePolling(home: FileManager.default.homeDirectoryForCurrentUser.path),
+            in: store
+        )
     }
 
     func process(for sessionID: UUID) -> PTYProcessProtocol? {
@@ -104,14 +93,31 @@ final class CorePilotDriver: CorePilotDriving {
     }
 
     func deliverMessage(_ text: String, to sessionID: UUID) async throws {
-        guard let process = processes[sessionID], process.isRunning else {
-            throw NSError(
-                domain: "com.niclassslua.flotilla.core",
-                code: 1,
-                userInfo: [NSLocalizedDescriptionKey: "The agent isn't running."]
-            )
+        try await projection.sendRequired(.deliverMessage(sessionId: sessionID.uuidString, text: text))
+    }
+
+    func startSession(_ session: Session, deliverGoal: Bool) async throws {
+        try await projection.sendRequired(.saveSession(session: CoreStoreBridge.toRecord(session)))
+        try await projection.sendRequired(.startSession(
+            sessionId: session.id.uuidString,
+            cols: 120,
+            rows: 36,
+            reattaching: session.agentSessionID != nil && !deliverGoal,
+            deliverGoal: deliverGoal
+        ))
+    }
+
+    func terminate(sessionID: UUID, includingDetached: Bool) async -> Bool {
+        do {
+            try await projection.sendRequired(.stopSession(
+                sessionId: sessionID.uuidString, includingDetached: includingDetached
+            ))
+            processes.removeValue(forKey: sessionID)?.terminate()
+            return true
+        } catch {
+            store?.lastOperationError = error.localizedDescription
+            return false
         }
-        process.send(input: Data((text + "\r").utf8))
     }
 
     func createSession(
@@ -123,6 +129,7 @@ final class CorePilotDriver: CorePilotDriving {
         initialMode: SessionKit.SessionMode,
         projectFolder: URL?,
         useNewWorktree: Bool,
+        linkedIssue: IssueLink?,
         selectAfterCreating: Bool,
         in store: AppStore
     ) async -> UUID? {
@@ -146,7 +153,12 @@ final class CorePilotDriver: CorePilotDriving {
                     rootPath: projectFolder
                 )
                 projectID = project.id
-                _ = try? await projection.sendTracked(.saveProject(project: CoreStoreBridge.toRecord(project)))
+                do {
+                    try await projection.sendRequired(.saveProject(project: CoreStoreBridge.toRecord(project)))
+                } catch {
+                    store.lastCreationError = error.localizedDescription
+                    return nil
+                }
             }
             workingDirectory = projectFolder
         } else {
@@ -158,7 +170,7 @@ final class CorePilotDriver: CorePilotDriving {
         }
 
         do {
-            let succeeded = try await projection.sendTracked(.createSession(
+            try await projection.sendRequired(.createSession(
                 id: sessionID.uuidString,
                 title: title,
                 goal: goal,
@@ -170,13 +182,14 @@ final class CorePilotDriver: CorePilotDriving {
                 useNewWorktree: projectFolder != nil && useNewWorktree,
                 branchName: nil,
                 startingMode: initialMode == .act ? .act : .plan,
-                autoStart: true
+                autoStart: true,
+                linkedIssue: linkedIssue.map {
+                    CoreIssueLinkRecord(number: Int64($0.number), title: $0.title, url: $0.url.absoluteString)
+                }
             ))
             try? projection.refreshSnapshot()
             store.applyCoreSnapshot(projects: projection.projects, sessions: projection.sessions)
-            guard succeeded, store.sessions.contains(where: { $0.id == sessionID }) else {
-                return nil
-            }
+            guard store.sessions.contains(where: { $0.id == sessionID }) else { return nil }
             if selectAfterCreating {
                 store.selectedSessionID = sessionID
             }
@@ -187,11 +200,11 @@ final class CorePilotDriver: CorePilotDriving {
         }
     }
 
-    func restartSession(sessionID: UUID, in store: AppStore) async {
+    func restartSession(sessionID: UUID, fresh: Bool, in store: AppStore) async {
         store.lastOperationError = nil
         processes.removeValue(forKey: sessionID)?.terminate()
         do {
-            _ = try await projection.sendTracked(.restartSession(sessionId: sessionID.uuidString, fresh: false))
+            try await projection.sendRequired(.restartSession(sessionId: sessionID.uuidString, fresh: fresh))
             try? projection.refreshSnapshot()
             store.applyCoreSnapshot(projects: projection.projects, sessions: projection.sessions)
         } catch {
@@ -211,7 +224,7 @@ final class CorePilotDriver: CorePilotDriving {
             store.selectedSessionID = nil
         }
         do {
-            _ = try await projection.sendTracked(.deleteSession(
+            try await projection.sendRequired(.deleteSession(
                 sessionId: sessionID.uuidString,
                 removeWorktree: deleteWorktree,
                 deleteBranch: deleteBranch
@@ -223,9 +236,31 @@ final class CorePilotDriver: CorePilotDriving {
         }
     }
 
+    func saveProject(_ project: Project, in store: AppStore) {
+        sendMutation(.saveProject(project: CoreStoreBridge.toRecord(project)), in: store)
+    }
+
+    func deleteProject(id: UUID, in store: AppStore) {
+        sendMutation(.deleteProject(projectId: id.uuidString), in: store)
+    }
+
+    func saveSession(_ session: Session, in store: AppStore) {
+        sendMutation(.saveSession(session: CoreStoreBridge.toRecord(session)), in: store)
+    }
+
+    func transitionSession(sessionID: UUID, to status: SessionKit.SessionStatus, in store: AppStore) {
+        sendMutation(.transition(sessionId: sessionID.uuidString, to: Self.ffiStatus(status)), in: store)
+    }
+
+    private func sendMutation(_ command: Command, in store: AppStore) {
+        projection.sendTracked(command) { [weak store] result in
+            if case .failure(let error) = result {
+                store?.lastOperationError = error.localizedDescription
+            }
+        }
+    }
+
     func shutdown() {
-        pollTask?.cancel()
-        pollTask = nil
         for (_, process) in processes {
             process.terminate()
         }
@@ -239,7 +274,7 @@ final class CorePilotDriver: CorePilotDriving {
 
         switch envelope.event {
         case .sessionStarted(let sessionId, let tmuxSession):
-            if let uuid = UUID(uuidString: sessionId) {
+            if let uuid = UUID(uuidString: sessionId), let tmuxSession {
                 attachTerminal(for: uuid, tmuxSession: tmuxSession)
             }
 
@@ -261,11 +296,31 @@ final class CorePilotDriver: CorePilotDriving {
                 processes.removeValue(forKey: uuid)?.terminate()
             }
 
+        case .processExited(let sessionId, let paneExit):
+            guard let uuid = UUID(uuidString: sessionId) else { return }
+            let exit: TmuxPaneExit?
+            switch paneExit {
+            case .status(let code): exit = .status(code)
+            case .signal(let signal): exit = .signal(signal)
+            case nil: exit = nil
+            }
+            store.applyCoreProcessExit(sessionID: uuid, exit: exit)
+            if exit == nil {
+                processes.removeValue(forKey: uuid)?.terminate()
+            }
+
         case .operationFailed(let operation, _, let message):
+            guard envelope.commandId == nil else { return }
             if operation == "create_session" {
                 store.lastCreationError = message
             } else {
                 store.lastOperationError = message
+            }
+
+        case .waitingNotificationRequested(let sessionId, _, _):
+            if let uuid = UUID(uuidString: sessionId),
+               let session = store.sessions.first(where: { $0.id == uuid }) {
+                store.onWaitingNotification?(session)
             }
 
         case .fleetLoaded,
@@ -275,42 +330,44 @@ final class CorePilotDriver: CorePilotDriving {
              .metadataUpdated,
              .scrollbackCaptured,
              .transitionRefused,
-             .waitingNotificationRequested,
              .restoreRetryFreshRecommended,
              .commandCompleted:
             break
         }
     }
 
-    private func attachTerminal(for sessionID: UUID, tmuxSession: String?) {
+    private func attachTerminal(for sessionID: UUID, tmuxSession: String) {
         if let existing = processes[sessionID], existing.isRunning {
             return
         }
         guard let tmuxURL = PATHExecutableLocator().locate("tmux") else { return }
-        let targetSession = tmuxSession ?? "flotilla-\(sessionID.uuidString)"
         let adapter = CorePTYAdapter(id: sessionID)
-        adapter.terminationHandler = { [weak self] code in
-            Task { @MainActor [weak self] in
-                guard let self, self.projection.isAvailable else { return }
+        adapter.terminationHandler = { [weak self, weak adapter] _ in
+            Task { @MainActor [weak self, weak adapter] in
+                guard let self, let adapter, self.processes[sessionID] === adapter else { return }
                 self.processes.removeValue(forKey: sessionID)
-                try? self.projection.send(.processExited(
-                    sessionId: sessionID.uuidString,
-                    exitCode: code,
-                    screenText: nil
-                ))
             }
         }
         do {
             try adapter.start(
                 executable: tmuxURL,
-                arguments: TmuxSessionWrapping.socketArguments() + ["attach-session", "-t", targetSession],
-                environment: [:],
+                arguments: TmuxSessionWrapping.socketArguments() + ["attach-session", "-t", tmuxSession],
+                environment: ["TERM": "xterm-256color"],
                 workingDirectory: FileManager.default.temporaryDirectory,
                 initialSize: PTYSize(cols: 120, rows: 36)
             )
             processes[sessionID] = adapter
         } catch {
             store?.lastOperationError = "Could not attach terminal for session: \(error.localizedDescription)"
+        }
+    }
+
+    private static func ffiStatus(_ status: SessionKit.SessionStatus) -> FlotillaCore.SessionStatus {
+        switch status {
+        case .working: .working
+        case .waitingForInput: .waitingForInput
+        case .readyForReview: .readyForReview
+        case .crashed: .crashed
         }
     }
 

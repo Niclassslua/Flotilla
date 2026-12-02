@@ -11,6 +11,7 @@ final class CreateSessionUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments.append(contentsOf: ["-ApplePersistenceIgnoreState", "YES"])
         app.launchEnvironment["UI_TESTING"] = "1"
+        app.launchEnvironment["UI_TESTING_USE_CORE"] = "1"
         app.launch()
         return app
     }

@@ -50,7 +50,6 @@ final class OnboardingTests: XCTestCase {
         let store = AppStore(
             repository: try GRDBSessionRepository(),
             gitService: MockGitService(),
-            processManager: SessionProcessManager(locator: SelectiveExecutableLocator(availableNames: []), processFactory: RecordingProcessFactory()),
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/onboarding-tests") },
             settingsProvider: { settings }
         )

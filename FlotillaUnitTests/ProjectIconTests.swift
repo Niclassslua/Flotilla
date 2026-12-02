@@ -142,17 +142,9 @@ final class ProjectIconTests: XCTestCase {
     @MainActor
     func testAppStoreUpdateProjectIcon() throws {
         let repository = try GRDBSessionRepository()
-        let factory = RecordingProcessFactory()
-        let processManager = SessionProcessManager(
-            locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-            processFactory: factory,
-            tmuxServerProbe: AppLayerTmuxServerProbe(usable: false),
-            hookSupportDirectory: TmuxSessionWrapping.defaultSupportDirectory()
-        )
         let store = AppStore(
             repository: repository,
             gitService: MockGitService(),
-            processManager: processManager,
             worktreeBaseDirectoryProvider: { URL(fileURLWithPath: "/tmp/worktrees") },
             settingsProvider: { AppSettings() }
         )

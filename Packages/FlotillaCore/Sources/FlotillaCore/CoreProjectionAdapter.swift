@@ -2,8 +2,16 @@ import Foundation
 import Observation
 import SessionKit
 
-public enum CoreProjectionError: Error, Equatable, Sendable {
+public enum CoreProjectionError: LocalizedError, Equatable, Sendable {
     case unavailable
+    case commandFailed(String)
+
+    public var errorDescription: String? {
+        switch self {
+        case .unavailable: "The Rust Core worker is unavailable."
+        case .commandFailed(let message): message
+        }
+    }
 }
 
 /// Read-only `@MainActor` projection over `flotilla-core`'s `Core` worker.
@@ -41,7 +49,12 @@ public final class CoreProjectionAdapter {
     private let core: Core
     private let continuation: AsyncStream<CoreEvent>.Continuation
     private var eventTask: Task<Void, Never>?
-    private var pendingCommands: [String: CheckedContinuation<Bool, Error>] = [:]
+    private struct PendingCommand {
+        var failure: String?
+        let completion: @MainActor (Result<Void, Error>) -> Void
+    }
+
+    private var pendingCommands: [String: PendingCommand] = [:]
 
     public convenience init() {
         try! self.init { sink in
@@ -94,18 +107,34 @@ public final class CoreProjectionAdapter {
     /// Returns `true` if the command completed without `OperationFailed` or `TransitionRefused`.
     @discardableResult
     public func sendTracked(_ command: Command) async throws -> Bool {
+        do {
+            try await sendRequired(command)
+            return true
+        } catch CoreProjectionError.commandFailed {
+            return false
+        }
+    }
+
+    /// Throws the correlated operation error if Core rejected the command.
+    public func sendRequired(_ command: Command) async throws {
+        try await withCheckedThrowingContinuation { continuation in
+            sendTracked(command) { continuation.resume(with: $0) }
+        }
+    }
+
+    /// Enqueues immediately so synchronous callers preserve command ordering.
+    public func sendTracked(
+        _ command: Command,
+        completion: @escaping @MainActor (Result<Void, Error>) -> Void
+    ) {
         guard isAvailable else {
-            throw CoreProjectionError.unavailable
+            completion(.failure(CoreProjectionError.unavailable))
+            return
         }
         let commandID = UUID().uuidString
-        return try await withCheckedThrowingContinuation { continuation in
-            pendingCommands[commandID] = continuation
-            guard core.sendTracked(commandId: commandID, command: command) else {
-                pendingCommands.removeValue(forKey: commandID)
-                markUnavailable()
-                continuation.resume(throwing: CoreProjectionError.unavailable)
-                return
-            }
+        pendingCommands[commandID] = PendingCommand(completion: completion)
+        if !core.sendTracked(commandId: commandID, command: command) {
+            markUnavailable()
         }
     }
 
@@ -155,15 +184,32 @@ public final class CoreProjectionAdapter {
         isAvailable = false
         let pending = pendingCommands
         pendingCommands.removeAll()
-        for (_, cont) in pending {
-            cont.resume(throwing: CoreProjectionError.unavailable)
+        for command in pending.values {
+            command.completion(.failure(CoreProjectionError.unavailable))
         }
     }
 
     private func apply(_ envelope: CoreEvent) {
-        if case .commandCompleted(let commandId, let succeeded) = envelope.event {
-            if let cont = pendingCommands.removeValue(forKey: commandId) {
-                cont.resume(returning: succeeded)
+        if let commandID = envelope.commandId {
+            switch envelope.event {
+            case .operationFailed(_, _, let message):
+                if pendingCommands[commandID]?.failure == nil {
+                    pendingCommands[commandID]?.failure = message
+                }
+            case .transitionRefused:
+                pendingCommands[commandID]?.failure = "The session status transition was refused."
+            case .commandCompleted(_, let succeeded):
+                if let pending = pendingCommands.removeValue(forKey: commandID) {
+                    if succeeded {
+                        pending.completion(.success(()))
+                    } else {
+                        pending.completion(.failure(CoreProjectionError.commandFailed(
+                            pending.failure ?? "The Rust Core command failed."
+                        )))
+                    }
+                }
+            default:
+                break
             }
         }
 
@@ -221,6 +267,7 @@ public final class CoreProjectionAdapter {
              .sessionStarted,
              .sessionRestored,
              .scrollbackCaptured,
+             .processExited,
              .transitionRefused,
              .waitingNotificationRequested,
              .restoreRetryFreshRecommended,
@@ -230,5 +277,26 @@ public final class CoreProjectionAdapter {
         }
 
         onEvent?(envelope)
+    }
+}
+
+
+extension Command {
+    public static func startSession(sessionId: String, cols: UInt16, rows: UInt16, reattaching: Bool) -> Self {
+        .startSession(sessionId: sessionId, cols: cols, rows: rows, reattaching: reattaching, deliverGoal: true)
+    }
+
+    /// Source-compatible constructor for callers creating a session without an issue.
+    public static func createSession(
+        id: String?, title: String, goal: String, agent: AgentKind, model: String?,
+        effort: AgentEffort?, projectId: String?, workingDirectory: String,
+        useNewWorktree: Bool, branchName: String?, startingMode: SessionMode, autoStart: Bool
+    ) -> Self {
+        .createSession(
+            id: id, title: title, goal: goal, agent: agent, model: model,
+            effort: effort, projectId: projectId, workingDirectory: workingDirectory,
+            useNewWorktree: useNewWorktree, branchName: branchName, startingMode: startingMode,
+            autoStart: autoStart, linkedIssue: nil
+        )
     }
 }

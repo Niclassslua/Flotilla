@@ -8,16 +8,17 @@
 use std::collections::HashMap;
 use std::sync::{mpsc, Arc, Mutex};
 use std::thread::JoinHandle;
+use std::time::{Duration, Instant};
 
 use crate::domain::{AgentEffort, AgentKind, SessionMode, SessionStatus, SessionWaitingReason};
 use crate::hooks::config::HookGlobalConfigPaths;
-use crate::runtime::tmux::TmuxConfig;
+use crate::runtime::tmux::{TmuxConfig, TmuxPaneExit};
 use crate::session::lifecycle::{
     CreateSessionInput, LifecycleEvent, SessionEngine, SessionRuntimeConfig,
 };
 use crate::session::status::CoreStatusObservation;
 use crate::settings::{load_settings_file, CoreAppSettings};
-use crate::store::{CoreProjectRecord, CoreSessionRecord, StoreError};
+use crate::store::{CoreIssueLinkRecord, CoreProjectRecord, CoreSessionRecord, StoreError};
 
 #[derive(Debug, Clone)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -42,6 +43,7 @@ pub enum Command {
     LoadFleet,
     SaveProject { project: CoreProjectRecord },
     DeleteProject { project_id: String },
+    SaveSession { session: CoreSessionRecord },
     CreateSession {
         id: Option<String>,
         title: String,
@@ -55,8 +57,12 @@ pub enum Command {
         branch_name: Option<String>,
         starting_mode: SessionMode,
         auto_start: bool,
+        linked_issue: Option<CoreIssueLinkRecord>,
     },
-    StartSession { session_id: String, cols: u16, rows: u16, reattaching: bool },
+    StartSession { session_id: String, cols: u16, rows: u16, reattaching: bool, deliver_goal: bool },
+    StopSession { session_id: String, including_detached: bool },
+    DeliverMessage { session_id: String, text: String },
+    EnablePolling { home: String },
     RestoreAll,
     PollHooks { session_id: String },
     ObserveHookLine { session_id: String, line: String },
@@ -133,6 +139,7 @@ pub enum Event {
     ScrollbackCaptured { session_id: String, bytes_len: u64 },
     RestoreRetryFreshRecommended { session_id: String },
     SessionDeleted { session_id: String },
+    ProcessExited { session_id: String, pane_exit: Option<TmuxPaneExit> },
     OperationFailed { operation: String, session_id: Option<String>, message: String },
     CommandCompleted { command_id: String, succeeded: bool },
 }
@@ -280,10 +287,38 @@ impl Core {
             .name("flotilla-core".into())
             .spawn(move || {
                 let mut seq: u64 = 0;
-                for msg in rx {
+                let interval = Duration::from_millis(500);
+                let mut poll_home = None;
+                let mut next_poll = Instant::now() + interval;
+                loop {
+                    let msg = if let Some(home) = poll_home.as_deref() {
+                        if Instant::now() >= next_poll {
+                            for event in translate_events(engine.poll_active_sessions(home)) {
+                                seq += 1;
+                                sink.on_event(CoreEvent { seq, command_id: None, event });
+                            }
+                            next_poll = Instant::now() + interval;
+                        }
+                        match rx.recv_timeout(next_poll.saturating_duration_since(Instant::now())) {
+                            Ok(msg) => msg,
+                            Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                            Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                        }
+                    } else {
+                        match rx.recv() {
+                            Ok(msg) => msg,
+                            Err(_) => break,
+                        }
+                    };
                     match msg {
                         WorkerMessage::Cmd { command_id, command } => {
-                            let events = execute_command(&mut engine, command);
+                            let events = match command {
+                                Command::EnablePolling { home } => {
+                                    poll_home = Some(home);
+                                    Vec::new()
+                                }
+                                command => execute_command(&mut engine, command),
+                            };
                             let translated = translate_events(events);
                             let succeeded = !translated.iter().any(|ev| {
                                 matches!(
@@ -344,6 +379,7 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
         Command::LoadFleet => engine.load_fleet(),
         Command::SaveProject { project } => engine.save_project(project),
         Command::DeleteProject { project_id } => engine.delete_project(&project_id),
+        Command::SaveSession { session } => engine.save_session(session),
         Command::CreateSession {
             id,
             title,
@@ -357,7 +393,8 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
             branch_name,
             starting_mode,
             auto_start,
-        } => engine.create_session(CreateSessionInput {
+            linked_issue,
+        } => engine.create_session_with_issue(CreateSessionInput {
             id,
             title,
             goal,
@@ -370,10 +407,13 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
             branch_name,
             starting_mode,
             auto_start,
-        }),
-        Command::StartSession { session_id, cols, rows, reattaching } => {
-            engine.start_session(&session_id, cols, rows, reattaching)
+        }, linked_issue),
+        Command::StartSession { session_id, cols, rows, reattaching, deliver_goal } => {
+            engine.start_session_with_goal(&session_id, cols, rows, reattaching, deliver_goal)
         }
+        Command::StopSession { session_id, including_detached } => engine.stop_session(&session_id, including_detached),
+        Command::DeliverMessage { session_id, text } => engine.deliver_message(&session_id, &text),
+        Command::EnablePolling { .. } => unreachable!("poll scheduling is handled by the worker"),
         Command::RestoreAll => engine.restore_all(),
         Command::PollHooks { session_id } => engine.poll_hooks(&session_id),
         Command::ObserveHookLine { session_id, line } => engine.observe_hook_line(&session_id, &line),
@@ -451,6 +491,9 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
             }
             LifecycleEvent::ProjectSaved { project } => out.push(Event::ProjectSaved { project }),
             LifecycleEvent::ProjectDeleted { project_id } => out.push(Event::ProjectDeleted { project_id }),
+            LifecycleEvent::ProcessExited { session_id, pane_exit } => {
+                out.push(Event::ProcessExited { session_id, pane_exit });
+            }
             LifecycleEvent::SessionDeleted { session_id } => out.push(Event::SessionDeleted { session_id }),
             LifecycleEvent::OperationFailed { operation, session_id, message } => {
                 out.push(Event::OperationFailed { operation, session_id, message });

@@ -13,7 +13,7 @@ struct FlotillaShell: View {
     @Bindable var navigator: WorkspaceNavigator
     @Bindable var store: AppStore
     let terminalManager: TerminalManager
-    var hookCoordinator: HookCoordinator?
+    var notificationCoordinator: NotificationCoordinator?
     @Bindable var startupCheck: StartupCheckViewModel
     @Bindable var settingsViewModel: SettingsViewModel
     @State var activityStore: SessionActivityStore
@@ -26,7 +26,7 @@ struct FlotillaShell: View {
         store: AppStore,
         terminalManager: TerminalManager,
         navigator: WorkspaceNavigator,
-        hookCoordinator: HookCoordinator? = nil,
+        notificationCoordinator: NotificationCoordinator? = nil,
         startupCheck: StartupCheckViewModel,
         settingsViewModel: SettingsViewModel,
         screenReader: any SessionScreenReading
@@ -34,7 +34,7 @@ struct FlotillaShell: View {
         self.store = store
         self.terminalManager = terminalManager
         self.navigator = navigator
-        self.hookCoordinator = hookCoordinator
+        self.notificationCoordinator = notificationCoordinator
         self.startupCheck = startupCheck
         self.settingsViewModel = settingsViewModel
         self._activityStore = State(initialValue: SessionActivityStore(screenReader: screenReader))
@@ -72,13 +72,12 @@ struct FlotillaShell: View {
             navigator: navigator,
             store: store,
             terminalManager: terminalManager,
-            hookCoordinator: hookCoordinator,
             settingsViewModel: settingsViewModel,
             applyTerminalPreferences: applyTerminalPreferences
         ))
         #if DEBUG
         .overlay(alignment: .topLeading) {
-            Text(hookCoordinator?.lastNotifiedSessionTitle ?? "none")
+            Text(notificationCoordinator?.lastNotifiedSessionTitle ?? "none")
                 .accessibilityIdentifier("LastNotifiedSession")
                 .frame(width: 1, height: 1)
                 .opacity(0.001)
@@ -594,7 +593,6 @@ private struct ShellLifecycleModifier: ViewModifier {
     @Bindable var navigator: WorkspaceNavigator
     @Bindable var store: AppStore
     let terminalManager: TerminalManager
-    var hookCoordinator: HookCoordinator?
     @Bindable var settingsViewModel: SettingsViewModel
     let applyTerminalPreferences: () -> Void
 
@@ -635,18 +633,6 @@ private struct ShellLifecycleModifier: ViewModifier {
             }
             .onChange(of: store.sessions.count) {
                 terminalManager.retainControllers(for: Set(store.sessions.map(\.id)))
-                // Under UI testing each monitor's sub-second polling hop to
-                // the main actor keeps XCUITest's quiescence check from ever
-                // settling, adding ~1s to every query. Status simulation
-                // launches still observe via HookCoordinator.init.
-                if ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
-                    hookCoordinator?.observeAll()
-                }
-            }
-            .onChange(of: store.sessions.map(\.status)) {
-                if ProcessInfo.processInfo.environment["UI_TESTING"] != "1" {
-                    hookCoordinator?.observeAll()
-                }
             }
             .onChange(of: settingsViewModel.settings.terminal) {
                 applyTerminalPreferences()

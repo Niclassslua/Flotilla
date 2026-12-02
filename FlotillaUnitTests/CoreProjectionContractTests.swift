@@ -285,6 +285,12 @@ final class CoreProjectionContractTests: XCTestCase {
         ))
         XCTAssertTrue(created)
 
+        var updatedSession = try XCTUnwrap(adapter.sessions.first(where: { $0.id == sessionID }))
+        updatedSession.title = "Renamed via Core"
+        let savedSession = try await adapter.sendTracked(.saveSession(session: CoreStoreBridge.toRecord(updatedSession)))
+        XCTAssertTrue(savedSession)
+        XCTAssertEqual(adapter.sessions.first(where: { $0.id == sessionID })?.title, "Renamed via Core")
+
         let movedToWaiting = try await adapter.sendTracked(.transition(sessionId: sessionID.uuidString, to: .waitingForInput))
         XCTAssertTrue(movedToWaiting)
 
@@ -348,5 +354,111 @@ final class CoreProjectionContractTests: XCTestCase {
         await fulfillment(of: [exited], timeout: 5.0)
         XCTAssertEqual(exitCode, 0)
         XCTAssertFalse(pty.isRunning)
+    }
+
+    func testIsolatedCoreConfigPersistsAndReloadsFleetAcrossAdapterInstances() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("core-contract-persist-\(UUID().uuidString)", isDirectory: true)
+        let supportDir = root.appendingPathComponent("support", isDirectory: true)
+        let worktreeDir = root.appendingPathComponent("worktrees", isDirectory: true)
+        let hookGlobalsDir = root.appendingPathComponent("hook-globals", isDirectory: true)
+        for dir in [root, supportDir, worktreeDir, hookGlobalsDir] {
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        }
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        let config = CoreConfig(
+            dbPath: supportDir.appendingPathComponent("flotilla.sqlite").path,
+            settingsPath: nil,
+            supportDir: supportDir.path,
+            defaultWorktreeDir: worktreeDir.path,
+            tmux: nil,
+            tmuxExecutable: nil,
+            gitExecutable: nil,
+            hookGlobalPaths: HookGlobalConfigPaths(
+                antigravityGlobalHooksFile: hookGlobalsDir.appendingPathComponent("agy.json").path,
+                cursorGlobalHooksFile: hookGlobalsDir.appendingPathComponent("cursor.json").path,
+                opencodeGlobalPluginsDir: hookGlobalsDir.appendingPathComponent("opencode").path
+            ),
+            hostName: "ContractTest",
+            hostBundleIdentifier: "com.niclassslua.flotilla.tests",
+            baseEnvironment: [:]
+        )
+
+        let project = Project(
+            id: UUID(),
+            name: "IsolatedRepo",
+            rootPath: URL(fileURLWithPath: root.appendingPathComponent("repo").path),
+            icon: .emoji("🧪"),
+            accentColor: "#6366F1"
+        )
+        let sessionID = UUID()
+
+        let first = try CoreProjectionAdapter(config: config)
+        let savedProject = try await first.sendTracked(.saveProject(project: CoreStoreBridge.toRecord(project)))
+        XCTAssertTrue(savedProject)
+        let createdSession = try await first.sendTracked(.createSession(
+            id: sessionID.uuidString,
+            title: "Persisted Contract",
+            goal: "Survive adapter restart",
+            agent: .codexCli,
+            model: "gpt-5.4",
+            effort: .xhigh,
+            projectId: project.id.uuidString,
+            workingDirectory: project.rootPath.path,
+            useNewWorktree: false,
+            branchName: nil,
+            startingMode: .plan,
+            autoStart: false
+        ))
+        XCTAssertTrue(createdSession)
+        first.shutdown()
+
+        let second = try CoreProjectionAdapter(config: config)
+        defer { second.shutdown() }
+        _ = try await second.sendTracked(.loadFleet)
+        try second.refreshSnapshot()
+
+        XCTAssertEqual(second.projects.count, 1)
+        let reloadedProject = try XCTUnwrap(second.projects.first)
+        XCTAssertEqual(reloadedProject.id, project.id)
+        XCTAssertEqual(reloadedProject.name, project.name)
+        XCTAssertEqual(reloadedProject.rootPath.standardizedFileURL, project.rootPath.standardizedFileURL)
+        XCTAssertEqual(reloadedProject.icon, project.icon)
+        XCTAssertEqual(reloadedProject.accentColor, project.accentColor)
+        let reloaded = try XCTUnwrap(second.sessions.first(where: { $0.id == sessionID }))
+        XCTAssertEqual(reloaded.title, "Persisted Contract")
+        XCTAssertEqual(reloaded.agent, .codexCLI)
+        XCTAssertEqual(reloaded.model, "gpt-5.4")
+        XCTAssertEqual(reloaded.effort, .xhigh)
+        XCTAssertEqual(reloaded.startingMode, .plan)
+        XCTAssertEqual(reloaded.projectID, project.id)
+    }
+
+    func testSendTrackedReturnsFalseOnRejectedTransitionAndMissingSession() async throws {
+        let adapter = CoreProjectionAdapter()
+        defer { adapter.shutdown() }
+
+        let sessionID = UUID()
+        let created = try await adapter.sendTracked(.createSession(
+            id: sessionID.uuidString,
+            title: "Reject Test",
+            goal: "Verify correlated failure",
+            agent: .claudeCode,
+            model: nil,
+            effort: nil,
+            projectId: nil,
+            workingDirectory: FileManager.default.temporaryDirectory.path,
+            useNewWorktree: false,
+            branchName: nil,
+            startingMode: .act,
+            autoStart: false
+        ))
+        XCTAssertTrue(created)
+        let crashed = try await adapter.sendTracked(.transition(sessionId: sessionID.uuidString, to: .crashed))
+        XCTAssertTrue(crashed)
+
+        let illegal = try await adapter.sendTracked(.transition(sessionId: sessionID.uuidString, to: .readyForReview))
+        XCTAssertFalse(illegal)
     }
 }

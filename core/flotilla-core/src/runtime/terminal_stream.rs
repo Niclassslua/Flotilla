@@ -265,14 +265,14 @@ impl CoreTerminalStream {
 
     pub fn detach(&self) {
         self.detached.store(true, Ordering::SeqCst);
-        if let Some(fd) = self.master_fd.lock().unwrap_or_else(|e| e.into_inner()).take() {
-            unsafe {
-                libc::close(fd);
-            }
-        }
         if self.running.load(Ordering::SeqCst) {
             unsafe {
                 libc::kill(self.child_pid, libc::SIGHUP);
+            }
+        }
+        if let Some(fd) = self.master_fd.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            unsafe {
+                libc::close(fd);
             }
         }
         if let Some(handle) = self.reader.lock().unwrap_or_else(|e| e.into_inner()).take() {
