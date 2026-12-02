@@ -7,6 +7,7 @@ import SessionKit
 import SettingsKit
 import DesignSystem
 import HooksKit
+import FlotillaCore
 import os
 
 @main
@@ -110,6 +111,24 @@ struct FlotillaApp: App {
             settingsProvider: { settingsViewModel.settings }
         )
         processManager.preparesCompanionRuntimes = !environment.isUITesting
+        let corePilot: (any CorePilotDriving)?
+        var coreStartupError: String?
+        if let rustCoreConfig = environment.rustCoreConfig {
+            do {
+                let adapter = try CoreProjectionAdapter(config: rustCoreConfig)
+                try adapter.send(.updateSettings(settings: settingsViewModel.settings.toCore()))
+                settingsViewModel.onSettingsChanged = { [weak adapter] updated in
+                    try? adapter?.send(.updateSettings(settings: updated.toCore()))
+                }
+                corePilot = CorePilotDriver(projection: adapter)
+            } catch {
+                corePilot = nil
+                coreStartupError = "Rust Core pilot failed to start: \(error.localizedDescription)"
+            }
+        } else {
+            corePilot = nil
+        }
+
         let appStore = AppStore(
             repository: environment.sessionRepository,
             gitService: environment.gitService,
@@ -120,13 +139,14 @@ struct FlotillaApp: App {
                 return configuredPath.isEmpty ? environment.worktreeBaseDirectory : URL(fileURLWithPath: configuredPath)
             },
             settingsProvider: { settingsViewModel.settings },
-            nameGenerator: environment.isUITesting ? nil : AppleIntelligenceSessionNameGenerator()
+            nameGenerator: environment.isUITesting ? nil : AppleIntelligenceSessionNameGenerator(),
+            corePilot: corePilot
         )
         OnboardingSheet.markExistingUser(
             settings: &settingsViewModel.settings,
             hasWorkspace: environment.isUITesting ? false : (!appStore.projects.isEmpty || !appStore.sessions.isEmpty)
         )
-        appStore.lastOperationError = environment.startupWarning
+        appStore.lastOperationError = coreStartupError ?? environment.startupWarning
         settingsViewModel.deleteLocalAttributionRecords = { [appStore] in
             appStore.commitAttribution.deleteLocalRecords()
         }

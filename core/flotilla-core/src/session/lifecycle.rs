@@ -247,6 +247,8 @@ pub enum LifecycleEvent {
     MetadataUpdated { session_id: String, agent_session_id: Option<String>, title: String },
     ScrollbackCaptured { session_id: String, bytes_len: usize },
     RestoreRetryFreshRecommended { session_id: String },
+    ProjectSaved { project: CoreProjectRecord },
+    ProjectDeleted { project_id: String },
     SessionDeleted { session_id: String },
     OperationFailed { operation: String, session_id: Option<String>, message: String },
 }
@@ -333,8 +335,26 @@ impl SessionEngine {
                 message: e.to_string(),
             }];
         }
-        self.projects.insert(project.id.clone(), project);
-        vec![]
+        self.projects.insert(project.id.clone(), project.clone());
+        vec![LifecycleEvent::ProjectSaved { project }]
+    }
+
+    pub fn delete_project(&mut self, project_id: &str) -> Vec<LifecycleEvent> {
+        if let Err(e) = self.store.delete_project(project_id.to_string()) {
+            return vec![LifecycleEvent::OperationFailed {
+                operation: "delete_project".into(),
+                session_id: None,
+                message: e.to_string(),
+            }];
+        }
+        self.projects.remove(project_id);
+        vec![LifecycleEvent::ProjectDeleted { project_id: project_id.to_string() }]
+    }
+
+    pub fn all_projects(&self) -> Vec<CoreProjectRecord> {
+        let mut list: Vec<_> = self.projects.values().cloned().collect();
+        list.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
+        list
     }
 
     pub fn session(&self, id: &str) -> Option<&CoreSessionRecord> {

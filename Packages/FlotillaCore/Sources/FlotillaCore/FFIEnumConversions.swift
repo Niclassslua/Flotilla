@@ -3,7 +3,7 @@ import SessionKit
 // MARK: - FFI AgentKind Conversions
 
 extension FlotillaCore.AgentKind {
-    var swift: SessionKit.AgentKind {
+    public var swift: SessionKit.AgentKind {
         switch self {
         case .claudeCode: return .claudeCode
         case .codexCli: return .codexCLI
@@ -15,7 +15,7 @@ extension FlotillaCore.AgentKind {
 }
 
 extension SessionKit.AgentKind {
-    var ffi: FlotillaCore.AgentKind {
+    public var ffi: FlotillaCore.AgentKind {
         switch self {
         case .claudeCode: return .claudeCode
         case .codexCLI: return .codexCli
@@ -29,7 +29,7 @@ extension SessionKit.AgentKind {
 // MARK: - FFI SessionStatus Conversions
 
 extension FlotillaCore.SessionStatus {
-    var swift: SessionKit.SessionStatus {
+    public var swift: SessionKit.SessionStatus {
         switch self {
         case .working: return .working
         case .waitingForInput: return .waitingForInput
@@ -40,7 +40,7 @@ extension FlotillaCore.SessionStatus {
 }
 
 extension SessionKit.SessionStatus {
-    var ffi: FlotillaCore.SessionStatus {
+    public var ffi: FlotillaCore.SessionStatus {
         switch self {
         case .working: return .working
         case .waitingForInput: return .waitingForInput
@@ -53,7 +53,7 @@ extension SessionKit.SessionStatus {
 // MARK: - FFI SessionWaitingReason Conversions
 
 extension FlotillaCore.SessionWaitingReason {
-    var swift: SessionKit.SessionWaitingReason {
+    public var swift: SessionKit.SessionWaitingReason {
         switch self {
         case .permission: return .permission
         case .question: return .question
@@ -64,7 +64,7 @@ extension FlotillaCore.SessionWaitingReason {
 }
 
 extension SessionKit.SessionWaitingReason {
-    var ffi: FlotillaCore.SessionWaitingReason {
+    public var ffi: FlotillaCore.SessionWaitingReason {
         switch self {
         case .permission: return .permission
         case .question: return .question

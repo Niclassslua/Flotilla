@@ -18,12 +18,18 @@ final class SettingsViewModel {
             guard settings != oldValue else { return }
             FlotillaAccent.currentID = settings.accentColor
             store.save(settings)
+            onSettingsChanged?(settings)
         }
     }
 
     /// Deletes the commit attribution kept on this Mac. Set by the app once its
     /// store exists; `nil` wherever there is no store.
     @ObservationIgnored var deleteLocalAttributionRecords: (@MainActor () -> Void)?
+
+    /// Optional hook invoked after `settings` changes and is saved (used by
+    /// the Rust `Core` pilot to push `Command::UpdateSettings` without writing
+    /// a separate Rust settings file).
+    @ObservationIgnored var onSettingsChanged: (@MainActor (AppSettings) -> Void)?
 
     private(set) var hasScreenRecordingPermission: Bool = false
 

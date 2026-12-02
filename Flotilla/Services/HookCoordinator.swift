@@ -79,6 +79,7 @@ final class HookCoordinator {
     /// Starts watching any session that isn't being watched yet — safe to
     /// call again whenever the session list changes.
     func observeAll() {
+        guard store.corePilot == nil else { return }
         let activeIDs = Set(store.sessions.map(\.id))
         let trackedIDs = Set(monitors.keys).union(hookTailers.keys)
         for sessionID in trackedIDs where !activeIDs.contains(sessionID) || (store.process(for: sessionID) == nil && !store.isLaunching(sessionID)) {

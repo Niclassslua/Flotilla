@@ -41,6 +41,7 @@ pub enum Command {
     Transition { session_id: String, to: SessionStatus },
     LoadFleet,
     SaveProject { project: CoreProjectRecord },
+    DeleteProject { project_id: String },
     CreateSession {
         id: Option<String>,
         title: String,
@@ -79,13 +80,52 @@ pub enum Command {
     UpdateSettings { settings: CoreAppSettings },
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Error))]
+pub enum CoreError {
+    Unavailable,
+}
+
+impl std::fmt::Display for CoreError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Unavailable => write!(f, "Core worker is unavailable after shutdown"),
+        }
+    }
+}
+
+impl std::error::Error for CoreError {}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct FleetSnapshot {
+    pub version: u64,
+    pub projects: Vec<CoreProjectRecord>,
+    pub sessions: Vec<CoreSessionRecord>,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct CoreEvent {
+    pub seq: u64,
+    pub command_id: Option<String>,
+    pub event: Event,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 pub enum Event {
-    StatusChanged { session_id: String, from: Option<SessionStatus>, to: SessionStatus },
+    StatusChanged {
+        session_id: String,
+        from: Option<SessionStatus>,
+        to: SessionStatus,
+        waiting_reason: Option<SessionWaitingReason>,
+    },
     TransitionRefused { session_id: String, from: Option<SessionStatus>, to: SessionStatus },
     WaitingNotificationRequested { session_id: String, reason: Option<SessionWaitingReason>, cause: Option<String> },
     FleetLoaded { session_count: u64, project_count: u64 },
+    ProjectSaved { project: CoreProjectRecord },
+    ProjectDeleted { project_id: String },
     SessionCreated { session: CoreSessionRecord },
     SessionStarted { session_id: String, tmux_session: Option<String> },
     SessionRestored { session_id: String, reattached: bool },
@@ -94,19 +134,21 @@ pub enum Event {
     RestoreRetryFreshRecommended { session_id: String },
     SessionDeleted { session_id: String },
     OperationFailed { operation: String, session_id: Option<String>, message: String },
+    CommandCompleted { command_id: String, succeeded: bool },
 }
 
 /// Implemented by each UI. Called on the core's worker thread; implementations
 /// hand the event to their own UI thread and return quickly.
 #[cfg_attr(feature = "ffi", uniffi::export(with_foreign))]
 pub trait EventSink: Send + Sync {
-    fn on_event(&self, event: Event);
+    fn on_event(&self, event: CoreEvent);
 }
 
 enum WorkerMessage {
-    Cmd(Command),
+    Cmd { command_id: Option<String>, command: Command },
     GetSession(String, mpsc::Sender<Option<CoreSessionRecord>>),
     ListSessions(mpsc::Sender<Vec<CoreSessionRecord>>),
+    GetFleet(mpsc::Sender<FleetSnapshot>),
 }
 
 #[cfg_attr(feature = "ffi", derive(uniffi::Object))]
@@ -158,35 +200,65 @@ impl Core {
     /// Queues a command. Returns false once the core has shut down.
     pub fn send(&self, command: Command) -> bool {
         match &*self.messages.lock().unwrap_or_else(|e| e.into_inner()) {
-            Some(tx) => tx.send(WorkerMessage::Cmd(command)).is_ok(),
+            Some(tx) => tx.send(WorkerMessage::Cmd { command_id: None, command }).is_ok(),
             None => false,
         }
     }
 
-    pub fn session_snapshot(&self, session_id: String) -> Option<CoreSessionRecord> {
-        let (reply_tx, reply_rx) = mpsc::channel();
-        let sent = {
-            let guard = self.messages.lock().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().is_some_and(|tx| tx.send(WorkerMessage::GetSession(session_id, reply_tx)).is_ok())
-        };
-        if sent {
-            reply_rx.recv().ok().flatten()
-        } else {
-            None
+    /// Queues a correlated command. Every resulting event carries `command_id`,
+    /// followed by `Event::CommandCompleted { command_id, succeeded }`.
+    pub fn send_tracked(&self, command_id: String, command: Command) -> bool {
+        match &*self.messages.lock().unwrap_or_else(|e| e.into_inner()) {
+            Some(tx) => tx
+                .send(WorkerMessage::Cmd {
+                    command_id: Some(command_id),
+                    command,
+                })
+                .is_ok(),
+            None => false,
         }
     }
 
-    pub fn sessions_snapshot(&self) -> Vec<CoreSessionRecord> {
+    pub fn session_snapshot(&self, session_id: String) -> Result<Option<CoreSessionRecord>, CoreError> {
         let (reply_tx, reply_rx) = mpsc::channel();
         let sent = {
             let guard = self.messages.lock().unwrap_or_else(|e| e.into_inner());
-            guard.as_ref().is_some_and(|tx| tx.send(WorkerMessage::ListSessions(reply_tx)).is_ok())
+            guard
+                .as_ref()
+                .is_some_and(|tx| tx.send(WorkerMessage::GetSession(session_id, reply_tx)).is_ok())
         };
-        if sent {
-            reply_rx.recv().unwrap_or_default()
-        } else {
-            Vec::new()
+        if !sent {
+            return Err(CoreError::Unavailable);
         }
+        reply_rx.recv().map_err(|_| CoreError::Unavailable)
+    }
+
+    pub fn sessions_snapshot(&self) -> Result<Vec<CoreSessionRecord>, CoreError> {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        let sent = {
+            let guard = self.messages.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .as_ref()
+                .is_some_and(|tx| tx.send(WorkerMessage::ListSessions(reply_tx)).is_ok())
+        };
+        if !sent {
+            return Err(CoreError::Unavailable);
+        }
+        reply_rx.recv().map_err(|_| CoreError::Unavailable)
+    }
+
+    pub fn fleet_snapshot(&self) -> Result<FleetSnapshot, CoreError> {
+        let (reply_tx, reply_rx) = mpsc::channel();
+        let sent = {
+            let guard = self.messages.lock().unwrap_or_else(|e| e.into_inner());
+            guard
+                .as_ref()
+                .is_some_and(|tx| tx.send(WorkerMessage::GetFleet(reply_tx)).is_ok())
+        };
+        if !sent {
+            return Err(CoreError::Unavailable);
+        }
+        reply_rx.recv().map_err(|_| CoreError::Unavailable)
     }
 
     /// Stops accepting commands, drains the queue, and waits for the worker.
@@ -207,12 +279,36 @@ impl Core {
         let worker = std::thread::Builder::new()
             .name("flotilla-core".into())
             .spawn(move || {
+                let mut seq: u64 = 0;
                 for msg in rx {
                     match msg {
-                        WorkerMessage::Cmd(cmd) => {
-                            let events = execute_command(&mut engine, cmd);
-                            for ev in translate_events(events) {
-                                sink.on_event(ev);
+                        WorkerMessage::Cmd { command_id, command } => {
+                            let events = execute_command(&mut engine, command);
+                            let translated = translate_events(events);
+                            let succeeded = !translated.iter().any(|ev| {
+                                matches!(
+                                    ev,
+                                    Event::OperationFailed { .. } | Event::TransitionRefused { .. }
+                                )
+                            });
+                            for ev in translated {
+                                seq += 1;
+                                sink.on_event(CoreEvent {
+                                    seq,
+                                    command_id: command_id.clone(),
+                                    event: ev,
+                                });
+                            }
+                            if let Some(cmd_id) = command_id {
+                                seq += 1;
+                                sink.on_event(CoreEvent {
+                                    seq,
+                                    command_id: Some(cmd_id.clone()),
+                                    event: Event::CommandCompleted {
+                                        command_id: cmd_id,
+                                        succeeded,
+                                    },
+                                });
                             }
                         }
                         WorkerMessage::GetSession(id, reply) => {
@@ -220,6 +316,13 @@ impl Core {
                         }
                         WorkerMessage::ListSessions(reply) => {
                             let _ = reply.send(engine.all_sessions());
+                        }
+                        WorkerMessage::GetFleet(reply) => {
+                            let _ = reply.send(FleetSnapshot {
+                                version: seq,
+                                projects: engine.all_projects(),
+                                sessions: engine.all_sessions(),
+                            });
                         }
                     }
                 }
@@ -240,6 +343,7 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
         Command::Transition { session_id, to } => vec![engine.transition_direct(&session_id, to)],
         Command::LoadFleet => engine.load_fleet(),
         Command::SaveProject { project } => engine.save_project(project),
+        Command::DeleteProject { project_id } => engine.delete_project(&project_id),
         Command::CreateSession {
             id,
             title,
@@ -312,7 +416,12 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
                 notify_waiting,
                 cause,
             } => {
-                out.push(Event::StatusChanged { session_id: session_id.clone(), from, to });
+                out.push(Event::StatusChanged {
+                    session_id: session_id.clone(),
+                    from,
+                    to,
+                    waiting_reason,
+                });
                 if notify_waiting {
                     out.push(Event::WaitingNotificationRequested {
                         session_id,
@@ -340,6 +449,8 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
             LifecycleEvent::RestoreRetryFreshRecommended { session_id } => {
                 out.push(Event::RestoreRetryFreshRecommended { session_id });
             }
+            LifecycleEvent::ProjectSaved { project } => out.push(Event::ProjectSaved { project }),
+            LifecycleEvent::ProjectDeleted { project_id } => out.push(Event::ProjectDeleted { project_id }),
             LifecycleEvent::SessionDeleted { session_id } => out.push(Event::SessionDeleted { session_id }),
             LifecycleEvent::OperationFailed { operation, session_id, message } => {
                 out.push(Event::OperationFailed { operation, session_id, message });
@@ -354,15 +465,15 @@ mod tests {
     use super::*;
     use SessionStatus::*;
 
-    struct Recorder(Mutex<Vec<Event>>);
+    struct Recorder(Mutex<Vec<CoreEvent>>);
 
     impl Recorder {
         fn new() -> Arc<Self> { Arc::new(Self(Mutex::new(Vec::new()))) }
-        fn take(&self) -> Vec<Event> { std::mem::take(&mut *self.0.lock().unwrap()) }
+        fn take(&self) -> Vec<CoreEvent> { std::mem::take(&mut *self.0.lock().unwrap()) }
     }
 
     impl EventSink for Recorder {
-        fn on_event(&self, event: Event) { self.0.lock().unwrap().push(event); }
+        fn on_event(&self, event: CoreEvent) { self.0.lock().unwrap().push(event); }
     }
 
     #[test]
@@ -373,23 +484,61 @@ mod tests {
         assert!(core.send(Command::Transition { session_id: "s1".into(), to: Working }));
         assert!(core.send(Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
         assert!(core.send(Command::Transition { session_id: "s1".into(), to: Crashed }));
-        assert!(core.send(Command::Transition { session_id: "s1".into(), to: ReadyForReview }));
-        assert!(core.send(Command::Transition { session_id: "s1".into(), to: Working }));
+        assert!(core.send_tracked("cmd-refused".into(), Command::Transition { session_id: "s1".into(), to: ReadyForReview }));
+        assert!(core.send_tracked("cmd-restart".into(), Command::Transition { session_id: "s1".into(), to: Working }));
         core.shutdown();
 
         assert!(!core.send(Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
+        assert!(!core.send_tracked("cmd-after".into(), Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
+        assert_eq!(core.fleet_snapshot(), Err(CoreError::Unavailable));
+        assert_eq!(core.sessions_snapshot(), Err(CoreError::Unavailable));
+        assert_eq!(core.session_snapshot("s1".into()), Err(CoreError::Unavailable));
 
-        assert_eq!(sink.take(), vec![
-            Event::StatusChanged { session_id: "s1".into(), from: None, to: Working },
-            Event::StatusChanged { session_id: "s1".into(), from: Some(Working), to: WaitingForInput },
-            Event::WaitingNotificationRequested {
-                session_id: "s1".into(),
-                reason: None,
-                cause: Some("direct transition".into()),
-            },
-            Event::StatusChanged { session_id: "s1".into(), from: Some(WaitingForInput), to: Crashed },
-            Event::TransitionRefused { session_id: "s1".into(), from: Some(Crashed), to: ReadyForReview },
-            Event::StatusChanged { session_id: "s1".into(), from: Some(Crashed), to: Working },
-        ]);
+        let recorded = sink.take();
+        let seqs: Vec<u64> = recorded.iter().map(|e| e.seq).collect();
+        assert_eq!(seqs, vec![1, 2, 3, 4, 5, 6, 7, 8]);
+
+        assert_eq!(
+            recorded.into_iter().map(|e| (e.command_id, e.event)).collect::<Vec<_>>(),
+            vec![
+                (None, Event::StatusChanged { session_id: "s1".into(), from: None, to: Working, waiting_reason: None }),
+                (None, Event::StatusChanged { session_id: "s1".into(), from: Some(Working), to: WaitingForInput, waiting_reason: None }),
+                (None, Event::WaitingNotificationRequested {
+                    session_id: "s1".into(),
+                    reason: None,
+                    cause: Some("direct transition".into()),
+                }),
+                (None, Event::StatusChanged { session_id: "s1".into(), from: Some(WaitingForInput), to: Crashed, waiting_reason: None }),
+                (Some("cmd-refused".into()), Event::TransitionRefused { session_id: "s1".into(), from: Some(Crashed), to: ReadyForReview }),
+                (Some("cmd-refused".into()), Event::CommandCompleted { command_id: "cmd-refused".into(), succeeded: false }),
+                (Some("cmd-restart".into()), Event::StatusChanged { session_id: "s1".into(), from: Some(Crashed), to: Working, waiting_reason: None }),
+                (Some("cmd-restart".into()), Event::CommandCompleted { command_id: "cmd-restart".into(), succeeded: true }),
+            ]
+        );
+    }
+
+    #[test]
+    fn fleet_snapshot_tracks_monotonic_version_and_projects() {
+        let sink = Recorder::new();
+        let core = Core::new(sink);
+
+        let initial = core.fleet_snapshot().expect("initial fleet");
+        assert_eq!(initial.version, 0);
+        assert!(initial.projects.is_empty());
+        assert!(initial.sessions.is_empty());
+
+        let project = CoreProjectRecord {
+            id: "p1".into(),
+            name: "Flotilla".into(),
+            root_path: "/tmp/flotilla".into(),
+            icon: None,
+            accent_color: None,
+        };
+        assert!(core.send_tracked("save-p1".into(), Command::SaveProject { project: project.clone() }));
+        let after = core.fleet_snapshot().expect("fleet after save");
+        assert!(after.version >= 2);
+        assert_eq!(after.projects, vec![project]);
+
+        core.shutdown();
     }
 }
