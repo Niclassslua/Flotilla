@@ -139,12 +139,21 @@ jobs:
 
   core-linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Install tmux
-        run: sudo apt-get update && sudo apt-get install -y tmux
+      - name: Install Linux dependencies
+        run: sudo apt-get update && sudo apt-get install -y tmux libxkbcommon-dev libfontconfig1-dev libfreetype6-dev
       - name: Test Rust core
         working-directory: core
-        run: cargo test
+        run: cargo test --locked -p flotilla-core
+      - name: Test Rune MVP
+        working-directory: core
+        run: cargo test --locked -p flotilla-rune-mvp
+      - name: Build Rune MVP
+        working-directory: core
+        run: cargo build --locked -p flotilla-rune-mvp
+      - name: Run Rune headless suite
+        working-directory: core
+        run: python3 ../Scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp

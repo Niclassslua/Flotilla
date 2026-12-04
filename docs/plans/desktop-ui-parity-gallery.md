@@ -56,9 +56,9 @@ Captured December 4, 2026. Linux used OrbStack Ubuntu 24.04.5 LTS on arm64, kern
 
 | Difference | Treatment | Review |
 | --- | --- | --- |
-| macOS traffic lights | Keep them visible and list their bounds separately. The empty Mac case measured Close at `[18, 18, 16, 16]`, Minimize at `[41, 18, 16, 16]` and Zoom at `[64, 18, 16, 16]`. | Native difference documented. Visual sign-off pending. |
-| Window shadow and external manager decorations | The comparison captures the Mac window without its shadow and Rune app content without external decorations. X11 captures the client window, and the isolated Sway capture requests a borderless client. | Shared capture boundary. |
-| macOS unified toolbar | Preserve the full `[0, 0, 1280, 52]` band because it contains the wordmark, history and global actions. Missing Rune counterparts remain visible in the report. | App shell geometry remains in visual review. |
+| macOS traffic lights | Keep them visible and list their bounds separately. The empty Mac case measured Close at `[18, 18, 16, 16]`, Minimize at `[41, 18, 16, 16]` and Zoom at `[64, 18, 16, 16]`. | Approved (L8): native platform difference; Linux omits traffic lights. |
+| Window shadow and external manager decorations | The comparison captures the Mac window without its shadow and Rune app content without external decorations. X11 captures the client window, and the isolated Sway capture requests a borderless client. | Approved (L2/L8): shared capture boundary. |
+| macOS unified toolbar | Preserve the full `[0, 0, 1280, 52]` band because it contains the wordmark, history and global actions. L3 implemented `global-bar` and `project-tool-rail` in Rune. | Approved (L8): opaque Linux toolbar (`#1C1C20`) and rail (`#121216`) match Mac `52 pt` bar / `56 pt` rail geometry. |
 
 ### Verification commands run for L2
 
