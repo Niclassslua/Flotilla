@@ -339,6 +339,55 @@ fn remove_worktree_safety_guards_dirty_stale_and_trash_sweep_b7() {
 }
 
 #[test]
+fn unstage_rename_by_destination_keeps_the_move_and_unrelated_index_entries() {
+    let tr = TestRepo::with_git(None, HashMap::from([("GIT_LITERAL_PATHSPECS".into(), "1".into())]));
+    let repo = tr.repo_str();
+    let destination = "new name.md";
+    tr.raw_git(&["config", "diff.renames", "false"]);
+    tr.raw_git(&["mv", "README.md", destination]);
+    tr.write_repo_file("unrelated.txt", "keep staged\n");
+    tr.raw_git(&["add", "unrelated.txt"]);
+    assert_eq!(
+        tr.raw_git(&["diff", "--cached", "--name-status", "-M"]),
+        "R100\tREADME.md\tnew name.md\nA\tunrelated.txt\n"
+    );
+
+    tr.git.unstage(vec![destination.into()], repo).unwrap();
+
+    assert_eq!(tr.raw_git(&["diff", "--cached", "--name-only"]), "unrelated.txt\n");
+    assert_eq!(tr.raw_git(&["diff", "--name-only"]), "README.md\n");
+    assert!(!tr.repo.join("README.md").exists());
+    assert_eq!(fs::read_to_string(tr.repo.join(destination)).unwrap(), "hello\n");
+}
+
+#[test]
+fn unstage_before_first_commit_preserves_worktree_edits_and_other_staged_files() {
+    let tr = TestRepo::new();
+    let initial = tr.worktrees.join("initial");
+    fs::create_dir(&initial).unwrap();
+    let repo = initial.to_string_lossy().into_owned();
+    tr.git.run_checked(&["init", "-b", "main"], &repo).unwrap();
+    let draft = initial.join("draft.txt");
+    fs::write(&draft, "initial draft\n").unwrap();
+    fs::write(initial.join("keep.txt"), "keep staged\n").unwrap();
+    tr.git.stage(vec!["draft.txt".into(), "keep.txt".into()], repo.clone()).unwrap();
+    assert_eq!(
+        tr.git.run_checked(&["ls-files"], &repo).unwrap().stdout,
+        "draft.txt\nkeep.txt\n"
+    );
+    fs::write(&draft, "updated draft\n").unwrap();
+
+    tr.git.unstage(vec!["draft.txt".into()], repo.clone()).unwrap();
+
+    assert_eq!(tr.git.run_checked(&["ls-files"], &repo).unwrap().stdout, "keep.txt\n");
+    assert_eq!(fs::read_to_string(draft).unwrap(), "updated draft\n");
+    assert_eq!(
+        tr.git.run_checked(&["show", ":keep.txt"], &repo).unwrap().stdout,
+        "keep staged\n"
+    );
+}
+
+#[test]
 fn stage_unstage_discard_commit_push_and_fetch() {
     let tr = TestRepo::new();
     let repo = tr.repo_str();

@@ -1,0 +1,40 @@
+# L1 Mac reference
+
+Reference commit `fbabf39f0c7fdfd3b27634ece159f0ced3f414f7` (Complete Rune M3 parity and acceptance). Captured December 4, 2026 on macOS 27.0.1 (26A434) using the XcodeGen **Flotilla Ephemeral** scheme and ad-hoc signing. App sources were clean at that revision. The checkout already had a root `Cargo.lock` edit. The Ephemeral build uses `core/Cargo.lock`. The installed app and its sessions were left alone.
+
+Start with [Shell and commands](shell-and-commands.md) for L3 and L6. Follow with [Focus](focus.md), [New Session](launcher.md), [Command Palette](palette.md), and [Changes](changes.md) for L4–L7. [Commands and reproduction](reproduce.md) records the build, inputs, and inspection steps.
+
+## Shared gallery
+
+Agent 2 and L1 agreed on dark appearance with default Liquid Glass and icons-only rail, Navigator visible, empty search and Changes closed. The named fixture opens the lexicographically lowest session UUID, with project context inferred from that session. Empty opens Home after dismissing onboarding. The starting size is **1280 × 820 logical points including the 52 pt Mac toolbar band**. The frame excludes shadow. Axes start at the full window's top-left. Native traffic lights remain in frame. [L2 gallery contract](../desktop-ui-parity-gallery.md)
+
+| Fixture | Start and project context | Screenshot | AX |
+| --- | --- | --- | --- |
+| `empty` | Home, no project or session. Skip onboarding. | [PNG](captures/empty.overview.dark.1280x820@1x.mac.png) | [JSON](captures/empty.overview.dark.1280x820@1x.mac.ax.json) |
+| `mixed-statuses` | Flotilla → Working: Dashboard refactor, `550e8400-e29b-41d4-a716-446655450001` | [PNG](captures/mixed-statuses.focus.dark.1280x820@1x.mac.png) | [JSON](captures/mixed-statuses.focus.dark.1280x820@1x.mac.ax.json) |
+| `crash-scenario` | Flotilla → Crashed: WebSocket handler, `550e8400-e29b-41d4-a716-446655470001` | [PNG](captures/crash-scenario.focus.dark.1280x820@1x.mac.png) | [JSON](captures/crash-scenario.focus.dark.1280x820@1x.mac.ax.json) |
+| `long-titles` | The Flotilla dashboard migration and developer experience project → Investigate the long-running dashboard migration and preserve all existing project and worktree settings, `550e8400-e29b-41d4-a716-446655450001` | [PNG](captures/long-titles.focus.dark.1280x820@1x.mac.png) | [JSON](captures/long-titles.focus.dark.1280x820@1x.mac.ax.json) |
+| `many-projects` | API → Working: Dashboard refactor, `550e8400-e29b-41d4-a716-446655450001` | [PNG](captures/many-projects.focus.dark.1280x820@1x.mac.png) | [JSON](captures/many-projects.focus.dark.1280x820@1x.mac.ax.json) |
+
+Mac fixture startup forces dark and uses an in-memory fleet without PTYs. **Session Not Running** in fixture Focus is expected even for a Working row. Use the disposable non-fixture profile to compare the live pane. The environment had two 2× displays. Native Retina windows were 2560 × 1640 pixels with unchanged logical AX coordinates. The published @1x images are native 2× screenshots normalized with `sips`; they verify logical geometry and offer a visual reference. Native 1× rendering remains unmeasured. The Home captures redact the account name and preserve its bounds. The fixture clock was the host clock; ages and Home greeting may vary, so compare structure and status against the fixed dates in the fixture JSON. [Fixtures](../../../fixtures/fleet/) · [Mac fixture loader](../../../Flotilla/App/FleetFixtureLoader.swift)
+
+| Variation | Observation | Screenshot and bounds |
+| --- | --- | --- |
+| HiDPI, same mixed-statuses selection | Same 1280 × 820 logical frame and 56 pt rail, with a 2560 × 1640 PNG on the observed 2× display. | [2× PNG](captures/mixed-statuses.focus.dark.1280x820@2x.mac.png) · [logical AX](captures/mixed-statuses.focus.dark.1280x820@1x.mac.ax.json) |
+| Compact named fixture | Requested 1100 × 600, clamped to 1280 × 692. Search and toolbar retain their positions. The Navigator viewport shortens by 128 pt and the pinned New Session button moves up by 128 pt. | [PNG](captures/mixed-statuses.compact.dark.1280x692@1x.mac.png) · [AX](captures/mixed-statuses.compact.dark.1280x692@1x.mac.ax.json) |
+| Compact non-fixture | Requested 1280 × 600, clamped to 1726 × 692 including toolbar. Home and the pinned Navigator stay visible. The 640 pt body minimum and 52 pt toolbar account for observed height. The 1726 pt source width floor applies to the default shell outside named fixtures. | [PNG](captures/parity-a.home-compact.dark.1726x692@1x.mac.png) · [AX](captures/parity-a.home-compact.dark.1726x692@1x.mac.ax.json) |
+| Wide named fixture | Requested and measured 1800 × 900. With the Navigator untouched it retains its baseline position while the detail stretches. | [PNG](captures/mixed-statuses.wide.dark.1800x900@1x.mac.png) · [AX](captures/mixed-statuses.wide.dark.1800x900@1x.mac.ax.json) |
+
+In the shared baseline the rail is `[0,0,56,820]`, the Navigator outline is `[56.5,95,303.5,725]`, and the detail starts at x≈360. Search is `[93,68,249,15]` and New Session is `[66.5,766,44,44]`. The AX group for the session bar spans the window above its children, so use visible pixels and child bounds for the bar itself. AX snapshots give role, label, enabled state and reported focus when exposed. Scroll descendants can extend beyond clipped viewports and IDs can be duplicated. A widget's presence in AX does not establish visible placement or speech output. [Layout tokens](../../../Packages/DesignSystem/Sources/DesignSystem/DesignSystem.swift) · [Shell sizing](../../../Flotilla/Features/Shell/FlotillaShell.swift)
+
+## Linux decisions pending
+
+| Decision | Mac observation and Linux acceptance question |
+| --- | --- |
+| Screen-reader scope | AX reported search and Goal as text fields and Changes rows with change kind, path and counts. Several stage controls were exposed as one combined row action. A focused live terminal was reported as `AXUnknown`. The shell controls can remain in the AX tree behind the overlay, and the palette-to-launcher transition once reported focus on the underlying handoff menu. Choose the supported Orca/desktop/display combinations and whether first delivery requires terminal output, caret and selection announcements or shell/workflow navigation first. Agree on landmark names, selected/disabled and stage state, modal traversal and focus return, and how operation errors are announced. VoiceOver speech and Linux screen readers were outside this capture. |
+| Keyboard | Keep Rune’s existing Ctrl+N, Ctrl+/ and Ctrl+Shift+C/V as starting bindings. Confirm the Linux palette and history bindings. Preserve PTY Ctrl+C, Ctrl+K and Escape when the terminal owns input. Decide if palette-to-launcher and dismissals should guarantee focus explicitly where Mac AX reports inconsistent results. |
+| Window limits and chrome | Confirm the Linux compact minimum with the rail, Navigator and Changes dock visible. The Mac fixture floor, actual app floor, and screenshot origin differ from the original Rune gallery assumptions. Keep native controls and document the opaque Linux treatment of the glass toolbar, sidebar and overlays. Light, system appearance transitions and glass-off mode remain uncovered by this dark batch. |
+| L7 scope | Decide whether launch parity should match the existing flat Changes and commit flow, or add inline diff, discard and grouping as product work. The separate Mac diff panel is the reference if discard is kept. |
+| Deferred destinations | Decide how first-delivery Linux exposes later or platform-dependent commands, including project tools, Grid, Board, Keep Awake, Settings and handoff, when the corresponding workflow lives in a later slice. |
+
+Agent 2 received all five normalized Mac pairs in `build/desktop-parity-l2/whole-window/` with flattened logical bounds and native toolbar/traffic-light anchors. L2 confirmed that the whole-window comparison found the missing Rune rail and bar in all five pairs. The analysis is a geometry handoff. Visual comparison and platform decisions still require review.

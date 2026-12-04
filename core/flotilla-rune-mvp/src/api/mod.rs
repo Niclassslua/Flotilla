@@ -38,6 +38,7 @@ pub enum Request {
     Capture {
         id: String,
     },
+    Rename(CoreSessionRecord),
 }
 
 #[derive(Debug)]
@@ -47,6 +48,7 @@ pub enum Action {
     Restart,
     Delete,
     Capture,
+    Rename,
 }
 
 pub enum Update {
@@ -253,7 +255,9 @@ fn run(
         if action.is_none() && events.is_empty() {
             continue;
         }
-        apply_live(&mut live, &events);
+        if !matches!(action, Some(Action::Rename)) {
+            apply_live(&mut live, &events);
+        }
         let sessions = core
             .sessions_snapshot()
             .map_err(|error| error.to_string())?;
@@ -299,18 +303,17 @@ fn handle(
 ) -> Result<(Action, Vec<Event>), String> {
     let (action, command) = match request {
         Request::Create(input) => {
-            if !std::path::Path::new(&input.working_directory).is_dir()
-                || input.goal.trim().is_empty()
-            {
+            if !std::path::Path::new(&input.working_directory).is_dir() {
                 return Ok((
                     Action::Create,
                     vec![Event::OperationFailed {
                         operation: "create_session".into(),
                         session_id: None,
-                        message: "Enter an existing directory and a goal.".into(),
+                        message: "Enter an existing directory.".into(),
                     }],
                 ));
             }
+            let deliver_goal = !input.goal.trim().is_empty();
             let agent = input.agent;
             let mut events = execute(Command::CreateSession {
                 id: input.id,
@@ -338,7 +341,7 @@ fn handle(
                         cols: 120,
                         rows: 40,
                         reattaching: false,
-                        deliver_goal: true,
+                        deliver_goal,
                     })?);
                 } else {
                     events.push(Event::OperationFailed {
@@ -387,6 +390,7 @@ fn handle(
             Action::Capture,
             Command::CaptureScrollback { session_id: id },
         ),
+        Request::Rename(session) => (Action::Rename, Command::SaveSession { session }),
     };
     Ok((action, execute(command)?))
 }
@@ -533,7 +537,11 @@ mod tests {
         assert!(sessions.is_empty());
 
         svc1.send(Request::Create(
-            flotilla_core::present::draft::SessionDraft::default()
+            {
+                let mut draft = flotilla_core::present::draft::SessionDraft::default();
+                draft.select_agent(AgentKind::CodexCli);
+                draft
+            }
                 .launch(sb.root.join("repo").to_str().unwrap(), "Ship Rune")
                 .unwrap(),
         ))
@@ -695,7 +703,11 @@ mod tests {
         });
 
         svc.send(Request::Create(
-            flotilla_core::present::draft::SessionDraft::default()
+            {
+                let mut draft = flotilla_core::present::draft::SessionDraft::default();
+                draft.select_agent(AgentKind::CodexCli);
+                draft
+            }
                 .launch(sb.root.join("repo").to_str().unwrap(), "Missing bin")
                 .unwrap(),
         ))
@@ -738,7 +750,11 @@ mod tests {
         assert!(sessions.iter().any(|s| s.id == first_id));
 
         svc2.send(Request::Create(
-            flotilla_core::present::draft::SessionDraft::default()
+            {
+                let mut draft = flotilla_core::present::draft::SessionDraft::default();
+                draft.select_agent(AgentKind::CodexCli);
+                draft
+            }
                 .launch(sb.root.join("repo").to_str().unwrap(), "No tmux")
                 .unwrap(),
         ))
@@ -791,7 +807,11 @@ mod tests {
         });
 
         svc2.send(Request::Create(
-            flotilla_core::present::draft::SessionDraft::default()
+            {
+                let mut draft = flotilla_core::present::draft::SessionDraft::default();
+                draft.select_agent(AgentKind::CodexCli);
+                draft
+            }
                 .launch(
                     sb.root.join("repo").to_str().unwrap(),
                     "Keep on failed delete",

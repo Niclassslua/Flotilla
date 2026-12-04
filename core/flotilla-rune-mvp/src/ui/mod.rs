@@ -1,9 +1,11 @@
 mod create;
 pub(crate) mod inspector;
+pub(crate) mod palette;
 mod session;
+pub(crate) mod shell;
 mod sidebar;
 
-use crate::{AppState, Confirmation, Request};
+use crate::{AppState, Confirmation, Destination, Request};
 use flotilla_core::{
     domain::{AgentKind, SessionStatus},
     git::GitDiffStat,
@@ -70,6 +72,18 @@ impl Assets {
             icon!("panel-right"),
             icon!("rotate-ccw"),
             icon!("plug"),
+            icon!("home"),
+            icon!("git"),
+            icon!("issues"),
+            icon!("skills"),
+            icon!("rules"),
+            icon!("grid"),
+            icon!("board"),
+            icon!("command"),
+            icon!("coffee"),
+            icon!("sailboat"),
+            icon!("panel-left"),
+            icon!("chevron-left"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
@@ -214,44 +228,55 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
         .h_full()
         .fill(color(dark::surfaces::CANVAS))
         .on_paste(|s: &mut AppState, text: &str, tx| {
-            if !s.creating && s.confirmation.is_none() && tx.focused() == Some("session-terminal") {
+            if !s.creating
+                && s.confirmation.is_none()
+                && !s.palette.open
+                && tx.focused() == Some("session-terminal")
+            {
                 if let Some((_, terminal)) = &s.terminal {
                     terminal.paste(text);
                 }
             }
         });
+    let mut detail = row()
+        .grow(1.0)
+        .min_w(0.0)
+        .w_full()
+        .child(shell::destination(s));
+    if s.inspector_open && s.selected.is_some() {
+        detail = detail.child(inspector::view(s));
+    }
     let mut panes = row()
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .child(sidebar::view(s))
-        .child(session::view(s));
-    if s.inspector_open && s.selected.is_some() {
-        panes = panes.child(inspector::view(s));
+        .pl(layout::shell::RAIL_WIDTH);
+    if s.navigator_visible {
+        panes = panes.child(sidebar::view(s));
     }
-    root = root.child(panes);
-    if let Some(message) = &s.message {
-        if !s.creating {
-            root = root.child(
-                caption(message)
-                    .padding(spacing::SMALL)
-                    .fill(color(dark::surfaces::PANEL)),
-            );
-        }
-    }
-    if s.creating || s.confirmation.is_some() {
+    root = root
+        .child(shell::global_bar(s))
+        .child(
+            panes.child(
+                col()
+                    .key("detail-column")
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .h_full()
+                    .child(shell::banners(s))
+                    .child(detail.min_h(0.0)),
+            ),
+        )
+        .child(shell::rail(s));
+    if s.creating || s.confirmation.is_some() || s.palette.open {
         let modal = if s.creating {
             create::view(s)
+        } else if s.palette.open {
+            palette::view(s)
         } else {
             confirmation(s).role("dialog")
         };
-        let modal = modal.modal(false, |s: &mut AppState| {
-            if !s.busy {
-                s.creating = false;
-                s.picker = None;
-                s.confirmation = None;
-            }
-        });
+        let modal = modal.modal_tx(s.creating || s.palette.open, AppState::dismiss_overlay);
         root = root.child(
             col()
                 .key("modal-backdrop")
@@ -266,7 +291,7 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
 }
 
 fn confirmation(s: &AppState) -> El {
-    let cancel = |key| button(key, "Cancel").on_press(|s: &mut AppState| s.confirmation = None);
+    let cancel = |key| button(key, "Cancel").on_press_tx(AppState::dismiss_overlay);
     let panel = col()
         .w(layout::modal::WIDTH)
         .padding(spacing::X_LARGE)
@@ -286,9 +311,9 @@ fn confirmation(s: &AppState) -> El {
                         .justify_end()
                         .child(cancel("cancel-restart-fresh-session"))
                         .child(
-                            button("confirm-restart-fresh-session", "Restart Fresh").on_press(
-                                move |s: &mut AppState| {
-                                    s.confirmation = None;
+                            button("confirm-restart-fresh-session", "Restart Fresh").on_press_tx(
+                                move |s: &mut AppState, tx| {
+                                    s.dismiss_overlay(tx);
                                     s.request(Request::Restart {
                                         id: id.clone(),
                                         fresh: true,
@@ -305,8 +330,8 @@ fn confirmation(s: &AppState) -> El {
                 .any(|session| &session.id == id && session.worktree.is_some());
             let action = |key, label, remove_worktree, delete_branch| {
                 let id = id.clone();
-                button(key, label).on_press(move |s: &mut AppState| {
-                    s.confirmation = None;
+                button(key, label).on_press_tx(move |s: &mut AppState, tx| {
+                    s.dismiss_overlay(tx);
                     s.request(Request::Delete {
                         id: id.clone(),
                         remove_worktree,

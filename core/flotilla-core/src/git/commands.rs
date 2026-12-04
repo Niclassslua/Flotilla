@@ -232,10 +232,36 @@ impl Git {
 
     pub fn unstage(&self, paths: Vec<String>, repo_path: String) -> Result<(), GitError> {
         if paths.is_empty() { return Ok(()); }
-        let mut args = vec!["restore".to_string(), "--staged".to_string(), "--".to_string()];
+        let renames = self.run_checked(
+            &["diff", "--cached", "--name-status", "-z", "--find-renames", "--diff-filter=R"],
+            &repo_path,
+        )?;
+        let mut args = vec!["--literal-pathspecs".into(), "restore".into(), "--staged".into(), "--".into()];
+        let mut fields = renames.stdout.split_terminator('\0');
+        // The Changes row exposes the destination. Restore both index paths in one command.
+        while let (Some(_), Some(source), Some(destination)) =
+            (fields.next(), fields.next(), fields.next())
+        {
+            if paths.iter().any(|path| path == destination) {
+                args.push(source.into());
+            }
+        }
+        args.extend(paths.iter().cloned());
+        let error = match self.run_checked_vec(args, &repo_path, None) {
+            Ok(_) => return Ok(()),
+            Err(error) => error,
+        };
+        let unborn = self
+            .run_checked(&["status", "--porcelain=v2", "--branch", "-uno"], &repo_path)
+            .is_ok_and(|status| status.stdout.lines().next() == Some("# branch.oid (initial)"));
+        if !unborn {
+            return Err(error);
+        }
+
+        // A path-scoped reset uses the empty tree on an unborn branch and only updates the index.
+        let mut args = vec!["--literal-pathspecs".into(), "reset".into(), "-q".into(), "--".into()];
         args.extend(paths);
-        self.run_checked_vec(args, &repo_path, None)?;
-        Ok(())
+        self.run_checked_vec(args, &repo_path, None).map(|_| ())
     }
 
     pub fn discard(&self, paths: Vec<String>, repo_path: String) -> Result<(), GitError> {

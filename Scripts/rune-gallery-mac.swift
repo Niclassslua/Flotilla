@@ -2,12 +2,25 @@ import AppKit
 import ApplicationServices
 import CoreGraphics
 import Foundation
+import ImageIO
 
 @MainActor
 func capture() async throws {
     let args = CommandLine.arguments
-    guard args.count == 6 else {
-        throw GalleryError("Usage: rune-gallery-mac.swift APP FIXTURE SUPPORT SCREENSHOT BOUNDS")
+    guard args.count == 6 || args.count == 9 else {
+        throw GalleryError("Usage: rune-gallery-mac.swift APP FIXTURE SUPPORT SCREENSHOT BOUNDS [WIDTH HEIGHT SCALE]")
+    }
+    let wholeWindow = args.count == 9
+    let dimensions = wholeWindow ? args[6...8].compactMap { Int($0) } : [1280, 820, 1]
+    guard dimensions.count == 3, dimensions.allSatisfy({ (1...16384).contains($0) }) else {
+        throw GalleryError("Expected positive logical width, height, and scale")
+    }
+    let width = dimensions[0], height = dimensions[1], scale = dimensions[2]
+    guard !wholeWindow || AXIsProcessTrusted() else {
+        throw GalleryError("Accessibility access is required for whole-window capture")
+    }
+    guard Bundle(path: args[1])?.bundleIdentifier == "com.niclassslua.flotilla.ephemeral" else {
+        throw GalleryError("Expected a Flotilla Ephemeral app bundle")
     }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.createsNewApplicationInstance = true
@@ -36,7 +49,13 @@ func capture() async throws {
     try await Task.sleep(for: .milliseconds(750))
     if AXIsProcessTrusted(),
        let frontWindow = (attribute(app, kAXWindowsAttribute) as? [AXUIElement])?.first {
-        var requested = CGSize(width: 1280, height: 820)
+        if wholeWindow, let skip = descendant(frontWindow, id: "Onboarding.SkipButton") {
+            guard AXUIElementPerformAction(skip, kAXPressAction as CFString) == .success else {
+                throw GalleryError("Unable to dismiss fixture onboarding")
+            }
+            try await Task.sleep(for: .milliseconds(500))
+        }
+        var requested = CGSize(width: width, height: height)
         if let size = AXValueCreate(.cgSize, &requested) {
             AXUIElementSetAttributeValue(frontWindow, kAXSizeAttribute as CFString, size)
             try await Task.sleep(for: .milliseconds(500))
@@ -48,8 +67,10 @@ func capture() async throws {
           let frame = info[kCGWindowBounds as String] as? [String: Double],
           let x = frame["X"], let y = frame["Y"]
     else { throw GalleryError("Flotilla window did not appear") }
-    if frame["Width"] != 1280 || frame["Height"] != 820 {
-        FileHandle.standardError.write(Data("Mac window measured \(frame["Width"] ?? 0)×\(frame["Height"] ?? 0) points\n".utf8))
+    if frame["Width"] != Double(width) || frame["Height"] != Double(height) {
+        let message = "Mac window measured \(frame["Width"] ?? 0)×\(frame["Height"] ?? 0) points"
+        if wholeWindow { throw GalleryError(message) }
+        FileHandle.standardError.write(Data((message + "\n").utf8))
     }
 
     let screenshot = Process()
@@ -60,31 +81,92 @@ func capture() async throws {
     guard screenshot.terminationStatus == 0 else { throw GalleryError("screencapture failed") }
 
     var bounds: [String: [Double]] = [:]
+    if wholeWindow {
+        let imageURL = URL(fileURLWithPath: args[4])
+        guard let source = CGImageSourceCreateWithURL(imageURL as CFURL, nil),
+              let info = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let pixelsWide = info[kCGImagePropertyPixelWidth] as? Int,
+              let pixelsHigh = info[kCGImagePropertyPixelHeight] as? Int,
+              pixelsWide % width == 0, pixelsHigh % height == 0,
+              pixelsWide / width == pixelsHigh / height
+        else { throw GalleryError("Screenshot dimensions do not match the logical window aspect and scale") }
+        let backingScale = pixelsWide / width
+        guard backingScale >= scale else {
+            throw GalleryError("Requested scale \(scale)× exceeds the captured backing scale \(backingScale)×")
+        }
+        if backingScale != scale {
+            let resize = Process()
+            resize.executableURL = URL(fileURLWithPath: "/usr/bin/sips")
+            resize.arguments = ["-z", String(height * scale), String(width * scale), args[4]]
+            try resize.run()
+            resize.waitUntilExit()
+            guard resize.terminationStatus == 0 else { throw GalleryError("Screenshot resampling failed") }
+        }
+        print("\(args[2]) macOS \(width)×\(height) pt, captured at \(backingScale)×, saved at \(scale)×")
+        bounds["Gallery.Window"] = [0, 0, Double(width), Double(height)]
+    }
     if AXIsProcessTrusted() {
+        func record(_ element: AXUIElement, as key: String) {
+            if let rect = elementRect(element) {
+                bounds[key] = [rect.minX - x, rect.minY - y, rect.width, rect.height]
+            }
+        }
         func visit(_ element: AXUIElement) {
-            if let key = attribute(element, kAXIdentifierAttribute) as? String,
-               let position = attribute(element, kAXPositionAttribute),
-               let size = attribute(element, kAXSizeAttribute),
-               CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID() {
-                var point = CGPoint.zero
-                var extent = CGSize.zero
-                if AXValueGetValue(position as! AXValue, .cgPoint, &point),
-                   AXValueGetValue(size as! AXValue, .cgSize, &extent) {
-                    bounds[key] = [point.x - x, point.y - y, extent.width, extent.height]
-                }
+            if let key = attribute(element, kAXIdentifierAttribute) as? String {
+                record(element, as: key)
+            }
+            if wholeWindow, attribute(element, kAXRoleAttribute) as? String == kAXToolbarRole {
+                record(element, as: "Gallery.NativeToolbar")
             }
             for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
                 visit(child)
             }
         }
-        for window in attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? [] {
+        let axWindows = attribute(app, kAXWindowsAttribute) as? [AXUIElement] ?? []
+        if wholeWindow {
+            guard let window = axWindows.first(where: {
+                guard let rect = elementRect($0) else { return false }
+                return abs(rect.minX - x) <= 1 && abs(rect.minY - y) <= 1
+                    && abs(rect.width - CGFloat(width)) <= 1 && abs(rect.height - CGFloat(height)) <= 1
+            }) else {
+                throw GalleryError("No AX window matches the captured window frame")
+            }
             visit(window)
+            guard bounds["Onboarding.Sheet"] == nil else { throw GalleryError("Onboarding obscures the fixture") }
+            for (name, key) in [("Close", kAXCloseButtonAttribute), ("Minimize", kAXMinimizeButtonAttribute), ("Zoom", kAXZoomButtonAttribute)] {
+                if let button = attribute(window, key), CFGetTypeID(button) == AXUIElementGetTypeID() {
+                    record(button as! AXUIElement, as: "Gallery.Native.\(name)")
+                }
+            }
+        } else {
+            for window in axWindows { visit(window) }
         }
     } else {
         FileHandle.standardError.write(Data("Accessibility access is required to capture AXID bounds\n".utf8))
     }
     try JSONSerialization.data(withJSONObject: bounds, options: [.prettyPrinted, .sortedKeys])
         .write(to: URL(fileURLWithPath: args[5]))
+}
+
+func descendant(_ element: AXUIElement, id: String) -> AXUIElement? {
+    if attribute(element, kAXIdentifierAttribute) as? String == id { return element }
+    for child in attribute(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
+        if let match = descendant(child, id: id) { return match }
+    }
+    return nil
+}
+
+func elementRect(_ element: AXUIElement) -> CGRect? {
+    guard let position = attribute(element, kAXPositionAttribute),
+          let size = attribute(element, kAXSizeAttribute),
+          CFGetTypeID(position) == AXValueGetTypeID(), CFGetTypeID(size) == AXValueGetTypeID()
+    else { return nil }
+    var point = CGPoint.zero
+    var extent = CGSize.zero
+    guard AXValueGetValue(position as! AXValue, .cgPoint, &point),
+          AXValueGetValue(size as! AXValue, .cgSize, &extent)
+    else { return nil }
+    return CGRect(origin: point, size: extent)
 }
 
 func attribute(_ element: AXUIElement, _ name: String) -> CFTypeRef? {

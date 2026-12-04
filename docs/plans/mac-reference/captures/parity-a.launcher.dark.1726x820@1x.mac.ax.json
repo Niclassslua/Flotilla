@@ -1,0 +1,5873 @@
+{
+  "elements" : [
+    {
+      "AXIdentifier" : "main-AppWindow-1",
+      "AXRole" : "AXWindow",
+      "AXTitle" : "Home – No sessions yet",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.GoalField",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        517,
+        298,
+        692,
+        46
+      ]
+    },
+    {
+      "AXDescription" : "From Issue…",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.FromIssue",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        518.5,
+        352,
+        94.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        523,
+        397,
+        71.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        763,
+        397,
+        39,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1003,
+        397,
+        48,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.ProjectPicker",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        523,
+        422,
+        102.5,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        791,
+        423.5,
+        86.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        524,
+        470,
+        111,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Claude Code",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Agent.claudeCode",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        763,
+        454,
+        37,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "Codex CLI",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Agent.codexCLI",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        804,
+        454,
+        36.5,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "OpenCode",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Agent.openCode",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        844.5,
+        454,
+        37,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "Antigravity",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Agent.antigravity",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        885.5,
+        454,
+        36.5,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "Cursor Agent",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Agent.cursorAgent",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        926,
+        454,
+        37,
+        28
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.LaunchSummary",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        1003,
+        422,
+        197.5,
+        53
+      ]
+    },
+    {
+      "AXDescription" : "Box",
+      "AXEnabled" : true,
+      "AXIdentifier" : "shippingbox",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1004.5,
+        424,
+        12,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1024,
+        422,
+        98.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1003,
+        443,
+        197.5,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1003,
+        461,
+        163.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Checkout",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Checkout.Main",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        525,
+        498,
+        97,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Worktree",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.Checkout.Worktree",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        624,
+        498,
+        97,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Model: Default",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.ModelField",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        763,
+        494,
+        90,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Default",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        763,
+        494,
+        90,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Reasoning effort: Medium",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.EffortPicker",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        493,
+        274,
+        740,
+        324
+      ]
+    },
+    {
+      "AXDescription" : "Medium",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        861,
+        494,
+        100,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Plan",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.ModePicker",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1003,
+        504,
+        52.5,
+        20
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        517,
+        561,
+        333,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Launch & Stay, ⇧⌘↩",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.BackgroundButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        957.5,
+        554,
+        150,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "Launch & Open",
+      "AXEnabled" : true,
+      "AXIdentifier" : "CreateSession.CreateButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1115.5,
+        554,
+        93.5,
+        28
+      ]
+    },
+    {
+      "AXIdentifier" : "main-AppWindow-1, SidebarNavigationSplitView",
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Project tools",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        56,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Home",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Overview",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        60,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Git",
+      "AXEnabled" : false,
+      "AXIdentifier" : "ProjectToolRail.Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        112.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Issues",
+      "AXEnabled" : false,
+      "AXIdentifier" : "ProjectToolRail.Issues",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        156.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Files",
+      "AXEnabled" : false,
+      "AXIdentifier" : "ProjectToolRail.Files",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        200.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Skills",
+      "AXEnabled" : false,
+      "AXIdentifier" : "ProjectToolRail.Skills",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        244.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Rules",
+      "AXEnabled" : false,
+      "AXIdentifier" : "ProjectToolRail.Rules",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        288.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Search",
+      "AXEnabled" : true,
+      "AXIdentifier" : "magnifyingglass",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        75.5,
+        70,
+        10.5,
+        11
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Search",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        93,
+        68,
+        249,
+        15
+      ]
+    },
+    {
+      "AXDescription" : "New Session",
+      "AXEnabled" : true,
+      "AXIdentifier" : "NewSessionButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        66.5,
+        766,
+        44,
+        44
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXDescription" : "Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SidebarList",
+      "AXRole" : "AXOutline",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        70.5,
+        95,
+        287.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow-Parity Git",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        72.5,
+        95,
+        271.5,
+        42
+      ]
+    },
+    {
+      "AXDescription" : "Collapse Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow.CollapseToggle-Parity Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        83.25,
+        114.25,
+        8.5,
+        5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        132.5,
+        108,
+        59,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        327,
+        109.5,
+        7,
+        13
+      ]
+    },
+    {
+      "AXIdentifier" : "ListColumn",
+      "AXRole" : "AXColumn",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        725
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        360,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXIdentifier" : "HomeDashboard",
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        360,
+        52,
+        1366,
+        768
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Greeting",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        443,
+        83.920166015625,
+        379,
+        67
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        443,
+        198.920166015625,
+        75.5,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        526.5,
+        202.920166015625,
+        10,
+        19
+      ]
+    },
+    {
+      "AXDescription" : "Import Workspace",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1361,
+        200,
+        157.5,
+        25
+      ]
+    },
+    {
+      "AXDescription" : "Add Project",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Projects.ImportButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1526.5,
+        201,
+        116.5,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.RecentProjects",
+      "AXRole" : "AXOpaqueProviderGroup",
+      "bounds" : [
+        443,
+        237,
+        389.5,
+        142
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectRow-Parity Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        443,
+        237,
+        389.5,
+        142
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        461,
+        255,
+        41,
+        41
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        511,
+        255,
+        76,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        507.5,
+        279,
+        258.5,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXMenuButton",
+      "AXTitle" : "More",
+      "bounds" : [
+        794.5,
+        267,
+        20,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        461,
+        307,
+        43.5,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        518,
+        305.7275390625,
+        82,
+        16.7724609375
+      ]
+    },
+    {
+      "AXDescription" : "Edit",
+      "AXEnabled" : true,
+      "AXIdentifier" : "pencil",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        472,
+        344,
+        8,
+        8
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        487,
+        340.5,
+        88,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        581,
+        340.5,
+        15.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        602.5,
+        340.5,
+        15.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widgets.Grid",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        443,
+        427,
+        1200,
+        630
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        443,
+        427,
+        113.5,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Edit Widgets",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widgets.EditButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1519,
+        429,
+        124,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widget-contributions",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        443,
+        465,
+        1200,
+        186.5
+      ]
+    },
+    {
+      "AXDescription" : "Square Grid 3x3, Filled",
+      "AXEnabled" : true,
+      "AXIdentifier" : "square.grid.3x3.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        458.5,
+        481.5,
+        11.5,
+        11
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        476.5,
+        478.91666666666674,
+        85.5,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        457,
+        504.91665649414062,
+        45,
+        36.000030517578125
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        457,
+        546.91668701171875,
+        32.5,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        501.5,
+        546.91668701171875,
+        39,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        705.47619047619037,
+        504.91666666666674,
+        17.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        773.85714285714289,
+        504.91666666666674,
+        18,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        842.23809523809518,
+        504.91666666666674,
+        18.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        927.71428571428578,
+        504.91666666666674,
+        17.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        996.09523809523807,
+        504.91666666666674,
+        20,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1064.4761904761904,
+        504.91666666666674,
+        17.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1149.952380952381,
+        504.91666666666674,
+        14.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1218.3333333333335,
+        504.91666666666674,
+        19,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1303.8095238095239,
+        504.91666666666674,
+        19,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1372.1904761904761,
+        504.91666666666674,
+        17.5,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1440.5714285714284,
+        504.91666666666674,
+        19,
+        13.000000000000057
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 1. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 2. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 3. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 4. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 5. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 6. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 7. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        620,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 8. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 9. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 10. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 11. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 12. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 13. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 14. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        637,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 15. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 16. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 17. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 18. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 19. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 20. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 21. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        654,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 22. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 23. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 24. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 25. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 26. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 27. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 28. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        671.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 29. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 30. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 31. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 1. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 2. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 3. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 4. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        688.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 5. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 6. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 7. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 8. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 9. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 10. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 11. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        705.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 12. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 13. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 14. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 15. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 16. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 17. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 18. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        722.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 19. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 20. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 21. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 22. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 23. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 24. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 25. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        739.5,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 26. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 27. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 28. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 29. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 30. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 31. Jan",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 1. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        757,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 2. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 3. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 4. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 5. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 6. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 7. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 8. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        774,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 9. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 10. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 11. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 12. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 13. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 14. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 15. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        791,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 16. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 17. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 18. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 19. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 20. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 21. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 22. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        808,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 23. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 24. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 25. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 26. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 27. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 28. Feb",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 1. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        825,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 2. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 3. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 4. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 5. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 6. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 7. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 8. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        842,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 9. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 10. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 11. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 12. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 13. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 14. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 15. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        859.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 16. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 17. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 18. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 19. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 20. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 21. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 22. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        876.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 23. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 24. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 25. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 26. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 27. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 28. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 29. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        893.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 30. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 31. Mar",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 1. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 2. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 3. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 4. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 5. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        910.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 6. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 7. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 8. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 9. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 10. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 11. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 12. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        927.5,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 13. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 14. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 15. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 16. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 17. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 18. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 19. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        945,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 20. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 21. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 22. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 23. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 24. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 25. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 26. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        962,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 27. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 28. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 29. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 30. Apr",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 1. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 2. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 3. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        979,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 4. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 5. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 6. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 7. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 8. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 9. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 10. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        996,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 11. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 12. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 13. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 14. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 15. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 16. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 17. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1013,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 18. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 19. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 20. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 21. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 22. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 23. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 24. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1030.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 25. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 26. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 27. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 28. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 29. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 30. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 31. May",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1047.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 1. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 2. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 3. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 4. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 5. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 6. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 7. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1064.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 8. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 9. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 10. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 11. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 12. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 13. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 14. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1081.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 15. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 16. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 17. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 18. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 19. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 20. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 21. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1098.5,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 22. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 23. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 24. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 25. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 26. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 27. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 28. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1116,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 29. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 30. Jun",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 1. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 2. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 3. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 4. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 5. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1133,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 6. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 7. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 8. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 9. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 10. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 11. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 12. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1150,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 13. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 14. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 15. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 16. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 17. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 18. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 19. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1167,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 20. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 21. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 22. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 23. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 24. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 25. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 26. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1184,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 27. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 28. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 29. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 30. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 31. Jul",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 1. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 2. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1201,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 3. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 4. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 5. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 6. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 7. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 8. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 9. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1218.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 10. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 11. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 12. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 13. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 14. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 15. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 16. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1235.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 17. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 18. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 19. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 20. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 21. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 22. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 23. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1252.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 24. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 25. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 26. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 27. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 28. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 29. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 30. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1269.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 31. Aug",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 1. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 2. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 3. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 4. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 5. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 6. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1286.5,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 7. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 8. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 9. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 10. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 11. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 12. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 13. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1304,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 14. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 15. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 16. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 17. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 18. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 19. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 20. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1321,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 21. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 22. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 23. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 24. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 25. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 26. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 27. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 28. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 29. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 30. Sep",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 1. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 2. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 3. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 4. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1355,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 5. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 6. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 7. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 8. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 9. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 10. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 11. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1372,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 12. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 13. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 14. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 15. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 16. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 17. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 18. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1389.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 19. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 20. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 21. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 22. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 23. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 24. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 25. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1406.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 26. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 27. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 28. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 29. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 30. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 31. Oct",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 1. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1423.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 2. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 3. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 4. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 5. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 6. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 7. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 8. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1440.5,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 9. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        521,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 10. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        538,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 11. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        555,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 12. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        572,
+        14.5,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 13. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        589.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 14. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        606.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 15. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1457.5,
+        623.5,
+        14.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 16. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 17. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 18. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 19. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 20. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 21. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 22. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1475,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 23. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 24. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 25. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 26. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Friday, 27. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Saturday, 28. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        606.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Sunday, 29. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1492,
+        623.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Monday, 30. Nov",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1509,
+        521,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Tuesday, 1. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1509,
+        538,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Wednesday, 2. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1509,
+        555,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "0 commits, Thursday, 3. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1509,
+        572,
+        14,
+        14.5
+      ]
+    },
+    {
+      "AXDescription" : "1 commit, Friday, 4. Dec",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1509,
+        589.5,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widget-weeklyRhythm",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        443,
+        667.5,
+        389.5,
+        187
+      ]
+    },
+    {
+      "AXDescription" : "Ecg Waveform Path",
+      "AXEnabled" : true,
+      "AXIdentifier" : "waveform.path.ecg",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        458,
+        683.5,
+        11,
+        12
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        475.08333333333337,
+        681.66666666666674,
+        93,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        457.08334350585938,
+        707.66668701171875,
+        33,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        514.08331298828125,
+        707.66668701171875,
+        45.5,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        457,
+        751.5,
+        361.5,
+        89
+      ]
+    },
+    {
+      "AXDescription" : "",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        468,
+        821.66666666666652,
+        350.33333333333326,
+        1
+      ]
+    },
+    {
+      "AXDescription" : "3. Dec 2026 at 00 to 5. Dec 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        768.28571428571422,
+        751.5,
+        50.047619047619037,
+        70.666666666666629
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widget-agentShare",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        848.5,
+        667.5,
+        389,
+        187
+      ]
+    },
+    {
+      "AXDescription" : "Chart Pie",
+      "AXEnabled" : true,
+      "AXIdentifier" : "chart.pie.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        863.5,
+        684,
+        11.5,
+        11.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        880.83333333333348,
+        681.66666666666674,
+        75,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Selected",
+      "AXEnabled" : true,
+      "AXIdentifier" : "checkmark.circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1033,
+        754,
+        20,
+        20
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        941.5,
+        779.5,
+        203,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widget-busiestHours",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        1253.5,
+        667.5,
+        389.5,
+        187
+      ]
+    },
+    {
+      "AXDescription" : "Clock",
+      "AXEnabled" : true,
+      "AXIdentifier" : "clock.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1268.5,
+        684,
+        11.5,
+        11.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1286.0833333333335,
+        681.66666666666674,
+        85,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        707.66666666666674,
+        75,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1551.4166666666665,
+        707.66666666666674,
+        77.5,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        727.94444444444434,
+        7.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        742.5,
+        5.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        757.05555555555566,
+        8.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        771.61111111111109,
+        5.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        786.16666666666674,
+        5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        800.72222222222217,
+        5.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1267.5833333333335,
+        815.27777777777783,
+        5.5,
+        10
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1279.5833333333335,
+        828.05555555555566,
+        5,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1366.9166666666667,
+        828.05555555555566,
+        5,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1454.25,
+        828.05555555555566,
+        8.5,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1541.5833333333333,
+        828.05555555555566,
+        8.5,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Home.Widget-codebaseGrowth",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        443,
+        870.5,
+        1200,
+        186.5
+      ]
+    },
+    {
+      "AXDescription" : "Chart Line",
+      "AXEnabled" : true,
+      "AXIdentifier" : "chart.line.uptrend.xyaxis",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        458.5,
+        887,
+        12,
+        10.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        477,
+        884.41666666666674,
+        110,
+        16
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        457,
+        910.5,
+        1172,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "All projects",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        457.08252388915389,
+        910.44118768146609,
+        85.499999999999943,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        548.58252388915389,
+        910.44118768146609,
+        96,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        457,
+        940.41666666666674,
+        22.5,
+        20
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        487.5,
+        944.41666666666674,
+        129,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        457,
+        966.5,
+        1172,
+        76.5
+      ]
+    },
+    {
+      "AXDescription" : "",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        468,
+        1024.6666666666665,
+        1161,
+        1
+      ]
+    },
+    {
+      "AXDescription" : "14. Sep 2026 at 00 to 21. Sep 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        468,
+        966.5,
+        96.702032721864157,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "21. Sep 2026 at 00 to 28. Sep 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        564.70203272186416,
+        966.5,
+        96.702032721864157,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "28. Sep 2026 at 00 to 5. Oct 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        661.40406544372831,
+        966.5,
+        96.702032721864157,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "5. Oct 2026 at 00 to 12. Oct 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        758.10609816559236,
+        966.5,
+        96.702032721864157,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "12. Oct 2026 at 00 to 19. Oct 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        854.80813088745663,
+        966.5,
+        96.702032721864157,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "19. Oct 2026 at 00 to 26. Oct 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        951.5101636093209,
+        966.5,
+        97.277640059494502,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "26. Oct 2026 at 00 to 2. Nov 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1048.7878036688153,
+        966.5,
+        96.702032721864043,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "2. Nov 2026 at 00 to 9. Nov 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1145.4898363906793,
+        966.5,
+        96.702032721864043,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "9. Nov 2026 at 00 to 16. Nov 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1242.1918691125434,
+        966.5,
+        96.702032721864271,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "16. Nov 2026 at 00 to 23. Nov 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1338.8939018344076,
+        966.5,
+        96.702032721864271,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "23. Nov 2026 at 00 to 30. Nov 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1435.5959345562719,
+        966.5,
+        96.702032721864043,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXDescription" : "30. Nov 2026 at 00 to 7. Dec 2026 at 00",
+      "AXEnabled" : true,
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        1532.297967278136,
+        966.5,
+        96.702032721864043,
+        58.666666666666515
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXScrollBar",
+      "bounds" : [
+        1708,
+        51,
+        19,
+        762.5
+      ]
+    },
+    {
+      "AXRole" : "AXValueIndicator",
+      "bounds" : [
+        1717,
+        55,
+        6,
+        559.5
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1709,
+        52,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1709,
+        52,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1717,
+        615,
+        6,
+        194.5
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1717,
+        55,
+        6,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        1726,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXToolbar",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Hide Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        316,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Flotilla",
+      "AXEnabled" : true,
+      "AXIdentifier" : "TopBar.Logo",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        364,
+        0,
+        90,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Back",
+      "AXEnabled" : false,
+      "AXIdentifier" : "Toolbar.Back",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        454,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Forward",
+      "AXEnabled" : false,
+      "AXIdentifier" : "Toolbar.Forward",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        494,
+        0,
+        37,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Keep Mac awake",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.KeepAwake",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1513,
+        0,
+        38,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Grid View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowGrid",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1559,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Column View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowBoard",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1595,
+        0,
+        41,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Command",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.CommandPalette",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1644,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Gear Shape",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.Settings",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1680,
+        0,
+        42,
+        52
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        18,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        64,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        41,
+        18,
+        16,
+        16
+      ]
+    }
+  ],
+  "focus" : {
+    "AXEnabled" : true,
+    "AXIdentifier" : "CreateSession.GoalField",
+    "AXRole" : "AXTextField",
+    "bounds" : [
+      517,
+      298,
+      692,
+      46
+    ]
+  },
+  "windowSize" : [
+    1726,
+    820
+  ]
+}
