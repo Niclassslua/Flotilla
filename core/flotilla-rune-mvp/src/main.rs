@@ -7,7 +7,10 @@ use flotilla_core::{
     core::Event,
     domain::AgentKind,
     git::{Git, GitDiffStat},
-    present::{draft::SessionDraft, sidebar::SidebarState},
+    present::{
+        draft::SessionDraft,
+        sidebar::{FleetGroup, FleetSmartList, SessionScope, SidebarState},
+    },
     store::{CoreProjectRecord, CoreSessionRecord},
 };
 use flotilla_rune_mvp::terminal::Terminal;
@@ -28,9 +31,17 @@ enum Confirmation {
 enum Destination {
     #[default]
     Home,
+    AllSessions,
+    SmartList(FleetSmartList),
     Project(String),
     Session(String),
     ProjectTool(String, ui::shell::ProjectTool),
+}
+
+impl Destination {
+    pub(crate) fn is_collection(&self) -> bool {
+        matches!(self, Self::AllSessions | Self::SmartList(_))
+    }
 }
 
 struct AppState {
@@ -41,7 +52,12 @@ struct AppState {
     terminal_error: Option<String>,
     sessions: Vec<CoreSessionRecord>,
     selected: Option<String>,
+    focused_session_id: Option<String>,
     destination: Destination,
+    presentation: ui::shell::Presentation,
+    session_group: FleetGroup,
+    grid_membership: Vec<String>,
+    ci_needs_you: HashSet<String>,
     back: Vec<Destination>,
     forward: Vec<Destination>,
     marks: HashSet<Destination>,
@@ -88,7 +104,12 @@ impl AppState {
             terminal_error: None,
             sessions: Vec::new(),
             selected: None,
+            focused_session_id: None,
             destination: Destination::Home,
+            presentation: ui::shell::Presentation::default(),
+            session_group: FleetGroup::default(),
+            grid_membership: Vec::new(),
+            ci_needs_you: HashSet::new(),
             back: Vec::new(),
             forward: Vec::new(),
             marks: HashSet::new(),
@@ -303,7 +324,94 @@ impl AppState {
                 .find(|row| row.id == *id)?
                 .project_id
                 .as_deref(),
+            Destination::AllSessions | Destination::SmartList(_) => {
+                self.session_group.project_id()
+            }
             Destination::Home => None,
+        }
+    }
+
+    pub(crate) fn session_scope(&self) -> SessionScope {
+        match &self.destination {
+            Destination::SmartList(list) => SessionScope {
+                group: self.session_group.clone(),
+                smart_list: Some(*list),
+            },
+            Destination::Project(id) | Destination::ProjectTool(id, _) => SessionScope {
+                group: FleetGroup::Project(id.clone()),
+                smart_list: None,
+            },
+            Destination::Home | Destination::AllSessions | Destination::Session(_) => {
+                SessionScope {
+                    group: self.session_group.clone(),
+                    smart_list: None,
+                }
+            }
+        }
+    }
+
+    pub(crate) fn scoped_sessions(&self) -> Vec<&CoreSessionRecord> {
+        self.session_scope()
+            .apply(&self.sessions, &self.projects, &self.ci_needs_you)
+    }
+
+    pub(crate) fn set_session_group(&mut self, group: FleetGroup) {
+        self.session_group = group;
+    }
+
+    pub(crate) fn set_presentation(&mut self, presentation: ui::shell::Presentation) {
+        self.presentation = presentation;
+        if presentation == ui::shell::Presentation::Focus
+            && self.destination.is_collection()
+            && self.selected.is_some()
+            && !self.fixture
+        {
+            self.attach_terminal();
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn toggle_presentation(&mut self, presentation: ui::shell::Presentation) {
+        if self.destination.is_collection() && self.presentation == presentation {
+            self.set_presentation(ui::shell::Presentation::Focus);
+        } else {
+            self.navigate(Destination::AllSessions);
+            self.set_presentation(presentation);
+        }
+    }
+
+    #[allow(dead_code)]
+    pub(crate) fn toggle_grid_membership(&mut self, session_id: &str) {
+        if let Some(pos) = self.grid_membership.iter().position(|id| id == session_id) {
+            self.grid_membership.remove(pos);
+        } else if self.sessions.iter().any(|row| row.id == session_id) {
+            self.grid_membership.push(session_id.to_owned());
+        }
+    }
+
+    fn prune_scope(&mut self) {
+        let valid_projects: HashSet<String> = self
+            .projects
+            .iter()
+            .map(|project| project.id.clone())
+            .collect();
+        self.session_group.prune(&valid_projects);
+        let valid_sessions: HashSet<&str> = self
+            .sessions
+            .iter()
+            .map(|session| session.id.as_str())
+            .collect();
+        self.grid_membership
+            .retain(|id| valid_sessions.contains(id.as_str()));
+        if self
+            .focused_session_id
+            .as_deref()
+            .is_some_and(|id| !valid_sessions.contains(id))
+        {
+            self.focused_session_id = None;
+        }
+        if self.destination.is_collection() {
+            self.selected = self.focused_session_id.clone();
         }
     }
 
@@ -323,7 +431,7 @@ impl AppState {
 
     fn available(&self, destination: &Destination) -> bool {
         match destination {
-            Destination::Home => true,
+            Destination::Home | Destination::AllSessions | Destination::SmartList(_) => true,
             Destination::Project(id) | Destination::ProjectTool(id, _) => {
                 self.projects.iter().any(|project| project.id == *id)
             }
@@ -394,8 +502,15 @@ impl AppState {
 
     fn show_destination(&mut self, destination: Destination) {
         self.selected = match &destination {
-            Destination::Session(id) => Some(id.clone()),
-            _ => None,
+            Destination::Session(id) => {
+                self.focused_session_id = Some(id.clone());
+                Some(id.clone())
+            }
+            Destination::AllSessions | Destination::SmartList(_) => self
+                .focused_session_id
+                .clone()
+                .filter(|id| self.sessions.iter().any(|row| &row.id == id)),
+            Destination::Home | Destination::Project(_) | Destination::ProjectTool(_, _) => None,
         };
         self.destination = destination;
         self.rename_session = None;
@@ -442,6 +557,7 @@ impl AppState {
             Update::Ready { sessions, live } => {
                 self.sessions = sessions;
                 self.live = live;
+                self.prune_scope();
                 if self.fixture {
                     if let Some(id) = self
                         .sessions
@@ -462,6 +578,7 @@ impl AppState {
             }
             Update::Catalog { projects, agents } => {
                 self.projects = projects;
+                self.prune_scope();
                 if !agents.contains(&self.draft.agent) {
                     if let Some(agent) = agents.first() {
                         self.draft.select_agent(*agent);
@@ -482,6 +599,7 @@ impl AppState {
             } => {
                 self.sessions = sessions;
                 self.live = live;
+                self.prune_scope();
                 if action
                     .as_ref()
                     .is_some_and(|a| !matches!(a, Action::Capture))
@@ -506,6 +624,9 @@ impl AppState {
                     }
                 }
                 if let Some(id) = deleted.as_ref() {
+                    if self.focused_session_id.as_ref() == Some(id) {
+                        self.focused_session_id = None;
+                    }
                     if self.selected.as_ref() == Some(id) {
                         self.show_destination(Destination::Home);
                     }
@@ -1000,6 +1121,89 @@ mod tests {
         assert!(new_session
             .iter()
             .any(|item| item.key == "palette-command-new-session"));
+    }
+
+    #[test]
+    fn fleet_scope_and_membership_survive_presentation_switches() {
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
+        let project_id = fleet.projects[0].id.clone();
+        let first_session_id = fleet.sessions[0].id.clone();
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+
+        // Focusing a session remembers it for Focus presentation inside collections.
+        state.select(first_session_id.clone());
+        assert_eq!(state.focused_session_id.as_deref(), Some(first_session_id.as_str()));
+
+        // Enter AllSessions in Grid, scope to a project, and toggle grid membership.
+        state.navigate(Destination::AllSessions);
+        state.set_presentation(ui::shell::Presentation::Grid);
+        state.set_session_group(FleetGroup::Project(project_id.clone()));
+        state.toggle_grid_membership(&first_session_id);
+        assert_eq!(
+            state.active_project().map(|project| project.id.as_str()),
+            Some(project_id.as_str())
+        );
+        assert!(state
+            .scoped_sessions()
+            .iter()
+            .all(|session| session.project_id.as_ref() == Some(&project_id)));
+
+        // Switch Grid -> Board -> Focus -> Grid and verify group, membership, and focus survive.
+        state.set_presentation(ui::shell::Presentation::Board);
+        assert_eq!(state.session_group, FleetGroup::Project(project_id.clone()));
+        assert_eq!(state.grid_membership, vec![first_session_id.clone()]);
+
+        state.set_presentation(ui::shell::Presentation::Focus);
+        assert_eq!(state.selected.as_deref(), Some(first_session_id.as_str()));
+        assert_eq!(state.session_group, FleetGroup::Project(project_id.clone()));
+        assert_eq!(state.grid_membership, vec![first_session_id.clone()]);
+
+        state.set_presentation(ui::shell::Presentation::Grid);
+        assert_eq!(state.session_group, FleetGroup::Project(project_id.clone()));
+        assert_eq!(state.grid_membership, vec![first_session_id.clone()]);
+
+        // SmartList + General composes both filters and clears project context.
+        state.navigate(Destination::SmartList(FleetSmartList::NeedsYou));
+        state.set_session_group(FleetGroup::General);
+        assert!(state.active_project().is_none());
+        assert!(state.scoped_sessions().iter().all(|session| {
+            !state
+                .projects
+                .iter()
+                .any(|project| Some(&project.id) == session.project_id.as_ref())
+                && matches!(
+                    session.status,
+                    Some(SessionStatus::WaitingForInput | SessionStatus::Crashed)
+                )
+        }));
+
+        // Deleting the active project resets the group to All; deleting a session prunes membership.
+        state.set_session_group(FleetGroup::Project("removed-project".into()));
+        state.apply_update(Update::Catalog {
+            projects: state.projects.clone(),
+            agents: state.agents.clone(),
+        });
+        assert_eq!(state.session_group, FleetGroup::All);
+
+        state.apply_update(Update::Batch {
+            action: Some(Action::Delete),
+            events: vec![Event::SessionDeleted {
+                session_id: first_session_id.clone(),
+            }],
+            sessions: state
+                .sessions
+                .iter()
+                .filter(|session| session.id != first_session_id)
+                .cloned()
+                .collect(),
+            live: HashSet::new(),
+        });
+        assert!(!state.grid_membership.contains(&first_session_id));
     }
 }
 fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
