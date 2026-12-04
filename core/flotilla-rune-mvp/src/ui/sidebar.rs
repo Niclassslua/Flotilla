@@ -1,5 +1,8 @@
 use super::*;
-use flotilla_core::{present::sidebar::relative_activity, session::lifecycle::now_unix_ms};
+use flotilla_core::{
+    present::sidebar::{relative_activity, FleetSmartList},
+    session::lifecycle::now_unix_ms,
+};
 
 pub(super) fn view(s: &AppState) -> El {
     let mut search = row()
@@ -53,6 +56,26 @@ pub(super) fn view(s: &AppState) -> El {
         .px(spacing::LARGE)
         .pb(layout::toolbar::HEIGHT + spacing::LARGE)
         .gap(2.0);
+    if s.search.text.trim().is_empty() {
+        list = list.child(scope_row(
+            "all-sessions",
+            "All Sessions",
+            s.sessions.len(),
+            Destination::AllSessions,
+            s.destination == Destination::AllSessions,
+        ));
+        for smart_list in FleetSmartList::ALL {
+            let destination = Destination::SmartList(smart_list);
+            let count = smart_list.filter(&s.sessions, &s.ci_needs_you).len();
+            list = list.child(scope_row(
+                format!("smart-list-{}", smart_list.slug()),
+                smart_list.title(),
+                count,
+                destination.clone(),
+                s.destination == destination,
+            ));
+        }
+    }
     if groups.is_empty() {
         let label = if s.search.text.trim().is_empty() {
             "No sessions yet"
@@ -199,6 +222,39 @@ fn selection_fill(selected: bool) -> rune::Color {
     } else {
         rune::Color::TRANSPARENT
     }
+}
+
+fn scope_row(
+    key: impl Into<String>,
+    title: &str,
+    count: usize,
+    destination: Destination,
+    selected: bool,
+) -> El {
+    row()
+        .key(key)
+        .label(title)
+        .role("button")
+        .checked(selected)
+        .focusable(true)
+        .focus_border(color(dark::accent::OCEAN))
+        .w_full()
+        .h(layout::sidebar::ROW_HEIGHT)
+        .px(spacing::SMALL)
+        .center_y()
+        .gap(spacing::SMALL)
+        .radius(radii::SMALL)
+        .fill(selection_fill(selected))
+        .hover_fill(color(dark::surfaces::ELEVATED))
+        .child(
+            text(title)
+                .font(theme::LABEL)
+                .min_w(0.0)
+                .grow(1.0)
+                .truncate(),
+        )
+        .child(caption(count.to_string()))
+        .on_press(move |s: &mut AppState| s.navigate(destination.clone()))
 }
 
 fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {

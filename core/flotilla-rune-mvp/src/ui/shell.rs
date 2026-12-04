@@ -1,5 +1,14 @@
 use super::*;
-use layout::shell::{BAR_HEIGHT, NAVIGATOR_WIDTH, RAIL_WIDTH};
+use flotilla_core::present::sidebar::{session_group_chips, FleetGroup};
+use layout::shell::{BAR_HEIGHT, GROUP_BAR_HEIGHT, NAVIGATOR_WIDTH, RAIL_WIDTH};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub(crate) enum Presentation {
+    #[default]
+    Focus,
+    Grid,
+    Board,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(crate) enum ProjectTool {
@@ -207,6 +216,28 @@ fn active_tool_fill(active: bool) -> rune::Color {
 pub(super) fn destination(s: &AppState) -> El {
     let (key, title, description) = match &s.destination {
         Destination::Session(_) => return session::view(s),
+        Destination::AllSessions | Destination::SmartList(_) => {
+            let title = match &s.destination {
+                Destination::SmartList(list) => list.title(),
+                _ => "Sessions",
+            };
+            return match s.presentation {
+                Presentation::Focus => {
+                    if s.selected.is_some() {
+                        session::view(s)
+                    } else {
+                        detail_heading("session-view", title)
+                            .child(caption(s.session_scope().empty_description()))
+                    }
+                }
+                Presentation::Grid | Presentation::Board => col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .h_full()
+                    .child(session_group_bar(s))
+                    .child(collection_placeholder(s, title)),
+            };
+        }
         Destination::Home => ("session-view", "Home", "Select a session"),
         Destination::Project(id) => {
             let title = s
@@ -236,6 +267,118 @@ pub(super) fn destination(s: &AppState) -> El {
         }
     };
     detail_heading(key, title).child(caption(description))
+}
+
+pub(super) fn session_group_bar(s: &AppState) -> El {
+    let chips = session_group_chips(&s.projects, &s.sessions);
+    let mut chip_row = row()
+        .center_y()
+        .gap(spacing::X_SMALL)
+        .grow(1.0)
+        .min_w(0.0);
+    for chip in chips {
+        let is_active = s.session_group == chip.group;
+        let group = chip.group.clone();
+        let mut button = row()
+            .key(format!("sessions-group-{}", chip.key_slug))
+            .label(&chip.title)
+            .role("button")
+            .checked(is_active)
+            .focusable(true)
+            .focus_border(color(dark::accent::OCEAN))
+            .center_y()
+            .gap(6.0)
+            .px(spacing::MEDIUM)
+            .py(5.0)
+            .radius(999.0)
+            .fill(if is_active {
+                color(dark::accent::OCEAN).alpha(0.16)
+            } else {
+                rune::Color::TRANSPARENT
+            })
+            .border(
+                borders::THIN,
+                if is_active {
+                    color(dark::accent::OCEAN).alpha(0.5)
+                } else {
+                    rune::Color::TRANSPARENT
+                },
+            )
+            .hover_fill(color(dark::surfaces::ELEVATED));
+        if chip.group != FleetGroup::All {
+            let badge_char = if chip.group == FleetGroup::General {
+                "G".to_owned()
+            } else {
+                chip.title
+                    .chars()
+                    .next()
+                    .unwrap_or('?')
+                    .to_uppercase()
+                    .to_string()
+            };
+            button = button.child(
+                el().size(15.0, 15.0)
+                    .center()
+                    .radius(4.0)
+                    .fill(color(dark::text::INTERACTIVE).alpha(0.2))
+                    .child(caption(badge_char)),
+            );
+        }
+        button = button
+            .child(
+                text(&chip.title)
+                    .font(rune::TextStyle {
+                        weight: if is_active { 600.0 } else { 400.0 },
+                        ..theme::LABEL
+                    })
+                    .color(if is_active {
+                        color(dark::text::PRIMARY)
+                    } else {
+                        color(dark::text::SECONDARY)
+                    }),
+            )
+            .child(
+                caption(chip.count.to_string())
+                    .font(theme::MONO_CAPTION)
+                    .color(color(dark::text::MUTED)),
+            )
+            .on_press(move |s: &mut AppState| s.set_session_group(group.clone()));
+        chip_row = chip_row.child(button);
+    }
+
+    let mut bar = row()
+        .key("sessions-group-bar")
+        .label("Session groups")
+        .w_full()
+        .h(GROUP_BAR_HEIGHT)
+        .px(spacing::MEDIUM)
+        .center_y()
+        .gap(spacing::MEDIUM)
+        .fill(color(dark::surfaces::PANEL))
+        .border_sides(
+            [0.0, 0.0, borders::HAIRLINE, 0.0],
+            color(dark::stroke::SUBTLE),
+        )
+        .child(chip_row);
+    if s.presentation == Presentation::Grid {
+        bar = bar.child(row().key("grid-controls").center_y().gap(spacing::SMALL));
+    }
+    bar
+}
+
+fn collection_placeholder(s: &AppState, title: &str) -> El {
+    let key = match s.presentation {
+        Presentation::Grid => "grid-view",
+        Presentation::Board => "board-view",
+        Presentation::Focus => "session-view",
+    };
+    let scoped = s.scoped_sessions();
+    let summary = if scoped.is_empty() {
+        s.session_scope().empty_description()
+    } else {
+        format!("{} sessions in scope", scoped.len())
+    };
+    detail_heading(key, title).child(caption(summary))
 }
 
 fn detail_heading(key: &str, title: &str) -> El {
