@@ -478,3 +478,49 @@ fn log_commit_detail_branches_patch_id_and_common_dir() {
     assert!(paths.contains("a file with spaces.txt"));
     assert!(paths.contains("✓_check.txt"));
 }
+
+#[test]
+fn branch_ahead_behind_merge_and_log_all() {
+    let tr = TestRepo::new();
+    let repo = tr.repo_str();
+
+    tr.git
+        .create_and_checkout_branch("feature/auth".into(), repo.clone())
+        .unwrap();
+    tr.write_repo_file("auth.txt", "token\n");
+    tr.raw_git(&["add", "auth.txt"]);
+    tr.commit_raw("feat: add auth");
+
+    tr.git.checkout("main".into(), repo.clone()).unwrap();
+    tr.write_repo_file("main.txt", "main\n");
+    tr.raw_git(&["add", "main.txt"]);
+    tr.commit_raw("chore: main update");
+
+    let counts = tr
+        .git
+        .branch_ahead_behind("feature/auth".into(), Some("main".into()), repo.clone())
+        .unwrap()
+        .expect("ahead/behind against main");
+    assert_eq!(counts, GitAheadBehind { ahead: 1, behind: 1 });
+
+    // No upstream configured returns Ok(None)
+    assert_eq!(
+        tr.git
+            .branch_ahead_behind("feature/auth".into(), None, repo.clone())
+            .unwrap(),
+        None
+    );
+
+    // log_all includes commits from both main and feature/auth
+    let all = tr.git.log_all(repo.clone(), 0, 20).unwrap();
+    let subjects: Vec<_> = all.iter().map(|c| c.subject.as_str()).collect();
+    assert!(subjects.contains(&"feat: add auth"));
+    assert!(subjects.contains(&"chore: main update"));
+
+    // merge_branch integrates feature/auth into main
+    tr.git.merge_branch("feature/auth".into(), repo.clone()).unwrap();
+    assert!(tr
+        .git
+        .is_branch_merged("feature/auth".into(), "main".into(), repo)
+        .unwrap());
+}
