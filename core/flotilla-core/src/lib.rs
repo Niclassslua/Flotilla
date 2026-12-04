@@ -1,6 +1,7 @@
 //! Flotilla's portable core. See `docs/rust-core.md`.
 
 pub mod agents;
+pub mod ci;
 pub mod core;
 pub mod domain;
 pub mod git;
