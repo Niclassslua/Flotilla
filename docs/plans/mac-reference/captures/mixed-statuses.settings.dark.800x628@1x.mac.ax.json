@@ -1,0 +1,632 @@
+{
+  "elements" : [
+    {
+      "AXIdentifier" : "com_apple_SwiftUI_Settings_window",
+      "AXRole" : "AXWindow",
+      "AXSubrole" : "AXStandardWindow",
+      "AXTitle" : "General",
+      "bounds" : [
+        0,
+        0,
+        800,
+        628
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        800,
+        628
+      ]
+    },
+    {
+      "AXIdentifier" : "com_apple_SwiftUI_Settings_window, SidebarNavigationSplitView",
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        800,
+        628
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        220,
+        628
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        0,
+        134,
+        220,
+        457
+      ]
+    },
+    {
+      "AXDescription" : "Sidebar",
+      "AXEnabled" : true,
+      "AXRole" : "AXOutline",
+      "bounds" : [
+        0,
+        134,
+        220,
+        457
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        134,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        134,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.general",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        140,
+        78.5,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        170,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        170,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.appearance",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        176,
+        102,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        206,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        206,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.permissions",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        212,
+        102.5,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        242,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        242,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.sessions",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        248,
+        83,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        278,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        278,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.terminal",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        284,
+        80.5,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        314,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        314,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.git",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        320,
+        125,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        350,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        350,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.notifications",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        356,
+        106,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        386,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        386,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.companion",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        392,
+        143,
+        24
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        0,
+        422,
+        220,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        10,
+        422,
+        200,
+        36
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "settings.sidebar.agents",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        17,
+        428,
+        118.5,
+        24
+      ]
+    },
+    {
+      "AXIdentifier" : "ListColumn",
+      "AXRole" : "AXColumn",
+      "bounds" : [
+        10,
+        134,
+        200,
+        457
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        71.75,
+        607,
+        76.5,
+        13
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        10,
+        97,
+        200,
+        28
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXTextField",
+      "AXSubrole" : "AXSearchField",
+      "bounds" : [
+        10,
+        97,
+        200,
+        28
+      ]
+    },
+    {
+      "AXDescription" : "Search",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "AXTitle" : "",
+      "bounds" : [
+        13,
+        97.5,
+        25,
+        28
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        220,
+        88,
+        0.5,
+        540
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        800,
+        628
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        236,
+        112,
+        548,
+        500
+      ]
+    },
+    {
+      "AXDescription" : "Worktrees",
+      "AXEnabled" : true,
+      "AXRole" : "AXHeading",
+      "bounds" : [
+        266.5,
+        133,
+        90,
+        16.579833984375
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        256,
+        160,
+        508,
+        87
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        266,
+        170,
+        88,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Base Directory",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Settings.WorktreeBaseDirectory",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        374,
+        170,
+        291.5,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Choose…",
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        673.5,
+        166,
+        80.5,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        266,
+        211,
+        466,
+        26
+      ]
+    },
+    {
+      "AXDescription" : "Sidebar",
+      "AXEnabled" : true,
+      "AXRole" : "AXHeading",
+      "bounds" : [
+        267.5,
+        277,
+        74,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        256,
+        303,
+        508,
+        83.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        266,
+        313,
+        175.5,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCheckBox",
+      "AXSubrole" : "AXSwitch",
+      "bounds" : [
+        718,
+        313.5,
+        36,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        266,
+        350.5,
+        453.5,
+        26
+      ]
+    },
+    {
+      "AXRole" : "AXToolbar",
+      "bounds" : [
+        0,
+        32,
+        800,
+        56
+      ]
+    },
+    {
+      "AXDescription" : "Hide Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        91.5,
+        32,
+        38,
+        56
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXCloseButton",
+      "bounds" : [
+        8,
+        8,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXZoomButton",
+      "bounds" : [
+        54,
+        8,
+        16,
+        16
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        55,
+        9,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXMinimizeButton",
+      "bounds" : [
+        31,
+        8,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        483,
+        7,
+        55,
+        16
+      ]
+    }
+  ],
+  "focus" : {
+    "AXIdentifier" : "com_apple_SwiftUI_Settings_window",
+    "AXRole" : "AXWindow",
+    "AXSubrole" : "AXStandardWindow",
+    "AXTitle" : "General",
+    "bounds" : [
+      0,
+      0,
+      800,
+      628
+    ]
+  },
+  "windowSize" : [
+    800,
+    628
+  ]
+}

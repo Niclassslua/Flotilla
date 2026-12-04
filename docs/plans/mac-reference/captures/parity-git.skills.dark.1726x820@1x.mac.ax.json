@@ -1,0 +1,4238 @@
+{
+  "elements" : [
+    {
+      "AXIdentifier" : "main-AppWindow-1",
+      "AXRole" : "AXWindow",
+      "AXSubrole" : "AXStandardWindow",
+      "AXTitle" : "Skills · Parity Git – Parity Git · Skills",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXIdentifier" : "main-AppWindow-1, SidebarNavigationSplitView",
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Project tools",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        56,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Home",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Overview",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        60,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        112.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Issues",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Issues",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        156.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Files",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Files",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        200.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Skills",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Skills",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        244.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Rules",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Rules",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        288.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Search",
+      "AXEnabled" : true,
+      "AXIdentifier" : "magnifyingglass",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        75.5,
+        70,
+        10.5,
+        11
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Search",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        93,
+        68,
+        249,
+        15
+      ]
+    },
+    {
+      "AXDescription" : "New Session",
+      "AXEnabled" : true,
+      "AXIdentifier" : "NewSessionButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        66.5,
+        766,
+        44,
+        44
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXDescription" : "Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SidebarList",
+      "AXRole" : "AXOutline",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        70.5,
+        95,
+        287.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow-Parity Git",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        72.5,
+        95,
+        271.5,
+        42
+      ]
+    },
+    {
+      "AXDescription" : "Collapse Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow.CollapseToggle-Parity Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        83.25,
+        114.25,
+        8.5,
+        5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        132.5,
+        108,
+        59,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        329,
+        109.5,
+        5,
+        13
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "AXSubrole" : "AXOutlineRow",
+      "bounds" : [
+        56.5,
+        137,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        137,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git Session",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git Session",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        84.5,
+        139,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        103.5,
+        145,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        311.5,
+        145,
+        20.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        84.5,
+        161,
+        111.5,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Working",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git Session-Status",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        94.5,
+        180,
+        41,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "1 addition, 0 deletions",
+      "AXEnabled" : true,
+      "AXIdentifier" : "DiffStatBadge-Parity Git Session",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        319.5,
+        180,
+        12.5,
+        13
+      ]
+    },
+    {
+      "AXIdentifier" : "ListColumn",
+      "AXRole" : "AXColumn",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        725
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        360,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git, Skills",
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        83
+      ]
+    },
+    {
+      "AXDescription" : "Overview",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Project.ReturnToOverview",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        376.5,
+        60,
+        71,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        455.5,
+        60,
+        4,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        467.5,
+        60,
+        54,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        529.5,
+        60,
+        4,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        541.5,
+        60,
+        31.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectSkills",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        376,
+        94,
+        42.5,
+        20
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectSkills",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        426.5,
+        95,
+        26,
+        18
+      ]
+    },
+    {
+      "AXDescription" : "Refresh",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectSkills",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1698.5,
+        97.5,
+        10.5,
+        13
+      ]
+    },
+    {
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        125,
+        1726,
+        695
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        0,
+        125,
+        1042.5,
+        695
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.SearchField",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        402.5,
+        138,
+        618,
+        15
+      ]
+    },
+    {
+      "AXDescription" : "Scope",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.ScopeFilter",
+      "AXRole" : "AXRadioGroup",
+      "bounds" : [
+        381.5,
+        166,
+        201,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "All",
+      "AXEnabled" : true,
+      "AXRole" : "AXRadioButton",
+      "AXSubrole" : "AXSegment",
+      "bounds" : [
+        381.5,
+        166,
+        67,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Global",
+      "AXEnabled" : true,
+      "AXRole" : "AXRadioButton",
+      "AXSubrole" : "AXSegment",
+      "bounds" : [
+        448.5,
+        166,
+        67,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Project",
+      "AXEnabled" : true,
+      "AXRole" : "AXRadioButton",
+      "AXSubrole" : "AXSegment",
+      "bounds" : [
+        515.5,
+        166,
+        67,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.SortMenu",
+      "AXRole" : "AXMenuButton",
+      "AXTitle" : "Sort by Name",
+      "bounds" : [
+        939,
+        168,
+        91.5,
+        20
+      ]
+    },
+    {
+      "AXIdentifier" : "Knowledge.Ledger.Table",
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        360,
+        198,
+        682.5,
+        622
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXOpaqueProviderGroup",
+      "AXSubrole" : "AXOpaqueProviderList",
+      "bounds" : [
+        360,
+        206.5,
+        682.5,
+        1269.5
+      ]
+    },
+    {
+      "AXDescription" : "adapt, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-adapt",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        229,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "agent-sdk-create-agent, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-agent-sdk-create-agent",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        268,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "agents-sdk, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-agents-sdk",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        307,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "agy-customizations, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-agy-customizations",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        346,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "animate, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-animate",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        385,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "antigravity-guide, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-antigravity-guide",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        424,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "audit, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-audit",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        463,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "automation, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-automation",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        502,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "autopilot, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-autopilot",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        541,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "basin, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-basin",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        580,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "bolder, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-bolder",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        619,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "canvas, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-canvas",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        658,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "clarify, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-clarify",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        697,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "cloudflare, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-cloudflare",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        736,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "cloudflare-email-service, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-cloudflare-email-service",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        775,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "cloudflare-one, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-cloudflare-one",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        814,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "cloudflare-one-migrations, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-cloudflare-one-migrations",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        853,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "code-review, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-code-review",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        892,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "colorize, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-colorize",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        931,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "conversations, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-conversations",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        970,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "create-hook, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-create-hook",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1009,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "create-rule, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-create-rule",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1048,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "create-skill, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-create-skill",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1087,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "create-statusline, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-create-statusline",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1126,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "create-subagent, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-create-subagent",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1165,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "critique, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-critique",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1204,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "delight, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-delight",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1243,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "distill, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-distill",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1282,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "durable-objects, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-durable-objects",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1321,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "find-skills, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-find-skills",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1360,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "generative_ui, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-generative_ui",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1399,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "goal, global",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Item-goal",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        360,
+        1438,
+        682.5,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "GLOBAL",
+      "AXEnabled" : true,
+      "AXRole" : "AXHeading",
+      "bounds" : [
+        372,
+        206.5,
+        51.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "96",
+      "AXEnabled" : true,
+      "AXRole" : "AXHeading",
+      "bounds" : [
+        436.5,
+        207,
+        12.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXScrollBar",
+      "bounds" : [
+        1024.5,
+        197,
+        19,
+        624
+      ]
+    },
+    {
+      "AXRole" : "AXValueIndicator",
+      "bounds" : [
+        1033.5,
+        201,
+        6,
+        98
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXIncrementArrow",
+      "bounds" : [
+        1025.5,
+        198,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXDecrementArrow",
+      "bounds" : [
+        1025.5,
+        198,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXIncrementPage",
+      "bounds" : [
+        1033.5,
+        299.5,
+        6,
+        517.5
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXDecrementPage",
+      "bounds" : [
+        1033.5,
+        201,
+        6,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        1042.5,
+        125,
+        1,
+        695
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "AXSubrole" : "AXHostingView",
+      "bounds" : [
+        1043.5,
+        125,
+        682.5,
+        695
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1115.5,
+        137,
+        42.5,
+        19
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1172,
+        139.5,
+        38.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "global scope",
+      "AXEnabled" : true,
+      "AXIdentifier" : "globe",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1232.5,
+        142,
+        9,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1246.5,
+        139.5,
+        33,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1299.5,
+        140,
+        37.5,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "Open in default application",
+      "AXEnabled" : true,
+      "AXIdentifier" : "arrow.up.forward.app",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1605.5,
+        138,
+        34,
+        19
+      ]
+    },
+    {
+      "AXDescription" : "Edit",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Knowledge.Detail.Edit",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1647.5,
+        137,
+        62.5,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1115.5,
+        160,
+        449.5,
+        64
+      ]
+    },
+    {
+      "AXDescription" : "Terminal Command Prompt",
+      "AXEnabled" : true,
+      "AXIdentifier" : "terminal",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1124.5,
+        234,
+        12,
+        9
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1143.5,
+        231.25,
+        354,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Copy invocation",
+      "AXEnabled" : true,
+      "AXIdentifier" : "doc.on.doc",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1504.5,
+        232,
+        10,
+        12.5
+      ]
+    },
+    {
+      "AXDescription" : "Document",
+      "AXEnabled" : true,
+      "AXIdentifier" : "doc",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1060.5,
+        263,
+        7.5,
+        9.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1073,
+        260.5,
+        24.5,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Align Left",
+      "AXEnabled" : true,
+      "AXIdentifier" : "text.alignleft",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1110.5,
+        263.5,
+        9,
+        8
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1124.5,
+        260.5,
+        47,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Calendar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "calendar",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1184.5,
+        263.5,
+        9,
+        8.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1198.5,
+        260.5,
+        34,
+        14
+      ]
+    },
+    {
+      "AXIdentifier" : "Knowledge.Detail.Reader",
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        1043.5,
+        287.5,
+        682.5,
+        532.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        334.90000000000009,
+        639.5,
+        185.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        541.60000000000014,
+        593.5,
+        37.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        603.10000000000014,
+        274,
+        25
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        649.30000000000007,
+        629.5,
+        58
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        758.80000000000018,
+        280,
+        25
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        805,
+        288.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1071.5,
+        838,
+        13,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        838,
+        185.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        865,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        858.5,
+        417,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        885.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        879,
+        510.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        906,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        899.5,
+        230,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1071.5,
+        920,
+        13,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        920,
+        182.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        947,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        940.5,
+        317.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        967.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        961,
+        373,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        988,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        981.5,
+        318,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1008.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1002,
+        253,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1029,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1022.5,
+        449.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1049.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1043,
+        383.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1071.5,
+        1063.5,
+        13,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1063.5,
+        208,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1090.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1084,
+        298.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1111,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1104.5,
+        393,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1107.5,
+        1131.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1119.5,
+        1125,
+        520,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1158,
+        591.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1199,
+        239,
+        25
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1245.2,
+        237,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1286.2,
+        314,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1323.2,
+        111.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1362.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1356.2,
+        248,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1383,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1376.7,
+        260.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1403.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1397.2,
+        298,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1424,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1417.7,
+        311.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1450.7,
+        139,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1490,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1483.7,
+        363.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1510.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1504.2,
+        330.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1531,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1524.7,
+        237.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1551.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1545.2,
+        325,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1572,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1565.7,
+        227.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1598.7,
+        120,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1638,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1631.7,
+        354.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1658.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1652.2,
+        421,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1679,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1672.7,
+        177.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1699.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1693.2,
+        177.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1726.1999999999998,
+        138,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1765.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1759.1999999999998,
+        250,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1786,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1779.6999999999998,
+        193,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1806.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1800.1999999999998,
+        169.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1827,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1820.6999999999998,
+        194,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1861.6999999999998,
+        301,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        1898.6999999999998,
+        111.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1938,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1931.6999999999998,
+        315.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1958.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1952.1999999999998,
+        221,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1979,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1972.6999999999998,
+        211,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        1999.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        1993.1999999999998,
+        343,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2026.1999999999998,
+        139,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2065.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2059.1999999999998,
+        203.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2086,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2079.6999999999998,
+        387,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2106.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2100.1999999999998,
+        154,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2127,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2120.6999999999998,
+        248.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2161.6999999999998,
+        327,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2198.6999999999998,
+        111.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2238,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2231.6999999999998,
+        283,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2258.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2252.1999999999998,
+        190.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2279,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2272.6999999999998,
+        275,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2299.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2293.1999999999998,
+        395,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2326.1999999999998,
+        139,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2365.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2359.2000000000003,
+        247.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2386,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2379.7000000000003,
+        126.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2406.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2400.2000000000003,
+        168.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2427,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2420.7000000000003,
+        184,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2447.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2441.2000000000003,
+        176.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2474.2000000000003,
+        120,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2513.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2507.2000000000003,
+        389.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2534,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2527.7000000000003,
+        201,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2554.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2548.2000000000003,
+        132,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2575,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2568.7000000000003,
+        172.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2609.7000000000003,
+        271,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2646.7000000000003,
+        111.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2686,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2679.7000000000003,
+        185,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2706.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2700.2000000000003,
+        306,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2727,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2720.7000000000003,
+        212.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2747.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2741.2000000000003,
+        172,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2774.2000000000003,
+        120,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2813.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2807.2000000000003,
+        390.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2834,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2827.7000000000003,
+        235.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2854.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2848.2000000000003,
+        256.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2875,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2868.7000000000003,
+        258,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2909.7000000000003,
+        261,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        2946.7000000000003,
+        111.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        2986,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        2979.7000000000003,
+        172.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3006.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3000.2000000000003,
+        122,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3027,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3020.7000000000003,
+        229,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3047.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3041.2000000000003,
+        326,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3074.2000000000003,
+        139,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3113.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3107.2000000000003,
+        282,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3134,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3127.7000000000003,
+        187.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3154.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3148.2000000000003,
+        302.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3189.2000000000003,
+        223.5,
+        25
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3235.4000000000001,
+        195,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3276.4000000000001,
+        196.5,
+        21
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3313.4000000000001,
+        212,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3352.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3346.4000000000001,
+        137.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3373,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3366.9000000000001,
+        141.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3393.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3387.4000000000001,
+        117.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3414,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3407.9000000000001,
+        343,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3448.9000000000001,
+        247,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3492,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3485.9000000000001,
+        307.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3512.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3506.4000000000001,
+        383.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3533,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3526.9000000000001,
+        277,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3553.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3547.4000000000001,
+        340.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3574,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3567.9000000000001,
+        338,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3608.9000000000001,
+        144,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3652,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3645.9000000000001,
+        308.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3672.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3666.4000000000001,
+        310.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3693,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3686.9000000000001,
+        247.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3713.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3707.4000000000001,
+        259,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3734,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3727.9000000000001,
+        363,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3768.9000000000001,
+        160,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3812,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3805.8999999999996,
+        298,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3832.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3826.3999999999996,
+        511,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3853,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3846.8999999999996,
+        228,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3873.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3867.3999999999996,
+        298.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        3908.3999999999996,
+        181.5,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3951.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3945.3999999999996,
+        356.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3972,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3965.8999999999996,
+        203,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        3992.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        3986.3999999999996,
+        241.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4013,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4006.8999999999996,
+        285.5,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        4039.8999999999996,
+        603,
+        37.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        4093.3999999999996,
+        50.5,
+        16.999999999999545
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4132.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4126.3999999999996,
+        390,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4153,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4146.8999999999996,
+        484.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4173.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4167.3999999999996,
+        426,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4194,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4187.8999999999996,
+        484.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4214.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4208.3999999999996,
+        293.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4235,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4228.8999999999996,
+        420,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4255.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4249.3999999999996,
+        391,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        4290.3999999999996,
+        177,
+        25
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        4336.6000000000004,
+        210.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4376,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4369.6000000000004,
+        353,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4396.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4390.1000000000004,
+        298,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4417,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4410.6000000000004,
+        321.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4437.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4431.1000000000004,
+        293.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4458,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4451.6000000000004,
+        326.5,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4478.5,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4472.1000000000004,
+        419,
+        17
+      ]
+    },
+    {
+      "AXDescription" : "Circle",
+      "AXEnabled" : true,
+      "AXIdentifier" : "circle.fill",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        1079.5,
+        4499,
+        4.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1091.5,
+        4492.6000000000004,
+        289,
+        17
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1063.5,
+        4525.6000000000004,
+        632.5,
+        37.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXScrollBar",
+      "bounds" : [
+        1708,
+        286.5,
+        19,
+        527
+      ]
+    },
+    {
+      "AXRole" : "AXValueIndicator",
+      "bounds" : [
+        1717,
+        290.5,
+        6,
+        64
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXIncrementArrow",
+      "bounds" : [
+        1709,
+        287.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXDecrementArrow",
+      "bounds" : [
+        1709,
+        287.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXIncrementPage",
+      "bounds" : [
+        1717,
+        355,
+        6,
+        454.5
+      ]
+    },
+    {
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXDecrementPage",
+      "bounds" : [
+        1717,
+        290.5,
+        6,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        1726,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXToolbar",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Hide Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        312,
+        0,
+        44,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Flotilla",
+      "AXEnabled" : true,
+      "AXIdentifier" : "TopBar.Logo",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        364,
+        0,
+        90,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Back",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.Back",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        454,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Forward",
+      "AXEnabled" : false,
+      "AXIdentifier" : "Toolbar.Forward",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        494,
+        0,
+        37,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Keep Mac awake",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.KeepAwake",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1513,
+        0,
+        38,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Grid View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowGrid",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1559,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Column View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowBoard",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1595,
+        0,
+        41,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Command",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.CommandPalette",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1644,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Gear Shape",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.Settings",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1680,
+        0,
+        42,
+        52
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXCloseButton",
+      "bounds" : [
+        18,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXFullScreenButton",
+      "bounds" : [
+        64,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "AXSubrole" : "AXMinimizeButton",
+      "bounds" : [
+        41,
+        18,
+        16,
+        16
+      ]
+    }
+  ],
+  "focus" : {
+    "AXIdentifier" : "main-AppWindow-1",
+    "AXRole" : "AXWindow",
+    "AXSubrole" : "AXStandardWindow",
+    "AXTitle" : "Skills · Parity Git – Parity Git · Skills",
+    "bounds" : [
+      0,
+      0,
+      1726,
+      820
+    ]
+  },
+  "windowSize" : [
+    1726,
+    820
+  ]
+}

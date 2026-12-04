@@ -216,6 +216,158 @@ def baseline_cases():
         }
 
 
+def wave1_cases():
+    first = first_session("mixed-statuses")
+    return [
+        {
+            "fixture": "mixed-statuses",
+            "surface": "grid",
+            "appearance": "dark",
+            "size": list(SIZE),
+            "scale": 1,
+            "project": None,
+            "session": None,
+            "controls": {
+                "Session group bar": ("Sessions.GroupBar", "sessions-group-bar"),
+                "All group chip": ("Sessions.Group-All", "sessions-group-all"),
+                "Grid view": ("GridView", "grid-view"),
+                "Grid dim button": ("Grid.DimButton", "grid-dim-button"),
+                "Grid add-all button": ("Grid.AddAllButton", "grid-add-all-button"),
+                "Grid empty button": ("Grid.EmptyButton", "grid-empty-button"),
+            },
+        },
+        {
+            "fixture": "mixed-statuses",
+            "surface": "grid-scoped",
+            "appearance": "dark",
+            "size": list(SIZE),
+            "scale": 1,
+            "project": first["project_id"],
+            "session": None,
+            "controls": {
+                "Session group bar": ("Sessions.GroupBar", "sessions-group-bar"),
+                "Flotilla group chip": ("Sessions.Group-Flotilla", "sessions-group-flotilla"),
+                "Grid view": ("GridView", "grid-view"),
+            },
+        },
+        {
+            "fixture": "mixed-statuses",
+            "surface": "board",
+            "appearance": "dark",
+            "size": list(SIZE),
+            "scale": 1,
+            "project": None,
+            "session": None,
+            "controls": {
+                "Session group bar": ("Sessions.GroupBar", "sessions-group-bar"),
+                "Kanban board": ("KanbanBoard", "kanban-board"),
+                "Working column": ("KanbanColumn-Working-Header", "kanban-column-working"),
+                "Waiting column": ("KanbanColumn-Waiting-Header", "kanban-column-waiting"),
+                "Ready column": ("KanbanColumn-Ready for Review-Header", "kanban-column-ready"),
+                "Crashed column": ("KanbanColumn-Crashed-Header", "kanban-column-crashed"),
+            },
+        },
+        {
+            "fixture": "mixed-statuses",
+            "surface": "home",
+            "appearance": "dark",
+            "size": list(SIZE),
+            "scale": 1,
+            "project": None,
+            "session": None,
+            "controls": {
+                "Home dashboard": ("HomeDashboard", "home-dashboard"),
+                "Recent projects": ("Home.RecentProjects", "home-recent-projects"),
+                "Widgets grid": ("Home.Widgets.Grid", "home-widgets-grid"),
+            },
+        },
+    ]
+
+
+def wave2_cases():
+    return [
+        {
+            "fixture": "parity-git",
+            "surface": "project-overview",
+            "appearance": "dark",
+            "size": [1726, 820],
+            "scale": 1,
+            "project": "11111111-0000-4000-8000-000000000001",
+            "session": None,
+            "controls": {
+                "Project overview": ("ProjectOverview", "project-overview"),
+                "Worktrees section": ("ProjectWorktreesSection", "project-worktrees"),
+            },
+        },
+        {
+            "fixture": "parity-git",
+            "surface": "project-git-commits",
+            "appearance": "dark",
+            "size": [1726, 820],
+            "scale": 1,
+            "project": "11111111-0000-4000-8000-000000000001",
+            "session": None,
+            "controls": {
+                "Scope picker": ("ProjectGit.ScopePicker", "project-git-scope"),
+                "Commits subtab": ("ProjectGit.SubTab-Commits", "project-git-commits"),
+                "Changes subtab": ("ProjectGit.SubTab-Changes", "project-git-changes"),
+            },
+        },
+        {
+            "fixture": "parity-git",
+            "surface": "files",
+            "appearance": "dark",
+            "size": [1726, 820],
+            "scale": 1,
+            "project": "11111111-0000-4000-8000-000000000001",
+            "session": None,
+            "controls": {
+                "File list": ("FileBrowser.List", "project-files-list"),
+                "Save button": ("FileBrowser.SaveButton", "project-files-save"),
+            },
+        },
+        {
+            "fixture": "parity-git",
+            "surface": "issues",
+            "appearance": "dark",
+            "size": [1726, 820],
+            "scale": 1,
+            "project": "11111111-0000-4000-8000-000000000001",
+            "session": None,
+            "controls": {
+                "Issues search": ("ProjectIssues.Search", "project-issues-search"),
+                "Issues filter": ("ProjectIssues.Filter", "project-issues-filter"),
+            },
+        },
+        {
+            "fixture": "parity-git",
+            "surface": "rules",
+            "appearance": "dark",
+            "size": [1726, 820],
+            "scale": 1,
+            "project": "11111111-0000-4000-8000-000000000001",
+            "session": None,
+            "controls": {
+                "Knowledge search": ("Knowledge.SearchField", "project-knowledge-search"),
+                "Knowledge table": ("Knowledge.Ledger.Table", "project-knowledge-table"),
+            },
+        },
+        {
+            "fixture": "mixed-statuses",
+            "surface": "settings",
+            "appearance": "dark",
+            "size": [800, 628],
+            "scale": 1,
+            "project": None,
+            "session": None,
+            "controls": {
+                "Settings general tab": ("settings.sidebar.general", "settings-tab-general"),
+                "Settings appearance tab": ("settings.sidebar.appearance", "settings-tab-appearance"),
+            },
+        },
+    ]
+
+
 def case_stem(case):
     names = [case[key] for key in ("fixture", "surface", "appearance")]
     if any(not isinstance(name, str) or not re.fullmatch(r"[a-z0-9][a-z0-9-]*", name) for name in names):
@@ -430,6 +582,8 @@ def main():
     source.add_argument("--rune-bin", type=Path)
     source.add_argument("--compare", action="store_true")
     parser.add_argument("--whole-window", action="store_true", help="use the whole-window capture names and report")
+    parser.add_argument("--suite", choices=("baseline", "wave1", "wave2"), default="baseline",
+                        help="built-in whole-window case suite when --cases is omitted")
     parser.add_argument("--cases", type=Path, help="JSON case list for a whole-window comparison")
     parser.add_argument("--display", choices=("x11", "wayland"), help="also save a native Linux capture for diagnostics")
     parser.add_argument("--output", type=Path, required=True)
@@ -438,7 +592,14 @@ def main():
         parser.error("--cases requires --whole-window --compare")
     args.output.mkdir(parents=True, exist_ok=True)
     if args.whole_window:
-        cases = json.loads(args.cases.read_text()) if args.cases else list(baseline_cases())
+        if args.cases:
+            cases = json.loads(args.cases.read_text())
+        elif args.suite == "wave1":
+            cases = wave1_cases()
+        elif args.suite == "wave2":
+            cases = wave2_cases()
+        else:
+            cases = list(baseline_cases())
         if not isinstance(cases, list) or not cases:
             parser.error("--cases must contain a nonempty JSON list")
         if args.compare:
