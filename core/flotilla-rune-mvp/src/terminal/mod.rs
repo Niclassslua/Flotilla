@@ -357,6 +357,8 @@ impl Terminal {
                     || event.is_command('w')
                     || event.is_command('/')
                     || event.is_command('f')
+                    || (event.is_command('k') && event.mods.shift)
+                    || (cfg!(target_os = "macos") && event.is_command('k') && !event.mods.shift)
                 {
                     return false;
                 }
@@ -1102,6 +1104,9 @@ mod tests {
         let mut ctrl_c = KeyEvent::from(Key::Command('c'));
         ctrl_c.mods.ctrl = true;
         assert_eq!(key_bytes(&ctrl_c, false), Some(vec![3]));
+        let mut ctrl_k = KeyEvent::from(Key::Command('k'));
+        ctrl_k.mods.ctrl = true;
+        assert_eq!(key_bytes(&ctrl_k, false), Some(vec![11]));
         assert_eq!(
             key_bytes(&KeyEvent::from(Key::Up), false),
             Some(b"\x1b[A".to_vec())

@@ -3,6 +3,101 @@ use flotilla_core::{agents::agent_descriptor, domain::SessionMode};
 
 pub(super) fn view(s: &AppState) -> El {
     let descriptor = agent_descriptor(s.draft.agent);
+    let project = s
+        .projects
+        .iter()
+        .find(|project| Some(&project.id) == s.draft.project_id.as_ref());
+    let supports_worktree = s.draft.supports_worktree(&s.directory.text);
+    let is_worktree = s.draft.new_worktree && supports_worktree;
+    let is_general = project.is_none() && s.is_general_directory(&s.directory.text);
+
+    // 1. Workspace tile
+    let mut workspace = col().w_full().gap(spacing::SMALL);
+    let mut workspace_options = vec![("General".to_owned(), None)];
+    workspace_options.extend(
+        s.projects
+            .iter()
+            .map(|project| (project.name.clone(), Some(project.id.clone()))),
+    );
+    let workspace_label = project.map_or_else(
+        || {
+            if is_general {
+                "General"
+            } else {
+                std::path::Path::new(s.directory.text.trim())
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .filter(|name| !name.is_empty())
+                    .unwrap_or("Custom folder")
+            }
+        },
+        |project| project.name.as_str(),
+    );
+    workspace = workspace
+        .child(picker(
+            s,
+            "project",
+            "Workspace",
+            workspace_label,
+            workspace_options,
+            |s, id| {
+                let project = id.as_ref().and_then(|id| {
+                    s.projects
+                        .iter()
+                        .find(|project| &project.id == id)
+                        .cloned()
+                });
+                s.draft.select_project(project.as_ref());
+                if let Some(project) = project {
+                    s.directory = TextEdit::new(&project.root_path);
+                } else {
+                    s.directory = TextEdit::new(&s.general_directory_string());
+                }
+            },
+        ))
+        .child(
+            field(&s.directory, "directory", "Working directory")
+                .single_line()
+                .on_edit(|s: &mut AppState| {
+                    if s.draft.project_id.is_some() {
+                        s.draft.select_project(None);
+                    }
+                    &mut s.directory
+                }),
+        );
+    if !is_worktree && supports_worktree {
+        workspace = workspace.child(
+            caption("Shared checkout — concurrent sessions can conflict.")
+                .color(color(dark::status::WAITING))
+                .wrap(),
+        );
+    }
+    workspace = workspace.child(
+        row()
+            .w_full()
+            .gap(spacing::X_SMALL)
+            .child(
+                choice("main-checkout", "Main Checkout", !is_worktree)
+                    .grow(1.0)
+                    .disabled(!supports_worktree)
+                    .opacity(if supports_worktree { 1.0 } else { 0.45 })
+                    .on_press(|s: &mut AppState| s.draft.new_worktree = false),
+            )
+            .child(
+                choice("new-worktree", "New Worktree", is_worktree)
+                    .grow(1.0)
+                    .disabled(!supports_worktree)
+                    .opacity(if supports_worktree { 1.0 } else { 0.45 })
+                    .on_press(|s: &mut AppState| {
+                        if s.draft.supports_worktree(&s.directory.text) {
+                            s.draft.new_worktree = true;
+                        }
+                    }),
+            ),
+    );
+    let workspace_tile = tile("Workspace", workspace);
+
+    // 2. Agent tile
     let mut agents = row().gap(spacing::X_SMALL).w_full();
     for agent in [
         AgentKind::ClaudeCode,
@@ -11,9 +106,10 @@ pub(super) fn view(s: &AppState) -> El {
         AgentKind::Antigravity,
     ] {
         let enabled = s.agents.contains(&agent);
-        let mut tile = button_content(format!("agent-{}", agent.case_name()), agent.display_name())
+        let mut segment = button_content(format!("agent-{}", agent.case_name()), agent.display_name())
             .grow(1.0)
-            .padding(spacing::SMALL)
+            .center()
+            .padding(spacing::X_SMALL)
             .border(
                 borders::THIN,
                 color(if s.draft.agent == agent {
@@ -22,17 +118,16 @@ pub(super) fn view(s: &AppState) -> El {
                     dark::stroke::SUBTLE
                 }),
             )
-            .child(logo(s, agent, layout::sidebar::ICON_SIZE))
-            .child(caption(agent.display_name()));
+            .child(logo(s, agent, layout::sidebar::ICON_SIZE));
         if enabled {
-            tile = tile.on_press(move |s: &mut AppState| {
+            segment = segment.on_press(move |s: &mut AppState| {
                 s.draft.select_agent(agent);
                 s.picker = None;
             });
         } else {
-            tile = tile.disabled(true).focusable(false).opacity(0.5);
+            segment = segment.disabled(true).focusable(false).opacity(0.45);
         }
-        agents = agents.child(tile);
+        agents = agents.child(segment);
     }
     let models = std::iter::once(("Default".to_owned(), None)).chain(
         descriptor
@@ -47,7 +142,7 @@ pub(super) fn view(s: &AppState) -> El {
             .copied()
             .map(|level| (descriptor.effort_label(level), Some(level))),
     );
-    let mut choices = row().gap(spacing::MEDIUM).child(picker(
+    let mut choices = col().w_full().gap(spacing::X_SMALL).child(picker(
         s,
         "model",
         "Model",
@@ -70,118 +165,188 @@ pub(super) fn view(s: &AppState) -> El {
             |s, value| s.draft.effort = value,
         ));
     }
-    let project = s
-        .projects
-        .iter()
-        .find(|project| Some(&project.id) == s.draft.project_id.as_ref());
-    let mut workspace = col().w_full().gap(spacing::X_SMALL).child(
-        field(&s.directory, "directory", "Working directory")
-            .single_line()
-            .on_edit(|s: &mut AppState| {
-                if s.draft.project_id.is_some() {
-                    s.draft.select_project(None);
-                }
-                &mut s.directory
-            }),
-    );
-    if !s.projects.is_empty() {
-        let projects = std::iter::once(("Directory".to_owned(), None)).chain(
-            s.projects
-                .iter()
-                .map(|project| (project.name.clone(), Some(project.id.clone()))),
-        );
-        workspace = workspace.child(picker(
-            s,
-            "project",
-            "Workspace",
-            project.map_or("Directory", |project| &project.name),
-            projects,
-            |s, id| {
-                let project = s
-                    .projects
-                    .iter()
-                    .find(|project| Some(&project.id) == id.as_ref() && id.is_some());
-                s.draft.select_project(project);
-                if let Some(project) = project {
-                    s.directory = TextEdit::new(&project.root_path);
-                }
-            },
-        ));
-    }
-    workspace = workspace.child(
-        row()
-            .gap(spacing::X_SMALL)
+    let agent_tile = tile(
+        "Agent",
+        col()
+            .w_full()
+            .gap(spacing::SMALL)
             .child(
-                choice("main-checkout", "Main Checkout", !s.draft.new_worktree)
-                    .on_press(|s: &mut AppState| s.draft.new_worktree = false),
+                row()
+                    .center_y()
+                    .gap(spacing::SMALL)
+                    .child(logo(s, s.draft.agent, layout::sidebar::ICON_SIZE))
+                    .child(text(s.draft.agent.display_name()).font(theme::LABEL)),
             )
-            .child(
-                choice("new-worktree", "New Worktree", s.draft.new_worktree)
-                    .on_press(|s: &mut AppState| s.draft.new_worktree = true),
-            ),
+            .child(agents)
+            .child(choices),
     );
+
+    // 3. Launch tile
+    let checkout_title = if is_worktree {
+        "New worktree"
+    } else if is_general {
+        "Scratch folder"
+    } else {
+        "Main checkout"
+    };
+    let dir_preview = if s.directory.text.trim().is_empty() {
+        "No directory selected".to_owned()
+    } else if is_worktree {
+        format!("{} (new worktree)", s.directory.text.trim())
+    } else {
+        s.directory.text.trim().to_owned()
+    };
+    let cmd_preview = command_preview(s);
     let mode = row()
+        .w_full()
         .gap(spacing::X_SMALL)
         .child(
             choice("mode-act", "Act", s.draft.mode == SessionMode::Act)
+                .grow(1.0)
                 .on_press(|s: &mut AppState| s.draft.mode = SessionMode::Act),
         )
         .child(
             choice("mode-plan", "Plan", s.draft.mode == SessionMode::Plan)
+                .grow(1.0)
                 .on_press(|s: &mut AppState| s.draft.mode = SessionMode::Plan),
         );
-    let mut fields = col()
+    let launch_tile = tile(
+        "Launch",
+        col()
+            .w_full()
+            .grow(1.0)
+            .gap(spacing::SMALL)
+            .child(
+                col()
+                    .key("launch-summary")
+                    .w_full()
+                    .gap(4.0)
+                    .child(text(checkout_title).font(theme::LABEL))
+                    .child(
+                        caption(dir_preview)
+                            .font(theme::MONO_CAPTION)
+                            .truncate(),
+                    )
+                    .child(
+                        caption(format!("$ {cmd_preview}"))
+                            .font(theme::MONO_CAPTION)
+                            .color(color(dark::text::SECONDARY))
+                            .truncate(),
+                    ),
+            )
+            .child(el().grow(1.0))
+            .child(mode),
+    );
+
+    let tiles = row()
         .w_full()
-        .grow(1.0)
+        .gap(spacing::MEDIUM)
+        .child(workspace_tile)
+        .child(agent_tile)
+        .child(launch_tile);
+
+    let mut body = col()
+        .w_full()
         .min_h(0.0)
         .gap(layout::modal::FIELD_SPACING)
         .scroll(rune::ScrollSpec::default())
         .child(
-            field(&s.goal, "goal", "Goal")
-                .h(layout::terminal::MIN_HEIGHT / 2.0)
+            field(&s.goal, "goal", "Describe the outcome…")
+                .h(layout::terminal::MIN_HEIGHT / 2.2)
                 .on_edit(|s: &mut AppState| &mut s.goal),
         )
-        .child(agents)
-        .child(choices)
-        .child(workspace)
-        .child(mode);
+        .child(tiles);
+
     if let Some(message) = &s.message {
-        fields = fields.child(caption(message).wrap());
+        body = body.child(
+            col()
+                .key("launcher-error-banner")
+                .w_full()
+                .padding(spacing::SMALL)
+                .radius(radii::SMALL)
+                .fill(color(dark::status::CRASHED).alpha(0.16))
+                .border(borders::THIN, color(dark::status::CRASHED).alpha(0.5))
+                .child(
+                    caption(message)
+                        .role("status")
+                        .color(color(dark::status::CRASHED))
+                        .wrap(),
+                ),
+        );
     }
+
     col()
         .key("create-session-modal")
         .role("dialog")
         .label("New Session")
-        .w(layout::modal::WIDTH)
-        .h(layout::modal::MAX_HEIGHT)
+        .w(740.0)
+        .max_h(layout::modal::MAX_HEIGHT + 60.0)
         .padding(spacing::X_LARGE)
         .gap(layout::modal::FIELD_SPACING)
         .fill(color(dark::surfaces::ELEVATED))
         .radius(radii::LARGE)
         .border(borders::THIN, color(dark::stroke::SUBTLE))
         .child(text("New Session").font(theme::LABEL))
-        .child(fields)
+        .child(body)
         .child(
             row()
                 .w_full()
-                .justify_end()
-                .gap(spacing::MEDIUM)
+                .center_y()
+                .gap(spacing::SMALL)
+                .child(caption("Cmd/Ctrl+Enter launch  ·  Cmd/Ctrl+Shift+Enter launch & stay  ·  Esc cancel"))
+                .child(el().grow(1.0))
                 .child(
                     button("cancel-create-session", "Cancel")
                         .disabled(s.busy)
-                        .on_press(|s: &mut AppState| {
-                            if !s.busy {
-                                s.creating = false;
-                                s.picker = None;
-                            }
-                        }),
+                        .on_press_tx(AppState::dismiss_overlay),
+                )
+                .child(
+                    choice("create-session-stay", "Launch & Stay", false)
+                        .disabled(s.busy)
+                        .on_press(|s: &mut AppState| s.create_with_stay(true)),
                 )
                 .child(
                     choice("create-session", "Launch", true)
                         .disabled(s.busy)
-                        .on_press(|s: &mut AppState| s.create()),
+                        .on_press(|s: &mut AppState| s.create_with_stay(false)),
                 ),
         )
+}
+
+fn tile(title: &str, content: El) -> El {
+    col()
+        .grow(1.0)
+        .min_w(0.0)
+        .padding(spacing::MEDIUM)
+        .gap(spacing::SMALL)
+        .fill(color(dark::surfaces::PANEL).alpha(0.65))
+        .radius(radii::MEDIUM)
+        .border(borders::THIN, color(dark::stroke::SUBTLE))
+        .child(
+            caption(title.to_uppercase())
+                .color(color(dark::text::SECONDARY)),
+        )
+        .child(content)
+}
+
+fn command_preview(s: &AppState) -> String {
+    let descriptor = agent_descriptor(s.draft.agent);
+    let mut parts = vec![descriptor.binary_name.clone()];
+    if let Some(model) = &s.draft.model {
+        parts.push(format!("--model {model}"));
+    }
+    if descriptor.supports_effort() {
+        if let Some(effort) = s.draft.effort {
+            parts.push(format!(
+                "--effort {}",
+                descriptor.effort_label(effort).to_lowercase()
+            ));
+        }
+    }
+    if s.draft.mode == SessionMode::Plan {
+        parts.push("(plan)".into());
+    }
+    parts.join(" ")
 }
 
 fn choice(key: &str, label: &str, selected: bool) -> El {
@@ -203,29 +368,32 @@ fn picker<T: Clone + 'static>(
     options: impl IntoIterator<Item = (String, T)>,
     choose: fn(&mut AppState, T),
 ) -> El {
-    let mut picker = col().gap(spacing::X_SMALL).child(
-        button(format!("{key}-picker"), &format!("{label} · {current}")).on_press(
-            move |s: &mut AppState| {
+    let mut picker = col().w_full().gap(spacing::X_SMALL).child(
+        button(format!("{key}-picker"), &format!("{label} · {current}"))
+            .w_full()
+            .on_press(move |s: &mut AppState| {
                 s.picker = if s.picker == Some(key) {
                     None
                 } else {
                     Some(key)
                 }
-            },
-        ),
+            }),
     );
     if s.picker == Some(key) {
         let mut menu = col()
+            .w_full()
             .max_h(layout::terminal::MIN_HEIGHT / 2.0)
             .scroll(rune::ScrollSpec::default())
             .gap(spacing::X_SMALL);
         for (index, (name, value)) in options.into_iter().enumerate() {
-            menu = menu.child(button(format!("{key}-option-{index}"), &name).on_press(
-                move |s: &mut AppState| {
-                    choose(s, value.clone());
-                    s.picker = None;
-                },
-            ));
+            menu = menu.child(
+                button(format!("{key}-option-{index}"), &name)
+                    .w_full()
+                    .on_press(move |s: &mut AppState| {
+                        choose(s, value.clone());
+                        s.picker = None;
+                    }),
+            );
         }
         picker = picker.child(menu);
     }

@@ -8,7 +8,7 @@ cargo run --manifest-path core/Cargo.toml --locked -p flotilla-rune-mvp
 
 Rune uses the shared Rust Core for sessions, worktrees, hook observation, metadata discovery, and tmux pane recovery. The default profile is `$XDG_DATA_HOME/flotilla-rune` (or `~/.local/share/flotilla-rune`) and the tmux socket is `flotilla-rune`. Set `FLOTILLA_RUNE_DATA_DIR` and `FLOTILLA_RUNE_TMUX_SOCKET` for an isolated profile. On reopening, Rune resumes observation of live panes and reconciles exited panes. Restart and Restart Fresh are explicit actions.
 
-The Create Session sheet offers installed Claude Code, Codex CLI, OpenCode, and Antigravity executables. Leaving Model and Effort on Default preserves the selected provider's defaults. Ctrl+N opens Create Session, Ctrl+/ focuses search, and Ctrl+W clears the selected session. Shift while dragging selects terminal text even when the running app uses mouse reporting. Ctrl+Shift+C/V copy and paste. OSC 52 writes are supported. To allow escape-sequence clipboard reads in the focused terminal, launch with `FLOTILLA_RUNE_ALLOW_OSC52_READ=1`.
+The Create Session sheet offers installed Claude Code, Codex CLI, OpenCode, and Antigravity executables. Leaving Model and Effort on Default preserves the selected provider's defaults. Ctrl+N opens New Session, Ctrl+/ focuses Navigator search, and Ctrl+W returns to Home. Alt+Left and Alt+Right move through workspace history. Ctrl+click extends Navigator selection. Shift while dragging selects terminal text even when the running app uses mouse reporting. Ctrl+Shift+C/V copy and paste. OSC 52 writes are supported. To allow escape-sequence clipboard reads in the focused terminal, launch with `FLOTILLA_RUNE_ALLOW_OSC52_READ=1`.
 
 ## Ubuntu packages
 

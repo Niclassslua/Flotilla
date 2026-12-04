@@ -6,7 +6,7 @@ use api::{Action, Request, SessionService, Update};
 use flotilla_core::{
     core::Event,
     domain::AgentKind,
-    git::{Git, GitChangesSnapshot, GitDiffStat},
+    git::{Git, GitDiffStat},
     present::{draft::SessionDraft, sidebar::SidebarState},
     store::{CoreProjectRecord, CoreSessionRecord},
 };
@@ -23,6 +23,16 @@ enum Confirmation {
     Delete(String),
     RestartFresh(String),
 }
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+enum Destination {
+    #[default]
+    Home,
+    Project(String),
+    Session(String),
+    ProjectTool(String, ui::shell::ProjectTool),
+}
+
 struct AppState {
     service: SessionService,
     fixture: bool,
@@ -31,6 +41,11 @@ struct AppState {
     terminal_error: Option<String>,
     sessions: Vec<CoreSessionRecord>,
     selected: Option<String>,
+    destination: Destination,
+    back: Vec<Destination>,
+    forward: Vec<Destination>,
+    marks: HashSet<Destination>,
+    navigator_visible: bool,
     projects: Vec<CoreProjectRecord>,
     agents: Vec<AgentKind>,
     draft: SessionDraft,
@@ -45,13 +60,18 @@ struct AppState {
     directory: TextEdit,
     goal: TextEdit,
     search: TextEdit,
+    rename_session: Option<String>,
+    rename_title: TextEdit,
     creating: bool,
+    stay_on_create: bool,
+    refocus_goal: bool,
     ready: bool,
     busy: bool,
     confirmation: Option<Confirmation>,
+    palette: ui::palette::PaletteState,
+    overlay_origin: Option<Option<String>>,
     message: Option<String>,
-    diff: Option<Result<GitChangesSnapshot, String>>,
-    diff_rx: Option<Receiver<(String, Result<GitChangesSnapshot, String>)>>,
+    changes: ui::inspector::Changes,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -68,9 +88,14 @@ impl AppState {
             terminal_error: None,
             sessions: Vec::new(),
             selected: None,
+            destination: Destination::Home,
+            back: Vec::new(),
+            forward: Vec::new(),
+            marks: HashSet::new(),
+            navigator_visible: true,
             projects: Vec::new(),
             agents: Vec::new(),
-            draft: SessionDraft::default(),
+            draft: SessionDraft::modal(),
             sidebar: SidebarState::default(),
             assets: None,
             inspector_open: false,
@@ -82,13 +107,18 @@ impl AppState {
             directory: TextEdit::new(""),
             goal: TextEdit::new(""),
             search: TextEdit::new(""),
+            rename_session: None,
+            rename_title: TextEdit::new(""),
             creating: false,
+            stay_on_create: false,
+            refocus_goal: false,
             ready: false,
             busy: false,
             confirmation: None,
+            palette: ui::palette::PaletteState::default(),
+            overlay_origin: None,
             message: Some("Opening session storage…".into()),
-            diff: None,
-            diff_rx: None,
+            changes: ui::inspector::Changes::default(),
         }
     }
     fn request(&mut self, request: Request) {
@@ -117,30 +147,264 @@ impl AppState {
             Err(error) => self.message = Some(error),
         }
     }
-    fn create(&mut self) {
-        match self.draft.launch(&self.directory.text, &self.goal.text) {
-            Ok(input) => self.request(Request::Create(input)),
-            Err(error) => self.message = Some(error),
+    fn general_directory_string(&self) -> String {
+        let dir = std::path::Path::new(&self.service.tmux.support_dir).join("general");
+        if std::fs::create_dir_all(&dir).is_ok() {
+            dir.to_string_lossy().into_owned()
+        } else {
+            std::env::temp_dir().to_string_lossy().into_owned()
         }
     }
 
-    fn open_create(&mut self, tx: &mut Tx) {
-        if self.ready && !self.fixture {
-            self.creating = true;
-            self.message = None;
-            tx.focus("directory", true);
+    fn is_general_directory(&self, path: &str) -> bool {
+        let trimmed = path.trim();
+        trimmed.is_empty() || trimmed == self.general_directory_string()
+    }
+
+    fn create(&mut self) {
+        match self.draft.launch(&self.directory.text, &self.goal.text) {
+            Ok(input) => self.request(Request::Create(input)),
+            Err(error) => {
+                self.stay_on_create = false;
+                self.message = Some(error);
+            }
         }
     }
+
+    fn create_with_stay(&mut self, stay: bool) {
+        self.stay_on_create = stay;
+        self.create();
+    }
+
+    fn open_palette(&mut self, tx: &mut Tx) {
+        if self.creating || self.confirmation.is_some() {
+            return;
+        }
+        if self.palette.open {
+            self.dismiss_overlay(tx);
+            return;
+        }
+        self.remember_overlay_focus(tx);
+        self.palette.open = true;
+        self.palette.query = TextEdit::new("");
+        self.palette.selected_index = 0;
+        tx.focus("palette-search", true);
+    }
+
+    fn open_create(&mut self, tx: &mut Tx) {
+        if self.ready
+            && !self.fixture
+            && !self.busy
+            && !self.creating
+            && self.confirmation.is_none()
+        {
+            self.remember_overlay_focus(tx);
+            self.palette.open = false;
+            self.creating = true;
+            self.stay_on_create = false;
+            self.message = None;
+            self.draft.requires_goal = false;
+            if let Some(project) = self.active_project().cloned() {
+                self.draft.select_project(Some(&project));
+                self.directory = TextEdit::new(&project.root_path);
+            } else if self.directory.text.trim().is_empty() {
+                self.draft.select_project(None);
+                self.directory = TextEdit::new(&self.general_directory_string());
+            }
+            tx.focus("goal", true);
+        }
+    }
+
+    fn remember_overlay_focus(&mut self, tx: &Tx) {
+        self.overlay_origin
+            .get_or_insert_with(|| tx.focused().map(str::to_owned));
+    }
+
+    fn open_confirmation(&mut self, confirmation: Confirmation, tx: &mut Tx) {
+        if !self.busy {
+            self.remember_overlay_focus(tx);
+            tx.focus(
+                match &confirmation {
+                    Confirmation::Delete(_) => "cancel-delete-session",
+                    Confirmation::RestartFresh(_) => "cancel-restart-fresh-session",
+                },
+                true,
+            );
+            self.confirmation = Some(confirmation);
+        }
+    }
+
+    fn dismiss_overlay(&mut self, tx: &mut Tx) {
+        if !self.busy {
+            self.creating = false;
+            self.stay_on_create = false;
+            self.picker = None;
+            self.confirmation = None;
+            self.palette.open = false;
+            match self.overlay_origin.take() {
+                Some(Some(key)) => tx.focus(key, true),
+                Some(None) => tx.blur(),
+                None => {}
+            }
+        }
+    }
+
+    fn begin_rename(&mut self, id: &str, title: &str, tx: &mut Tx) {
+        if self.fixture || self.busy {
+            return;
+        }
+        self.rename_session = Some(id.to_owned());
+        self.rename_title = TextEdit::new(title);
+        tx.focus("session-title-field", true);
+    }
+
+    fn commit_rename(&mut self, tx: &mut Tx) {
+        let Some(id) = self.rename_session.take() else {
+            return;
+        };
+        let title = self.rename_title.text.trim().to_owned();
+        if !title.is_empty() {
+            if let Some(mut session) = self.sessions.iter().find(|s| s.id == id).cloned() {
+                if session.title != title {
+                    session.title = title;
+                    self.request(Request::Rename(session));
+                }
+            }
+        }
+        tx.focus(
+            if self.terminal.is_some() {
+                "session-terminal"
+            } else {
+                "session-title"
+            },
+            true,
+        );
+    }
+
+    fn cancel_rename(&mut self, tx: &mut Tx) {
+        if self.rename_session.take().is_some() {
+            tx.focus(
+                if self.terminal.is_some() {
+                    "session-terminal"
+                } else {
+                    "session-title"
+                },
+                true,
+            );
+        }
+    }
+
+    fn project_for<'a>(&'a self, destination: &'a Destination) -> Option<&'a str> {
+        match destination {
+            Destination::Project(id) | Destination::ProjectTool(id, _) => Some(id),
+            Destination::Session(id) => self
+                .sessions
+                .iter()
+                .find(|row| row.id == *id)?
+                .project_id
+                .as_deref(),
+            Destination::Home => None,
+        }
+    }
+
+    fn active_project(&self) -> Option<&CoreProjectRecord> {
+        let id = if self.marks.is_empty() {
+            self.project_for(&self.destination)?
+        } else {
+            let mut marks = self.marks.iter();
+            let id = self.project_for(marks.next()?)?;
+            if !marks.all(|mark| self.project_for(mark) == Some(id)) {
+                return None;
+            }
+            id
+        };
+        self.projects.iter().find(|project| project.id == id)
+    }
+
+    fn available(&self, destination: &Destination) -> bool {
+        match destination {
+            Destination::Home => true,
+            Destination::Project(id) | Destination::ProjectTool(id, _) => {
+                self.projects.iter().any(|project| project.id == *id)
+            }
+            Destination::Session(id) => self.sessions.iter().any(|session| session.id == *id),
+        }
+    }
+
+    fn history_entry(&self, forward: bool) -> Option<usize> {
+        let history = if forward { &self.forward } else { &self.back };
+        history
+            .iter()
+            .rposition(|entry| self.available(entry) && entry != &self.destination)
+    }
+
+    fn travel(&mut self, forward: bool) -> bool {
+        let Some(index) = self.history_entry(forward) else {
+            return false;
+        };
+        let (source, target) = if forward {
+            (&mut self.forward, &mut self.back)
+        } else {
+            (&mut self.back, &mut self.forward)
+        };
+        source.truncate(index + 1);
+        let destination = source.pop().unwrap();
+        target.push(self.destination.clone());
+        self.marks.clear();
+        self.show_destination(destination);
+        true
+    }
+
+    fn click_destination(&mut self, destination: Destination, tx: &mut Tx) {
+        if !tx.mods().primary() || self.destination == Destination::Home {
+            self.navigate(destination);
+            return;
+        }
+        if self.marks.is_empty() {
+            let current = match &self.destination {
+                Destination::ProjectTool(id, _) => Destination::Project(id.clone()),
+                current => current.clone(),
+            };
+            if current != destination {
+                self.marks.extend([current, destination]);
+            }
+        } else if !self.marks.remove(&destination) {
+            self.marks.insert(destination);
+        } else if self.marks.len() == 1 {
+            let remaining = self.marks.iter().next().unwrap().clone();
+            self.navigate(remaining);
+        }
+    }
+
+    fn navigate(&mut self, destination: Destination) {
+        if !self.available(&destination) {
+            return;
+        }
+        self.marks.clear();
+        if self.destination != destination {
+            self.back.push(self.destination.clone());
+            self.forward.clear();
+            self.show_destination(destination);
+        }
+    }
+
     fn select(&mut self, id: String) {
-        self.selected = Some(id.clone());
-        self.diff = None;
-        self.diff_rx = None;
+        self.navigate(Destination::Session(id));
+    }
+
+    fn show_destination(&mut self, destination: Destination) {
+        self.selected = match &destination {
+            Destination::Session(id) => Some(id.clone()),
+            _ => None,
+        };
+        self.destination = destination;
+        self.rename_session = None;
         self.show_output = false;
         self.terminal = None;
         self.terminal_error = None;
-        if self.fixture {
+        let Some(id) = self.selected.clone().filter(|_| !self.fixture) else {
             return;
-        }
+        };
         self.attach_terminal();
         if let Err(error) = self.service.send(Request::Capture { id: id.clone() }) {
             self.message = Some(error);
@@ -151,25 +415,7 @@ impl AppState {
     }
 
     fn refresh_diff(&mut self) {
-        if self.fixture || self.diff_rx.is_some() {
-            return;
-        }
-        if let Some(session) = self
-            .sessions
-            .iter()
-            .find(|s| Some(&s.id) == self.selected.as_ref())
-        {
-            let id = session.id.clone();
-            let path = session.working_directory.clone();
-            let (tx, rx) = mpsc::channel();
-            std::thread::spawn(move || {
-                let result = Git::new(None, HashMap::new())
-                    .changes(path)
-                    .map_err(|e| e.to_string());
-                let _ = tx.send((id, result));
-            });
-            self.diff_rx = Some(rx);
-        }
+        ui::inspector::refresh(self);
     }
     fn attach_terminal(&mut self) {
         let Some(id) = self.selected.clone() else {
@@ -197,12 +443,15 @@ impl AppState {
                 self.sessions = sessions;
                 self.live = live;
                 if self.fixture {
-                    self.selected = self
+                    if let Some(id) = self
                         .sessions
                         .iter()
                         .map(|session| &session.id)
                         .min()
-                        .cloned();
+                        .cloned()
+                    {
+                        self.select(id);
+                    }
                 }
                 if !self.fixture {
                     let path = std::path::Path::new(&self.service.tmux.support_dir);
@@ -258,11 +507,9 @@ impl AppState {
                 }
                 if let Some(id) = deleted.as_ref() {
                     if self.selected.as_ref() == Some(id) {
-                        self.selected = None;
-                        self.terminal = None;
-                        self.diff = None;
-                        self.diff_rx = None;
+                        self.show_destination(Destination::Home);
                     }
+                    self.marks.remove(&Destination::Session(id.clone()));
                     self.confirmation = None;
                 }
                 let success = match action {
@@ -275,6 +522,7 @@ impl AppState {
                     Some(Action::Restart) if did_start || restored => Some("Session restarted."),
                     Some(Action::Reattach) if restored => Some("Session reattached."),
                     Some(Action::Delete) if deleted.is_some() => Some("Session deleted."),
+                    Some(Action::Rename) if errors.is_empty() => None,
                     _ => None,
                 };
                 if !errors.is_empty() {
@@ -288,8 +536,17 @@ impl AppState {
                     self.message = Some(success.into());
                 }
                 if let Some(id) = created {
-                    self.creating = false;
-                    self.select(id);
+                    self.goal = TextEdit::new("");
+                    self.draft.clear_goal();
+                    if self.stay_on_create {
+                        self.stay_on_create = false;
+                        self.refocus_goal = true;
+                    } else {
+                        self.creating = false;
+                        self.select(id);
+                    }
+                } else if matches!(action, Some(Action::Create)) {
+                    self.stay_on_create = false;
                 }
                 if self
                     .selected
@@ -308,7 +565,20 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     loop {
         match s.service.updates.try_recv() {
             Ok(update) => {
+                let was_creating = s.creating;
                 s.apply_update(update);
+                if was_creating && !s.creating {
+                    s.overlay_origin = None;
+                    s.picker = None;
+                    if s.terminal.is_some() {
+                        tx.focus("session-terminal", true);
+                    }
+                } else if s.refocus_goal {
+                    s.refocus_goal = false;
+                    if s.creating {
+                        tx.focus("goal", true);
+                    }
+                }
                 changed = true;
             }
             Err(mpsc::TryRecvError::Empty) => break,
@@ -336,23 +606,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
         }
         tx.wake_after(Duration::from_millis(33));
     }
-    if let Some(rx) = &s.diff_rx {
-        match rx.try_recv() {
-            Ok((id, result)) => {
-                if s.selected.as_deref() == Some(&id) {
-                    s.diff = Some(result);
-                }
-                s.diff_rx = None;
-                changed = true;
-            }
-            Err(mpsc::TryRecvError::Disconnected) => {
-                s.diff = Some(Err("Git worker stopped unexpectedly".into()));
-                s.diff_rx = None;
-                changed = true;
-            }
-            Err(mpsc::TryRecvError::Empty) => {}
-        }
-    }
+    changed |= ui::inspector::poll(s);
     if let Some(rx) = &s.stats_rx {
         match rx.try_recv() {
             Ok(stats) => {
@@ -397,29 +651,71 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     tx.wake_after(Duration::from_millis(100));
     changed
 }
+fn is_palette_shortcut(ev: &KeyEvent) -> bool {
+    if cfg!(target_os = "macos") {
+        ev.is_command('k') && ev.mods.cmd && !ev.mods.ctrl
+    } else {
+        ev.is_command('k') && ev.mods.ctrl && ev.mods.shift
+    }
+}
+
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if ev.is_command('n') {
+    if s.palette.open {
+        if matches!(ev.key, Key::Escape) || is_palette_shortcut(ev) {
+            s.dismiss_overlay(tx);
+            true
+        } else if matches!(ev.key, Key::Up) {
+            ui::palette::move_selection(s, -1);
+            true
+        } else if matches!(ev.key, Key::Down) {
+            ui::palette::move_selection(s, 1);
+            true
+        } else if matches!(ev.key, Key::Enter) {
+            ui::palette::activate_selected(s, tx);
+            true
+        } else {
+            false
+        }
+    } else if s.creating {
+        if matches!(ev.key, Key::Escape) {
+            s.dismiss_overlay(tx);
+            true
+        } else if matches!(ev.key, Key::Enter) && ev.mods.primary() {
+            s.create_with_stay(ev.mods.shift);
+            true
+        } else {
+            false
+        }
+    } else if s.confirmation.is_some() {
+        if matches!(ev.key, Key::Escape) {
+            s.dismiss_overlay(tx);
+            true
+        } else {
+            false
+        }
+    } else if is_palette_shortcut(ev) {
+        s.open_palette(tx);
+        true
+    } else if ev.is_command('n') && !ev.mods.shift {
         s.open_create(tx);
         true
-    } else if s.creating || s.confirmation.is_some() {
-        if matches!(ev.key, Key::Escape) && !s.busy {
-            s.creating = false;
-            s.picker = None;
-            s.confirmation = None;
-            return true;
+    } else if ev.mods.alt && !ev.mods.primary() && !ev.mods.ctrl && !ev.mods.logo && !ev.mods.shift
+    {
+        let moved = match ev.key {
+            Key::Left => s.travel(false),
+            Key::Right => s.travel(true),
+            _ => false,
+        };
+        if moved && s.terminal.is_some() {
+            tx.focus("session-terminal", true);
         }
-        false
+        moved
     } else if ev.is_command('w') {
-        s.selected = None;
-        s.terminal = None;
-        s.diff_rx = None;
-        s.diff = None;
+        s.navigate(Destination::Home);
         true
     } else if ev.is_command('/') || ev.is_command('f') {
+        s.navigator_visible = true;
         tx.focus("search", true);
-        true
-    } else if matches!(ev.key, Key::Escape) {
-        s.search.clear();
         true
     } else {
         false
@@ -537,12 +833,173 @@ mod tests {
             .unwrap_or("")
             .contains("database is locked"));
 
-        // Git diff error remains independent of session selection and terminal error.
-        state.diff = Some(Err("not a git repository".into()));
-        assert_eq!(state.selected.as_deref(), Some("s1"));
-        assert!(state.terminal_error.is_none());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn history_skips_a_deleted_session_and_new_navigation_discards_forward() {
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
+        let project_id = fleet.projects[0].id.clone();
+        let session_id = fleet.sessions[0].id.clone();
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+        state.navigate(Destination::Project(project_id.clone()));
+        state.select(session_id.clone());
+        assert!(state.travel(false));
+        assert_eq!(state.destination, Destination::Project(project_id.clone()));
+        state.sessions.retain(|row| row.id != session_id);
+        assert!(!state.travel(true));
+        assert!(state.travel(false));
+        assert_eq!(state.destination, Destination::Home);
+        assert!(state.history_entry(true).is_some());
+        state.navigate(Destination::ProjectTool(
+            project_id,
+            ui::shell::ProjectTool::Git,
+        ));
+        assert!(!state.travel(true));
+    }
+
+    #[test]
+    fn palette_shortcut_preserves_pty_ctrl_k() {
+        let mut ctrl_k = KeyEvent::from(Key::Command('k'));
+        ctrl_k.mods.cmd = false;
+        ctrl_k.mods.ctrl = true;
+        assert!(!is_palette_shortcut(&ctrl_k));
+
+        let mut ctrl_shift_k = KeyEvent::from(Key::Command('k'));
+        ctrl_shift_k.mods.ctrl = true;
+        ctrl_shift_k.mods.shift = true;
+        if !cfg!(target_os = "macos") {
+            assert!(is_palette_shortcut(&ctrl_shift_k));
+        }
+
+        let mut cmd_shift_k = KeyEvent::from(Key::Command('k'));
+        cmd_shift_k.mods.cmd = true;
+        cmd_shift_k.mods.shift = true;
+        if cfg!(target_os = "macos") {
+            assert!(is_palette_shortcut(&cmd_shift_k));
+            let mut cmd_k = KeyEvent::from(Key::Command('k'));
+            cmd_k.mods.cmd = true;
+            assert!(is_palette_shortcut(&cmd_k));
+        }
+    }
+
+    #[test]
+    fn launcher_stay_and_failed_launch_preserve_draft() {
+        let (mut state, dir) = test_state();
+        let s_existing = test_record("s-existing", "Existing", &dir, Some(SessionStatus::Working));
+        state.apply_update(Update::Ready {
+            sessions: vec![s_existing.clone()],
+            live: HashSet::new(),
+        });
+        state.select("s-existing".into());
+
+        state.creating = true;
+        state.directory = TextEdit::new(dir.to_string_lossy().into_owned());
+        state.goal = TextEdit::new("First task");
+        state.draft.select_agent(AgentKind::CodexCli);
+        state.draft.model = Some("gpt-5".into());
+        state.draft.new_worktree = true;
+        state.draft.mode = flotilla_core::domain::SessionMode::Plan;
+        state.stay_on_create = true;
+
+        // Failed launch keeps modal open and preserves draft and goal.
+        state.apply_update(Update::Batch {
+            action: Some(Action::Create),
+            events: vec![Event::OperationFailed {
+                operation: "create_session".into(),
+                session_id: None,
+                message: "worktree failed".into(),
+            }],
+            sessions: vec![s_existing.clone()],
+            live: HashSet::new(),
+        });
+        assert!(state.creating);
+        assert_eq!(state.goal.text, "First task");
+        assert_eq!(state.draft.agent, AgentKind::CodexCli);
+        assert_eq!(state.draft.model.as_deref(), Some("gpt-5"));
+        assert!(state.draft.new_worktree);
+        assert!(state
+            .message
+            .as_deref()
+            .unwrap_or("")
+            .contains("worktree failed"));
+
+        // Launch & Stay keeps modal open, clears goal, preserves draft, and keeps selection.
+        state.stay_on_create = true;
+        let s_new = test_record("s-new", "First task", &dir, Some(SessionStatus::Working));
+        state.apply_update(Update::Batch {
+            action: Some(Action::Create),
+            events: vec![
+                Event::SessionCreated {
+                    session: s_new.clone(),
+                },
+                Event::SessionStarted {
+                    session_id: "s-new".into(),
+                    tmux_session: Some("flotilla-s-new".into()),
+                },
+            ],
+            sessions: vec![s_existing, s_new],
+            live: HashSet::from(["s-new".into()]),
+        });
+        assert!(state.creating);
+        assert_eq!(state.goal.text, "");
+        assert_eq!(state.draft.agent, AgentKind::CodexCli);
+        assert_eq!(state.draft.model.as_deref(), Some("gpt-5"));
+        assert!(state.draft.new_worktree);
+        assert_eq!(state.draft.mode, flotilla_core::domain::SessionMode::Act);
+        assert_eq!(state.selected.as_deref(), Some("s-existing"));
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn palette_filtering_and_command_availability() {
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
+        let session_id = fleet.sessions[0].id.clone();
+        let session_title = fleet.sessions[0].title.clone();
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+
+        // With no project context, project-scoped commands are disabled.
+        state.navigate(Destination::Home);
+        let items = ui::palette::entries(&state);
+        let open_git = items
+            .iter()
+            .find(|item| item.key == "palette-command-open-git")
+            .unwrap();
+        assert!(!open_git.enabled);
+
+        // Selecting a session in a project enables project-scoped commands.
+        state.select(session_id.clone());
+        let items = ui::palette::entries(&state);
+        let open_git = items
+            .iter()
+            .find(|item| item.key == "palette-command-open-git")
+            .unwrap();
+        assert!(open_git.enabled);
+
+        // Filtering finds the session by title with its reserved widget key.
+        state.palette.query = TextEdit::new(&session_title);
+        let filtered = ui::palette::entries(&state);
+        assert!(filtered
+            .iter()
+            .any(|item| item.key == format!("palette-session-{session_id}")));
+
+        // Filtering to "New session" exposes the launcher command.
+        state.palette.query = TextEdit::new("New session");
+        let new_session = ui::palette::entries(&state);
+        assert!(new_session
+            .iter()
+            .any(|item| item.key == "palette-command-new-session"));
     }
 }
 fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
@@ -598,7 +1055,10 @@ fn main() {
         poll: Some(poll),
         setup: Some(|state, waker| state.assets = Some(ui::Assets::new(waker))),
         fonts: flotilla_rune_mvp::theme::FONTS,
-        on_key: Some(on_key),
+        min_size: Some((
+            flotilla_rune_mvp::theme::layout::shell::MIN_WIDTH,
+            flotilla_rune_mvp::theme::layout::shell::MIN_HEIGHT,
+        )),
         ..AppSpec::new("Flotilla", (1280.0, 820.0), AppState::default, ui::view)
     })
     .init(move || match fixture {
@@ -610,6 +1070,7 @@ fn main() {
         None => AppState::default(),
     })
     .args(args)
+    .on_key_capture(on_key)
     .on_ime(on_ime)
     .run();
 }

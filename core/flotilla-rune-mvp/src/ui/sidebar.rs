@@ -5,16 +5,18 @@ pub(super) fn view(s: &AppState) -> El {
     let mut search = row()
         .key("search-bar")
         .w_full()
+        .h(28.0)
         .center_y()
         .gap(spacing::X_SMALL)
-        .padding(spacing::SMALL)
+        .px(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
         .radius(radii::MEDIUM)
-        .child(icon(s, "search", theme::typography::caption::SIZE))
+        .child(icon(s, "search", 14.0))
         .child(
-            text_input(&s.search, theme::CAPTION)
+            text_input(&s.search, theme::LABEL)
                 .key("search")
                 .label("Search sessions…")
+                .placeholder("Search sessions…", color(dark::text::SECONDARY))
                 .single_line()
                 .min_w(0.0)
                 .grow(1.0)
@@ -31,75 +33,46 @@ pub(super) fn view(s: &AppState) -> El {
     if !s.search.text.is_empty() {
         search = search.child(
             button_content("clear-search", "Clear search")
-                .child(icon(
-                    s,
-                    theme::icon_map::XMARK,
-                    theme::typography::caption::SIZE,
-                ))
-                .on_press(|s: &mut AppState| s.search.clear()),
+                .center()
+                .size(20.0, 20.0)
+                .child(icon(s, theme::icon_map::XMARK, 11.0))
+                .on_press_tx(|s: &mut AppState, tx| {
+                    s.search.clear();
+                    tx.focus("search", true);
+                }),
         );
     }
     let groups = s.sidebar.groups(&s.projects, &s.sessions, &s.search.text);
     let mut list = col()
         .key("sidebar-list")
+        .label("Sessions")
         .w_full()
         .grow(1.0)
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
-        .gap(spacing::X_SMALL);
+        .px(spacing::LARGE)
+        .pb(layout::toolbar::HEIGHT + spacing::LARGE)
+        .gap(2.0);
     if groups.is_empty() {
-        list = list.child(
-            caption(if s.search.text.trim().is_empty() {
-                "No sessions yet"
-            } else {
-                "No matches"
-            })
-            .padding(spacing::SMALL),
-        );
+        let label = if s.search.text.trim().is_empty() {
+            "No sessions yet"
+        } else {
+            "No matches"
+        };
+        list = list.child(caption(label).padding(spacing::X_SMALL));
     }
-    for group in groups {
+    for mut group in groups {
+        if s.fixture {
+            // The Mac reference renders UUID order for its in-memory fixture fleet.
+            group.sessions.sort_by_key(|session| &session.id);
+        }
         if let Some(project) = group.project {
-            let id = project.id.clone();
-            let chevron = if group.collapsed {
-                theme::icon_map::CHEVRON_RIGHT
-            } else {
-                theme::icon_map::CHEVRON_DOWN
-            };
-            let affordance = if group.collapsed {
-                "Expand"
-            } else {
-                "Collapse"
-            };
-            list = list.child(
-                row()
-                    .key(format!("project-{id}"))
-                    .role("button")
-                    .label(format!("{affordance} {}", project.name))
-                    .focusable(true)
-                    .w_full()
-                    .h(layout::sidebar::PROJECT_ROW_HEIGHT)
-                    .center_y()
-                    .gap(spacing::SMALL)
-                    .child(icon(s, chevron, radii::MEDIUM))
-                    .child(icon(s, "folder", layout::sidebar::ICON_SIZE))
-                    .child(
-                        text(&project.name)
-                            .font(theme::LABEL)
-                            .min_w(0.0)
-                            .grow(1.0)
-                            .truncate_middle(),
-                    )
-                    .child(caption(group.sessions.len().to_string()))
-                    .on_press(move |s: &mut AppState| {
-                        s.sidebar.toggle_project(&id);
-                        if !s.fixture {
-                            let path = std::path::Path::new(&s.service.tmux.support_dir);
-                            if let Err(error) = s.sidebar.save(path) {
-                                s.message = Some(format!("Could not save sidebar state: {error}"));
-                            }
-                        }
-                    }),
-            );
+            list = list.child(project_row(
+                s,
+                project,
+                group.sessions.len(),
+                group.collapsed,
+            ));
         } else {
             list = list.child(caption("General Sessions").padding(spacing::X_SMALL));
         }
@@ -111,86 +84,178 @@ pub(super) fn view(s: &AppState) -> El {
     }
     col()
         .key("sidebar")
-        .w(layout::sidebar::WIDTH)
+        .label("Navigator")
+        .w(layout::shell::NAVIGATOR_WIDTH)
         .h_full()
-        .padding(spacing::SMALL)
-        .gap(spacing::SMALL)
+        .pt(10.0)
+        .gap(5.0)
         .fill(color(dark::surfaces::SIDEBAR))
-        .border_sides([0.0, borders::THIN, 0.0, 0.0], color(dark::stroke::SUBTLE))
-        .child(search)
+        .child(row().w_full().px(10.0).child(search))
         .child(list)
         .child(
             button_content("new-session", "New Session")
-                .w(layout::toolbar::HEIGHT)
-                .h(layout::toolbar::HEIGHT)
+                .pin(Some(10.0), None, None, Some(10.0))
+                .size(layout::toolbar::HEIGHT, layout::toolbar::HEIGHT)
                 .center()
                 .radius(layout::toolbar::HEIGHT / 2.0)
+                .keyboard_focus_only()
                 .child(icon(s, "plus", theme::typography::body::SIZE))
-                .on_press_tx(|s: &mut AppState, tx| s.open_create(tx)),
+                .on_press_tx(AppState::open_create),
         )
 }
 
+fn project_row(
+    s: &AppState,
+    project: &flotilla_core::store::CoreProjectRecord,
+    count: usize,
+    collapsed: bool,
+) -> El {
+    let id = project.id.clone();
+    let destination = Destination::Project(id.clone());
+    let selected = if s.marks.is_empty() {
+        s.destination == destination
+            || matches!(&s.destination, Destination::ProjectTool(current, _) if current == &id)
+    } else {
+        s.marks.contains(&destination)
+    };
+    let (affordance, chevron) = if collapsed {
+        ("Expand", theme::icon_map::CHEVRON_RIGHT)
+    } else {
+        ("Collapse", theme::icon_map::CHEVRON_DOWN)
+    };
+    row()
+        .w_full()
+        .h(layout::shell::NAVIGATOR_PROJECT_HEIGHT)
+        .center_y()
+        .px(spacing::SMALL)
+        .radius(radii::SMALL)
+        .fill(selection_fill(selected))
+        .child(
+            button_content(
+                format!("project-disclosure-{id}"),
+                &format!("{affordance} {}", project.name),
+            )
+            .center()
+            .size(18.0, 26.0)
+            .fill(rune::Color::TRANSPARENT)
+            .child(icon(s, chevron, 12.0))
+            .on_press(move |s: &mut AppState| {
+                s.sidebar.toggle_project(&id);
+                if !s.fixture {
+                    let path = std::path::Path::new(&s.service.tmux.support_dir);
+                    if let Err(error) = s.sidebar.save(path) {
+                        s.message = Some(format!("Could not save sidebar state: {error}"));
+                    }
+                }
+            }),
+        )
+        .child(
+            row()
+                .key(format!("project-{}", project.id))
+                .role("button")
+                .label(&project.name)
+                .checked(selected)
+                .focusable(true)
+                .focus_border(color(dark::accent::OCEAN))
+                .h_full()
+                .grow(1.0)
+                .min_w(0.0)
+                .center_y()
+                .gap(spacing::SMALL)
+                .px(spacing::X_SMALL)
+                .hover_fill(color(dark::surfaces::ELEVATED))
+                .child(
+                    el().size(20.0, 20.0)
+                        .center()
+                        .radius(5.0)
+                        .fill(color(dark::text::INTERACTIVE).alpha(0.2))
+                        .child(caption(
+                            project
+                                .name
+                                .chars()
+                                .next()
+                                .unwrap_or('?')
+                                .to_uppercase()
+                                .to_string(),
+                        )),
+                )
+                .child(
+                    text(&project.name)
+                        .font(theme::LABEL)
+                        .min_w(0.0)
+                        .grow(1.0)
+                        .truncate_middle(),
+                )
+                .child(caption(count.to_string()))
+                .on_press_tx(move |s: &mut AppState, tx| {
+                    s.click_destination(destination.clone(), tx)
+                }),
+        )
+}
+
+fn selection_fill(selected: bool) -> rune::Color {
+    if selected {
+        color(dark::surfaces::ELEVATED)
+    } else {
+        rune::Color::TRANSPARENT
+    }
+}
+
 fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
-    let id = session.id.clone();
-    let selected = s.selected.as_ref() == Some(&id);
-    let branch = session
-        .worktree
-        .as_ref()
-        .map(|worktree| worktree.branch_name.as_str())
-        .unwrap_or("");
+    let id = &session.id;
+    let destination = Destination::Session(id.clone());
+    let selected = if s.marks.is_empty() {
+        s.selected.as_ref() == Some(id)
+    } else {
+        s.marks.contains(&destination)
+    };
+    let agent = session.agent.display_name();
+    let context = session.worktree.as_ref().map_or_else(
+        || agent.to_owned(),
+        |worktree| format!("{agent} · {}", worktree.branch_name),
+    );
     col()
         .key(format!("session-row-{id}"))
         .label(&session.title)
         .role("button")
+        .checked(selected)
         .focusable(true)
+        .focus_border(color(dark::accent::OCEAN))
         .w_full()
-        .min_h(layout::sidebar::ROW_HEIGHT)
-        .padding(spacing::X_SMALL)
+        .h(layout::shell::NAVIGATOR_ROW_HEIGHT)
+        .px(spacing::MEDIUM)
+        .justify_center()
+        .gap(2.0)
         .radius(radii::SMALL)
-        .fill(if selected {
-            color(dark::surfaces::ELEVATED)
-        } else {
-            rune::Color::TRANSPARENT
-        })
+        .fill(selection_fill(selected))
         .hover_fill(color(dark::surfaces::ELEVATED))
         .child(
             row()
                 .center_y()
                 .gap(spacing::X_SMALL)
                 .w_full()
-                .child(logo(s, session.agent, theme::typography::label::SIZE))
-                .child(
-                    text(&session.title)
-                        .font(rune::TextStyle {
-                            weight: theme::typography::heading2::WEIGHT,
-                            ..theme::LABEL
-                        })
-                        .min_w(0.0)
-                        .grow(1.0)
-                        .truncate(),
-                )
-                .child(diff_badge(s.diff_stats.get(&id))),
+                .child(logo(s, session.agent, 13.0))
+                .child(caption(context).min_w(0.0).grow(1.0).truncate())
+                .child(caption(relative_activity(
+                    session.last_active_at_unix_ms,
+                    now_unix_ms(),
+                ))),
+        )
+        .child(
+            text(&session.title)
+                .font(rune::TextStyle {
+                    weight: 650.0,
+                    ..theme::LABEL
+                })
+                .w_full()
+                .truncate(),
         )
         .child(
             row()
                 .center_y()
-                .gap(spacing::X_SMALL)
-                .w_full()
+                .gap(spacing::SMALL)
                 .child(badge(session, true))
-                .child(
-                    caption(branch)
-                        .font(theme::MONO_CAPTION)
-                        .min_w(0.0)
-                        .grow(1.0)
-                        .truncate_middle(),
-                )
-                .child(
-                    caption(relative_activity(
-                        session.last_active_at_unix_ms,
-                        now_unix_ms(),
-                    ))
-                    .font(theme::MONO_CAPTION),
-                ),
+                .child(diff_badge(s.diff_stats.get(id))),
         )
-        .on_press(move |s: &mut AppState| s.select(id.clone()))
+        .on_press_tx(move |s: &mut AppState, tx| s.click_destination(destination.clone(), tx))
 }

@@ -1,0 +1,471 @@
+use super::*;
+use crate::ui::shell::ProjectTool;
+use rune::Tx;
+
+#[derive(Default)]
+pub(crate) struct PaletteState {
+    pub open: bool,
+    pub query: TextEdit,
+    pub selected_index: usize,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PaletteSection {
+    Navigation,
+    Projects,
+    Sessions,
+}
+
+impl PaletteSection {
+    fn title(self) -> &'static str {
+        match self {
+            Self::Navigation => "NAVIGATION",
+            Self::Projects => "PROJECTS",
+            Self::Sessions => "ACTIVE SESSIONS",
+        }
+    }
+}
+
+#[derive(Clone)]
+pub(crate) enum PaletteAction {
+    NewSession,
+    Navigate(Destination),
+    ToggleNavigator,
+    Travel(bool),
+    FocusTerminal,
+    ToggleChanges,
+    SelectSession(String),
+    Deferred,
+}
+
+pub(crate) struct PaletteItem {
+    pub key: String,
+    pub title: String,
+    pub subtitle: String,
+    pub icon: &'static str,
+    pub section: PaletteSection,
+    pub enabled: bool,
+    pub action: PaletteAction,
+}
+
+pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
+    let q = s.palette.query.text.trim().to_lowercase();
+    let matches_text = |a: &str, b: &str| {
+        q.is_empty() || a.to_lowercase().contains(&q) || b.to_lowercase().contains(&q)
+    };
+
+    let active_project_id = s.active_project().map(|project| project.id.clone());
+    let has_back = s.history_entry(false).is_some();
+    let has_forward = s.history_entry(true).is_some();
+    let has_session = s.selected.is_some();
+    let has_terminal = s.selected.is_some() && s.terminal.is_some();
+
+    let mut items = Vec::new();
+
+    let mut push_cmd = |key: &str,
+                        title: &str,
+                        subtitle: &str,
+                        icon: &'static str,
+                        enabled: bool,
+                        action: PaletteAction| {
+        if matches_text(title, subtitle) {
+            items.push(PaletteItem {
+                key: format!("palette-command-{key}"),
+                title: title.to_owned(),
+                subtitle: subtitle.to_owned(),
+                icon,
+                section: PaletteSection::Navigation,
+                enabled,
+                action,
+            });
+        }
+    };
+
+    push_cmd(
+        "new-session",
+        "New session",
+        "Launch an agent in a checkout or worktree",
+        "plus",
+        s.ready && !s.fixture && !s.busy,
+        PaletteAction::NewSession,
+    );
+    push_cmd(
+        "show-home",
+        "Go to Home",
+        "Attention, activity and projects",
+        "home",
+        true,
+        PaletteAction::Navigate(Destination::Home),
+    );
+    push_cmd(
+        "toggle-navigator",
+        if s.navigator_visible {
+            "Hide Navigator"
+        } else {
+            "Show Navigator"
+        },
+        "Toggle the left workspace sidebar",
+        "panel-left",
+        true,
+        PaletteAction::ToggleNavigator,
+    );
+    push_cmd(
+        "back",
+        "Back",
+        "Return to the previous workspace destination",
+        "chevron-left",
+        has_back,
+        PaletteAction::Travel(false),
+    );
+    push_cmd(
+        "forward",
+        "Forward",
+        "Move forward in workspace history",
+        "chevron-right",
+        has_forward,
+        PaletteAction::Travel(true),
+    );
+    push_cmd(
+        "open-terminal",
+        "Open Terminal",
+        "Focus the selected session's terminal",
+        "play",
+        has_terminal,
+        PaletteAction::FocusTerminal,
+    );
+    push_cmd(
+        "toggle-changes",
+        "Toggle Changes",
+        "Show or hide the session git sidebar",
+        "panel-right",
+        has_session,
+        PaletteAction::ToggleChanges,
+    );
+
+    for (key, title, subtitle, icon, tool) in [
+        (
+            "open-git",
+            "Open Git",
+            "Project-wide history, graph, and branches",
+            "git",
+            ProjectTool::Git,
+        ),
+        (
+            "open-issues",
+            "Open Issues",
+            "The project's GitHub issues",
+            "issues",
+            ProjectTool::Issues,
+        ),
+        (
+            "open-files",
+            "Open Files",
+            "Browse the project's root checkout",
+            "folder",
+            ProjectTool::Files,
+        ),
+        (
+            "open-skills",
+            "Open Skills",
+            "Agent skills available to this project",
+            "skills",
+            ProjectTool::Skills,
+        ),
+        (
+            "open-rules",
+            "Open Rules",
+            "Project instructions and rules",
+            "rules",
+            ProjectTool::Rules,
+        ),
+    ] {
+        let dest = active_project_id
+            .clone()
+            .map(|id| Destination::ProjectTool(id, tool))
+            .unwrap_or(Destination::Home);
+        push_cmd(
+            key,
+            title,
+            subtitle,
+            icon,
+            active_project_id.is_some(),
+            PaletteAction::Navigate(dest),
+        );
+    }
+
+    push_cmd(
+        "show-grid",
+        "Show session grid",
+        "Tile every live terminal (unavailable in this release)",
+        "grid",
+        false,
+        PaletteAction::Deferred,
+    );
+    push_cmd(
+        "show-board",
+        "Show Kanban board",
+        "Visualize sessions on a Kanban board (unavailable in this release)",
+        "board",
+        false,
+        PaletteAction::Deferred,
+    );
+    push_cmd(
+        "open-settings",
+        "Open Settings",
+        "Configure agents, sessions, and worktrees (unavailable in this release)",
+        "settings",
+        false,
+        PaletteAction::Deferred,
+    );
+
+    for project in &s.projects {
+        if matches_text(&project.name, &project.root_path) {
+            items.push(PaletteItem {
+                key: format!("palette-project-{}", project.id),
+                title: project.name.clone(),
+                subtitle: project.root_path.clone(),
+                icon: "folder",
+                section: PaletteSection::Projects,
+                enabled: true,
+                action: PaletteAction::Navigate(Destination::Project(project.id.clone())),
+            });
+        }
+    }
+
+    for session in &s.sessions {
+        let subtitle = if session.goal.trim().is_empty() {
+            session.agent.display_name().to_owned()
+        } else {
+            format!("{} · {}", session.agent.display_name(), session.goal)
+        };
+        if q.is_empty()
+            || session.title.to_lowercase().contains(&q)
+            || session.goal.to_lowercase().contains(&q)
+            || session.agent.display_name().to_lowercase().contains(&q)
+        {
+            items.push(PaletteItem {
+                key: format!("palette-session-{}", session.id),
+                title: session.title.clone(),
+                subtitle,
+                icon: "play",
+                section: PaletteSection::Sessions,
+                enabled: true,
+                action: PaletteAction::SelectSession(session.id.clone()),
+            });
+        }
+    }
+
+    items
+}
+
+pub(crate) fn clamp_selection(s: &mut AppState) {
+    let items = entries(s);
+    if items.is_empty() {
+        s.palette.selected_index = 0;
+        return;
+    }
+    if s.palette.selected_index < items.len() && items[s.palette.selected_index].enabled {
+        return;
+    }
+    s.palette.selected_index = items.iter().position(|item| item.enabled).unwrap_or(0);
+}
+
+pub(crate) fn move_selection(s: &mut AppState, delta: isize) {
+    clamp_selection(s);
+    let items = entries(s);
+    if items.is_empty() {
+        return;
+    }
+    let len = items.len() as isize;
+    let mut idx = s.palette.selected_index.min(items.len() - 1) as isize;
+    for _ in 0..items.len() {
+        idx = (idx + delta).clamp(0, len - 1);
+        if items[idx as usize].enabled {
+            s.palette.selected_index = idx as usize;
+            return;
+        }
+        if (delta < 0 && idx == 0) || (delta > 0 && idx == len - 1) {
+            break;
+        }
+    }
+}
+
+pub(crate) fn activate_selected(s: &mut AppState, tx: &mut Tx) -> bool {
+    clamp_selection(s);
+    let items = entries(s);
+    let Some(item) = items.get(s.palette.selected_index) else {
+        return false;
+    };
+    if !item.enabled {
+        return false;
+    }
+    execute(s, item.action.clone(), tx);
+    true
+}
+
+fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
+    match action {
+        PaletteAction::NewSession => {
+            s.open_create(tx);
+        }
+        PaletteAction::Navigate(destination) => {
+            s.dismiss_overlay(tx);
+            s.navigate(destination);
+        }
+        PaletteAction::ToggleNavigator => {
+            s.dismiss_overlay(tx);
+            s.navigator_visible = !s.navigator_visible;
+        }
+        PaletteAction::Travel(forward) => {
+            s.dismiss_overlay(tx);
+            if s.travel(forward) && s.terminal.is_some() {
+                tx.focus("session-terminal", true);
+            }
+        }
+        PaletteAction::FocusTerminal => {
+            s.dismiss_overlay(tx);
+            if s.terminal.is_some() {
+                tx.focus("session-terminal", true);
+            }
+        }
+        PaletteAction::ToggleChanges => {
+            s.dismiss_overlay(tx);
+            if s.selected.is_some() {
+                s.inspector_open = !s.inspector_open;
+                if s.inspector_open {
+                    s.refresh_diff();
+                }
+            }
+        }
+        PaletteAction::SelectSession(id) => {
+            let exists = s.sessions.iter().any(|session| session.id == id);
+            s.dismiss_overlay(tx);
+            if exists {
+                s.select(id);
+                if s.terminal.is_some() {
+                    tx.focus("session-terminal", true);
+                }
+            }
+        }
+        PaletteAction::Deferred => {}
+    }
+}
+
+pub(super) fn view(s: &AppState) -> El {
+    let items = entries(s);
+    let selected = if items
+        .get(s.palette.selected_index)
+        .is_some_and(|item| item.enabled)
+    {
+        s.palette.selected_index
+    } else {
+        items.iter().position(|item| item.enabled).unwrap_or(0)
+    };
+
+    let search_row = row()
+        .w_full()
+        .center_y()
+        .gap(spacing::SMALL)
+        .padding(spacing::MEDIUM)
+        .border_sides(
+            [0.0, 0.0, borders::HAIRLINE, 0.0],
+            color(dark::stroke::SUBTLE),
+        )
+        .child(icon(s, "search", layout::sidebar::ICON_SIZE))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .child(
+                    field(&s.palette.query, "palette-search", "Search commands and sessions")
+                        .single_line()
+                        .border(0.0, rune::Color::TRANSPARENT)
+                        .fill(rune::Color::TRANSPARENT)
+                        .on_edit(|s: &mut AppState| &mut s.palette.query),
+                ),
+        )
+        .child(
+            button("palette-dismiss", "esc")
+                .on_press_tx(AppState::dismiss_overlay),
+        );
+
+    let mut list = col()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .padding(spacing::SMALL)
+        .gap(spacing::X_SMALL)
+        .scroll(rune::ScrollSpec::default());
+
+    if items.is_empty() {
+        list = list.child(
+            col()
+                .key("palette-empty")
+                .w_full()
+                .center()
+                .padding(spacing::X_LARGE)
+                .child(caption("No matching commands, projects, or sessions.")),
+        );
+    } else {
+        let mut last_section: Option<PaletteSection> = None;
+        for (idx, item) in items.into_iter().enumerate() {
+            if last_section != Some(item.section) {
+                last_section = Some(item.section);
+                list = list.child(
+                    caption(item.section.title())
+                        .color(color(dark::text::SECONDARY))
+                        .px(spacing::SMALL)
+                        .pt(spacing::SMALL),
+                );
+            }
+            let is_selected = item.enabled && idx == selected;
+            let action = item.action;
+            let mut entry = button_content(item.key, &item.title)
+                .w_full()
+                .padding(spacing::SMALL)
+                .gap(spacing::SMALL)
+                .fill(if is_selected {
+                    color(dark::accent::OCEAN).alpha(0.22)
+                } else {
+                    rune::Color::TRANSPARENT
+                })
+                .border(
+                    borders::THIN,
+                    if is_selected {
+                        color(dark::accent::OCEAN).alpha(0.6)
+                    } else {
+                        rune::Color::TRANSPARENT
+                    },
+                )
+                .child(icon(s, item.icon, layout::sidebar::ICON_SIZE))
+                .child(
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(2.0)
+                        .child(text(item.title).truncate())
+                        .child(caption(item.subtitle).truncate()),
+                );
+            if item.enabled {
+                entry = entry.on_press_tx(move |s: &mut AppState, tx| {
+                    execute(s, action.clone(), tx);
+                });
+            } else {
+                entry = entry.disabled(true).focusable(false).opacity(0.45);
+            }
+            list = list.child(entry);
+        }
+    }
+
+    col()
+        .key("command-palette-modal")
+        .role("dialog")
+        .label("Command Palette")
+        .w(620.0)
+        .h(480.0)
+        .fill(color(dark::surfaces::ELEVATED))
+        .radius(radii::LARGE)
+        .border(borders::THIN, color(dark::stroke::SUBTLE))
+        .child(search_row)
+        .child(list)
+}

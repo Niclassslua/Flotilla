@@ -1,0 +1,1171 @@
+{
+  "elements" : [
+    {
+      "AXIdentifier" : "main-AppWindow-1",
+      "AXRole" : "AXWindow",
+      "AXTitle" : "Parity Git B",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXIdentifier" : "main-AppWindow-1, SidebarNavigationSplitView",
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Project tools",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        56,
+        820
+      ]
+    },
+    {
+      "AXDescription" : "Home",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Overview",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        60,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        112.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Issues",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Issues",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        156.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Files",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Files",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        200.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Skills",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Skills",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        244.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Rules",
+      "AXEnabled" : true,
+      "AXIdentifier" : "ProjectToolRail.Rules",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        4,
+        288.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription" : "Search",
+      "AXEnabled" : true,
+      "AXIdentifier" : "magnifyingglass",
+      "AXRole" : "AXImage",
+      "bounds" : [
+        75.5,
+        70,
+        10.5,
+        11
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.Search",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        93,
+        68,
+        249,
+        15
+      ]
+    },
+    {
+      "AXDescription" : "New Session",
+      "AXEnabled" : true,
+      "AXIdentifier" : "NewSessionButton",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        66.5,
+        766,
+        44,
+        44
+      ]
+    },
+    {
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXDescription" : "Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SidebarList",
+      "AXRole" : "AXOutline",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        0
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        70.5,
+        95,
+        287.5,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        95,
+        303.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow-Parity Git",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        72.5,
+        95,
+        271.5,
+        42
+      ]
+    },
+    {
+      "AXDescription" : "Collapse Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Sidebar.ProjectRow.CollapseToggle-Parity Git",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        83.25,
+        114.25,
+        8.5,
+        5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        132.5,
+        108,
+        59,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        327,
+        109.5,
+        7,
+        13
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        137,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        137,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git B",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git B",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        72.5,
+        138,
+        271.5,
+        62
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        103.5,
+        145,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        172,
+        145,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        180.5,
+        145,
+        58,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        311.5,
+        145,
+        20.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        84.5,
+        161,
+        71,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Working",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git B-Status",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        94.5,
+        180,
+        41,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "0 additions, 0 deletions",
+      "AXEnabled" : true,
+      "AXIdentifier" : "DiffStatBadge-Parity Git B",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        332,
+        186.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        201,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        201,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        84.5,
+        203,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        103.5,
+        209,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        172,
+        209,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        180.5,
+        209,
+        46.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        311.5,
+        209,
+        20.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        84.5,
+        225,
+        59,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Working",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git-Status",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        94.5,
+        244,
+        41,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "0 additions, 0 deletions",
+      "AXEnabled" : true,
+      "AXIdentifier" : "DiffStatBadge-Parity Git",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        332,
+        250.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole" : "AXRow",
+      "bounds" : [
+        56.5,
+        265,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXCell",
+      "bounds" : [
+        66.5,
+        265,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        84.5,
+        267,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        103.5,
+        273,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        316,
+        273,
+        16,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        84.5,
+        289,
+        59,
+        16
+      ]
+    },
+    {
+      "AXDescription" : "Working",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionRow-Parity Git-Status",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        94.5,
+        308,
+        41,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "3 additions, 2 deletions",
+      "AXEnabled" : true,
+      "AXIdentifier" : "DiffStatBadge-Parity Git",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        303,
+        308,
+        29,
+        13
+      ]
+    },
+    {
+      "AXIdentifier" : "ListColumn",
+      "AXRole" : "AXColumn",
+      "bounds" : [
+        66.5,
+        95,
+        283.5,
+        725
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        360,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXSplitGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        820
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        86
+      ]
+    },
+    {
+      "AXDescription" : "Working",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B-Status",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        372,
+        62,
+        18,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar.Handoff.Parity Git B",
+      "AXRole" : "AXMenuButton",
+      "AXTitle" : "Agent: Claude Code",
+      "bounds" : [
+        420,
+        61.5,
+        74.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar.Handoff.Parity Git B",
+      "AXRole" : "AXMenuButton",
+      "AXTitle" : "Agent: Claude Code",
+      "bounds" : [
+        500.5,
+        67,
+        7.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        520,
+        61.5,
+        54,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        578,
+        61.5,
+        4,
+        15
+      ]
+    },
+    {
+      "AXDescription" : "Parity Git B",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B-Title",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        586,
+        61.5,
+        65,
+        15
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B-Branch",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        657,
+        62.5,
+        92.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B-Worktree",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        756.5,
+        62.5,
+        150.5,
+        13
+      ]
+    },
+    {
+      "AXDescription" : "Session age",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar-Parity Git B-Age",
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1284,
+        62,
+        14,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Review changes",
+      "AXEnabled" : false,
+      "AXIdentifier" : "SessionBar.Review.Parity Git B",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1309,
+        58,
+        22,
+        22
+      ]
+    },
+    {
+      "AXDescription" : "Git sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "SessionBar.GitSidebarToggle",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1333,
+        58,
+        22,
+        22
+      ]
+    },
+    {
+      "AXIdentifier" : "TerminalView-Parity Git B",
+      "AXRole" : "AXUnknown",
+      "bounds" : [
+        360,
+        87,
+        1006,
+        733
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXScrollBar",
+      "bounds" : [
+        1348,
+        86,
+        19,
+        735
+      ]
+    },
+    {
+      "AXEnabled" : false,
+      "AXRole" : "AXSplitter",
+      "bounds" : [
+        1365.5,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        1366,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar",
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        1366,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1398,
+        63,
+        18.5,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1424.5,
+        64,
+        204,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Close Git sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Close",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1696,
+        67,
+        8.5,
+        8.5
+      ]
+    },
+    {
+      "AXDescription" : "Git sidebar tabs",
+      "AXEnabled" : true,
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        1366,
+        91,
+        360,
+        38
+      ]
+    },
+    {
+      "AXDescription" : "Changes",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Tab.Changes",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1366,
+        99,
+        90,
+        22.5
+      ]
+    },
+    {
+      "AXDescription" : "Branches",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Tab.Branches",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1456,
+        99.5,
+        90,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Log",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Tab.Log",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1546,
+        99.5,
+        90,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Checks",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Tab.Checks",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1636,
+        99.5,
+        90,
+        21
+      ]
+    },
+    {
+      "AXDescription" : "Comparison",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Changes.Mode",
+      "AXRole" : "AXRadioGroup",
+      "bounds" : [
+        1448,
+        142,
+        196,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Uncommitted",
+      "AXEnabled" : true,
+      "AXRole" : "AXRadioButton",
+      "bounds" : [
+        1448,
+        142,
+        98,
+        24
+      ]
+    },
+    {
+      "AXDescription" : "Vs main",
+      "AXEnabled" : true,
+      "AXRole" : "AXRadioButton",
+      "bounds" : [
+        1546,
+        142,
+        98,
+        24
+      ]
+    },
+    {
+      "AXIdentifier" : "GitSidebar.Changes.List",
+      "AXRole" : "AXScrollArea",
+      "bounds" : [
+        1366,
+        179,
+        360,
+        564
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXOpaqueProviderGroup",
+      "bounds" : [
+        1382,
+        189,
+        332,
+        18
+      ]
+    },
+    {
+      "AXDescription" : "Added, only-in-b.txt, 1 additions, 0 deletions",
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Changes.File-only-in-b.txt",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1382,
+        189,
+        332,
+        18
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXIdentifier" : "GitSidebar.Changes.CommitMessage",
+      "AXRole" : "AXTextField",
+      "bounds" : [
+        1378,
+        756,
+        336,
+        24
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXStaticText",
+      "bounds" : [
+        1378,
+        791,
+        55,
+        14
+      ]
+    },
+    {
+      "AXDescription" : "Commit",
+      "AXEnabled" : false,
+      "AXIdentifier" : "GitSidebar.Changes.Commit",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1653,
+        788,
+        61,
+        20
+      ]
+    },
+    {
+      "AXRole" : "AXToolbar",
+      "bounds" : [
+        0,
+        0,
+        1726,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Hide Sidebar",
+      "AXEnabled" : true,
+      "AXIdentifier" : "",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        312,
+        0,
+        44,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Flotilla",
+      "AXEnabled" : true,
+      "AXIdentifier" : "TopBar.Logo",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        364,
+        0,
+        90,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Back",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.Back",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        454,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Forward",
+      "AXEnabled" : false,
+      "AXIdentifier" : "Toolbar.Forward",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        494,
+        0,
+        37,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Keep Mac awake",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.KeepAwake",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1513,
+        0,
+        38,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Grid View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowGrid",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1559,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Column View",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.ShowBoard",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1595,
+        0,
+        41,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Command",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.CommandPalette",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1644,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription" : "Gear Shape",
+      "AXEnabled" : true,
+      "AXIdentifier" : "Toolbar.Settings",
+      "AXRole" : "AXButton",
+      "bounds" : [
+        1680,
+        0,
+        42,
+        52
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        18,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        64,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXRole" : "AXGroup",
+      "bounds" : [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled" : true,
+      "AXRole" : "AXButton",
+      "bounds" : [
+        41,
+        18,
+        16,
+        16
+      ]
+    }
+  ],
+  "focus" : {
+    "AXIdentifier" : "TerminalView-Parity Git B",
+    "AXRole" : "AXUnknown",
+    "bounds" : [
+      360,
+      87,
+      1006,
+      733
+    ]
+  },
+  "windowSize" : [
+    1726,
+    820
+  ]
+}

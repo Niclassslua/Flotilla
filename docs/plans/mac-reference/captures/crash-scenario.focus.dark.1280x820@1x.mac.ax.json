@@ -1,0 +1,2821 @@
+{
+  "elements": [
+    {
+      "AXIdentifier": "main-AppWindow-1",
+      "AXRole": "AXWindow",
+      "AXTitle": "Crashed: WebSocket handler",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXIdentifier": "main-AppWindow-1, SidebarNavigationSplitView",
+      "AXRole": "AXSplitGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        360,
+        820
+      ]
+    },
+    {
+      "AXDescription": "Project tools",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail",
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        56,
+        820
+      ]
+    },
+    {
+      "AXDescription": "Home",
+      "AXEnabled": true,
+      "AXIdentifier": "Sidebar.Overview",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        60,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Git",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail.Git",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        112.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Issues",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail.Issues",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        156.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Files",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail.Files",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        200.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Skills",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail.Skills",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        244.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Rules",
+      "AXEnabled": true,
+      "AXIdentifier": "ProjectToolRail.Rules",
+      "AXRole": "AXButton",
+      "bounds": [
+        4,
+        288.5,
+        48,
+        40
+      ]
+    },
+    {
+      "AXDescription": "Search",
+      "AXEnabled": true,
+      "AXIdentifier": "magnifyingglass",
+      "AXRole": "AXImage",
+      "bounds": [
+        75.5,
+        70,
+        10.5,
+        11
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "Sidebar.Search",
+      "AXRole": "AXTextField",
+      "bounds": [
+        93,
+        68,
+        249,
+        15
+      ]
+    },
+    {
+      "AXDescription": "New Session",
+      "AXEnabled": true,
+      "AXIdentifier": "NewSessionButton",
+      "AXRole": "AXButton",
+      "bounds": [
+        66.5,
+        766,
+        44,
+        44
+      ]
+    },
+    {
+      "AXRole": "AXScrollArea",
+      "bounds": [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXDescription": "Sidebar",
+      "AXEnabled": true,
+      "AXIdentifier": "SidebarList",
+      "AXRole": "AXOutline",
+      "bounds": [
+        56.5,
+        95,
+        303.5,
+        725
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        95,
+        303.5,
+        0
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        95,
+        283.5,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        70.5,
+        95,
+        287.5,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        95,
+        303.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        95,
+        283.5,
+        42
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "Sidebar.ProjectRow-Flotilla",
+      "AXRole": "AXGroup",
+      "bounds": [
+        72.5,
+        95,
+        271.5,
+        42
+      ]
+    },
+    {
+      "AXDescription": "Collapse Flotilla",
+      "AXEnabled": true,
+      "AXIdentifier": "Sidebar.ProjectRow.CollapseToggle-Flotilla",
+      "AXRole": "AXButton",
+      "bounds": [
+        83.25,
+        114.25,
+        8.5,
+        5
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        132.5,
+        108,
+        42.5,
+        16
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        321,
+        109.5,
+        13,
+        13
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        137,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        137,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: WebSocket handler",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: WebSocket handler",
+      "AXRole": "AXGroup",
+      "bounds": [
+        72.5,
+        138,
+        271.5,
+        62
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        145,
+        50.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        159,
+        145,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        167.5,
+        145,
+        92,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        145,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        161,
+        183.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: WebSocket handler-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        180,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: WebSocket handler",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        186.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        201,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        201,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: Concurrent data sync",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Concurrent data sync",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        203,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        209,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        172,
+        209,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        180.5,
+        209,
+        121,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        209,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        225,
+        196.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Concurrent data sync-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        244,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: Concurrent data sync",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        250.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        265,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        265,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: Memory pool management",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Memory pool management",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        267,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        273,
+        52.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        161,
+        273,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        169.5,
+        273,
+        90,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        273,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        289,
+        229,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Memory pool management-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        308,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: Memory pool management",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        314.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        329,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        329,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: Thread pool executor",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Thread pool executor",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        331,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        337,
+        54,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        162.5,
+        337,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        171,
+        337,
+        97.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        337,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        353,
+        195,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Thread pool executor-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        372,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: Thread pool executor",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        378.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        393,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        393,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: JSON parsing large payloads",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: JSON parsing large payloads",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        395,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        401,
+        50.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        159,
+        401,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        167.5,
+        401,
+        125,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        312,
+        401,
+        20,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        417,
+        243,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: JSON parsing large payloads-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        436,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: JSON parsing large payloads",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        442.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        457,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        457,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: Database connection pool",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Database connection pool",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        459,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        465,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        172,
+        465,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        180.5,
+        465,
+        76.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        312,
+        465,
+        20,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        481,
+        225,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Database connection pool-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        500,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: Database connection pool",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        506.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        521,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        521,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: Vector math library",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Vector math library",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        523,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        529,
+        52.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        161,
+        529,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        169.5,
+        529,
+        77.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        312,
+        529,
+        20,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        545,
+        182,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: Vector math library-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        564,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: Vector math library",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        570.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        585,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        585,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Crashed: LRU cache eviction",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: LRU cache eviction",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        587,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        593,
+        54,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        162.5,
+        593,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        171,
+        593,
+        86.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        312,
+        593,
+        20,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        609,
+        181,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Crashed: LRU cache eviction-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        628,
+        41.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Crashed: LRU cache eviction",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        634.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        649,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        649,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Session state machine",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Session state machine",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        651,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        657,
+        50.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        159,
+        657,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        167.5,
+        657,
+        110.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        657,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        673,
+        201.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Session state machine-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        692,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Session state machine",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        698.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        713,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        713,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Event queue system",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Event queue system",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        715,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        721,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        172,
+        721,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        180.5,
+        721,
+        101.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        721,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        737,
+        187,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Event queue system-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        756,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Event queue system",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        762.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        777,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        777,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Metric collection",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Metric collection",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        779,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        785,
+        52.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        161,
+        785,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        169.5,
+        785,
+        104,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        785,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        801,
+        165.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Metric collection-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        820,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Metric collection",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        826.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        841,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        841,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Tracing framework",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Tracing framework",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        843,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        849,
+        54,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        162.5,
+        849,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        171,
+        849,
+        101.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        849,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        865,
+        178.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Tracing framework-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        884,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Tracing framework",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        890.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        905,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        905,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Resource pooling",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Resource pooling",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        907,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        913,
+        50.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        159,
+        913,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        167.5,
+        913,
+        93.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        913,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        929,
+        169.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Resource pooling-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        948,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Resource pooling",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        954.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        969,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        969,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Batch processing",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Batch processing",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        971,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        977,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        172,
+        977,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        180.5,
+        977,
+        67,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        977,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        993,
+        169.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Batch processing-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1012,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Batch processing",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1018.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1033,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1033,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Circuit breaker pattern",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Circuit breaker pattern",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1035,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1041,
+        52.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        161,
+        1041,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        169.5,
+        1041,
+        124.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1041,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1057,
+        203.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Circuit breaker pattern-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1076,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Circuit breaker pattern",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1082.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1097,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1097,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Bulkhead isolation",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Bulkhead isolation",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1099,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1105,
+        54,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        162.5,
+        1105,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        171,
+        1105,
+        96.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1105,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1121,
+        176,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Bulkhead isolation-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1140,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Bulkhead isolation",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1146.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1161,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1161,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Deadline enforcement",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Deadline enforcement",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1163,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1169,
+        50.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        159,
+        1169,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        167.5,
+        1169,
+        98.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1169,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1185,
+        199,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Deadline enforcement-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1204,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Deadline enforcement",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1210.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1225,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1225,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Working: Graceful shutdown",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Graceful shutdown",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1227,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1233,
+        63.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        172,
+        1233,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        180.5,
+        1233,
+        120,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1233,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1249,
+        179.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Working",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Working: Graceful shutdown-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1268,
+        41,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Working: Graceful shutdown",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1274.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1289,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1289,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Review: Configuration hot reload",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Review: Configuration hot reload",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1291,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1297,
+        52.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        161,
+        1297,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        169.5,
+        1297,
+        91,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1297,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1313,
+        206.5,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Ready for Review",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Review: Configuration hot reload-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1332,
+        85.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Review: Configuration hot reload",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1338.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXRow",
+      "bounds": [
+        56.5,
+        1353,
+        303.5,
+        64
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXCell",
+      "bounds": [
+        66.5,
+        1353,
+        283.5,
+        64
+      ]
+    },
+    {
+      "AXDescription": "Review: Blue-green deployment",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Review: Blue-green deployment",
+      "AXRole": "AXGroup",
+      "bounds": [
+        84.5,
+        1355,
+        247.5,
+        60
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        103.5,
+        1361,
+        54,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        162.5,
+        1361,
+        3.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        171,
+        1361,
+        93.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        319,
+        1361,
+        13,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        84.5,
+        1377,
+        201,
+        16
+      ]
+    },
+    {
+      "AXDescription": "Ready for Review",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionRow-Review: Blue-green deployment-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        94.5,
+        1396,
+        85.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "DiffStatBadge-Review: Blue-green deployment",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        332,
+        1402.5,
+        0,
+        0
+      ]
+    },
+    {
+      "AXIdentifier": "ListColumn",
+      "AXRole": "AXColumn",
+      "bounds": [
+        66.5,
+        95,
+        283.5,
+        1332
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXScrollBar",
+      "bounds": [
+        342,
+        94,
+        19,
+        727
+      ]
+    },
+    {
+      "AXRole": "AXValueIndicator",
+      "bounds": [
+        351,
+        98,
+        6,
+        391
+      ]
+    },
+    {
+      "AXRole": "AXButton",
+      "bounds": [
+        343,
+        95,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXButton",
+      "bounds": [
+        343,
+        95,
+        0,
+        0
+      ]
+    },
+    {
+      "AXRole": "AXButton",
+      "bounds": [
+        351,
+        489.5,
+        6,
+        327.5
+      ]
+    },
+    {
+      "AXRole": "AXButton",
+      "bounds": [
+        351,
+        98,
+        6,
+        0
+      ]
+    },
+    {
+      "AXEnabled": false,
+      "AXRole": "AXSplitter",
+      "bounds": [
+        360,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXRole": "AXSplitGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        820
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler",
+      "AXRole": "AXGroup",
+      "bounds": [
+        0,
+        0,
+        1280,
+        86
+      ]
+    },
+    {
+      "AXDescription": "Crashed",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler-Status",
+      "AXRole": "AXUnknown",
+      "bounds": [
+        372,
+        62,
+        18,
+        14
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar.Handoff.Crashed: WebSocket handler",
+      "AXRole": "AXMenuButton",
+      "AXTitle": "Agent: Codex CLI",
+      "bounds": [
+        420,
+        61.5,
+        59.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar.Handoff.Crashed: WebSocket handler",
+      "AXRole": "AXMenuButton",
+      "AXTitle": "Agent: Codex CLI",
+      "bounds": [
+        485.5,
+        67,
+        7.5,
+        4.5
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        505,
+        61.5,
+        38.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        547.5,
+        61.5,
+        4,
+        15
+      ]
+    },
+    {
+      "AXDescription": "Crashed: WebSocket handler",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler-Title",
+      "AXRole": "AXButton",
+      "bounds": [
+        555.5,
+        61.5,
+        168.5,
+        15
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler-Branch",
+      "AXRole": "AXStaticText",
+      "bounds": [
+        730,
+        62.5,
+        123.5,
+        13
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler-Worktree",
+      "AXRole": "AXStaticText",
+      "bounds": [
+        860.5,
+        62.5,
+        243.5,
+        13
+      ]
+    },
+    {
+      "AXDescription": "Session age",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar-Crashed: WebSocket handler-Age",
+      "AXRole": "AXStaticText",
+      "bounds": [
+        1150.5,
+        62,
+        61.5,
+        14
+      ]
+    },
+    {
+      "AXDescription": "Review changes",
+      "AXEnabled": false,
+      "AXIdentifier": "SessionBar.Review.Crashed: WebSocket handler",
+      "AXRole": "AXButton",
+      "bounds": [
+        1223,
+        58,
+        22,
+        22
+      ]
+    },
+    {
+      "AXDescription": "Git sidebar",
+      "AXEnabled": true,
+      "AXIdentifier": "SessionBar.GitSidebarToggle",
+      "AXRole": "AXButton",
+      "bounds": [
+        1247,
+        58,
+        22,
+        22
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXIdentifier": "TerminalPlaceholder",
+      "AXRole": "AXStaticText",
+      "bounds": [
+        745,
+        441.2100830078125,
+        150,
+        26
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXStaticText",
+      "bounds": [
+        640.5,
+        475.2100830078125,
+        359,
+        34
+      ]
+    },
+    {
+      "AXDescription": "Open Settings",
+      "AXEnabled": true,
+      "AXIdentifier": "TerminalPlaceholder.OpenSettings",
+      "AXRole": "AXButton",
+      "bounds": [
+        675,
+        533.5,
+        138.5,
+        28
+      ]
+    },
+    {
+      "AXDescription": "Restart Session",
+      "AXEnabled": true,
+      "AXIdentifier": "Restart Session",
+      "AXRole": "AXButton",
+      "bounds": [
+        821.5,
+        533,
+        144,
+        29
+      ]
+    },
+    {
+      "AXEnabled": false,
+      "AXRole": "AXSplitter",
+      "bounds": [
+        1280,
+        52,
+        0.5,
+        768
+      ]
+    },
+    {
+      "AXRole": "AXToolbar",
+      "bounds": [
+        0,
+        0,
+        1280,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Hide Sidebar",
+      "AXEnabled": true,
+      "AXIdentifier": "",
+      "AXRole": "AXButton",
+      "bounds": [
+        316,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Flotilla",
+      "AXEnabled": true,
+      "AXIdentifier": "TopBar.Logo",
+      "AXRole": "AXButton",
+      "bounds": [
+        364,
+        0,
+        90,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Back",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.Back",
+      "AXRole": "AXButton",
+      "bounds": [
+        454,
+        0,
+        40,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Forward",
+      "AXEnabled": false,
+      "AXIdentifier": "Toolbar.Forward",
+      "AXRole": "AXButton",
+      "bounds": [
+        494,
+        0,
+        37,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Keep Mac awake",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.KeepAwake",
+      "AXRole": "AXButton",
+      "bounds": [
+        1067,
+        0,
+        38,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Grid View",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.ShowGrid",
+      "AXRole": "AXButton",
+      "bounds": [
+        1113,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Column View",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.ShowBoard",
+      "AXRole": "AXButton",
+      "bounds": [
+        1149,
+        0,
+        41,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Command",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.CommandPalette",
+      "AXRole": "AXButton",
+      "bounds": [
+        1198,
+        0,
+        36,
+        52
+      ]
+    },
+    {
+      "AXDescription": "Gear Shape",
+      "AXEnabled": true,
+      "AXIdentifier": "Toolbar.Settings",
+      "AXRole": "AXButton",
+      "bounds": [
+        1234,
+        0,
+        42,
+        52
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXButton",
+      "AXSubrole": "AXCloseButton",
+      "bounds": [
+        18,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXButton",
+      "AXSubrole": "AXFullScreenButton",
+      "bounds": [
+        64,
+        18,
+        16,
+        16
+      ]
+    },
+    {
+      "AXRole": "AXGroup",
+      "bounds": [
+        65,
+        19,
+        14,
+        14
+      ]
+    },
+    {
+      "AXEnabled": true,
+      "AXRole": "AXButton",
+      "AXSubrole": "AXMinimizeButton",
+      "bounds": [
+        41,
+        18,
+        16,
+        16
+      ]
+    }
+  ],
+  "focus": {
+    "AXIdentifier": "main-AppWindow-1",
+    "AXRole": "AXWindow",
+    "AXTitle": "Crashed: WebSocket handler",
+    "bounds": [
+      0,
+      0,
+      1280,
+      820
+    ]
+  },
+  "windowSize": [
+    1280,
+    820
+  ]
+}
