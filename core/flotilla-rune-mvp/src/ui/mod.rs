@@ -1,0 +1,345 @@
+mod create;
+pub(crate) mod inspector;
+mod session;
+mod sidebar;
+
+use crate::{AppState, Confirmation, Request};
+use flotilla_core::{
+    domain::{AgentKind, SessionStatus},
+    git::GitDiffStat,
+    present::status::{present_status, StatusColor},
+    store::CoreSessionRecord,
+};
+use flotilla_rune_mvp::theme::{self, borders, color, colors::dark, layout, radii, spacing};
+use rune::{col, el, row, text_input, Cx, El, Image, ImageCache, TextEdit, Waker};
+use std::collections::HashMap;
+
+pub(crate) struct Assets {
+    logos: HashMap<AgentKind, Image>,
+    icons: HashMap<&'static str, Image>,
+}
+impl Assets {
+    pub fn new(waker: Waker) -> Self {
+        let cache = ImageCache::new(waker);
+        let logos = [
+            (
+                AgentKind::ClaudeCode,
+                include_bytes!("../../assets/Claude.png").as_slice(),
+            ),
+            (
+                AgentKind::CodexCli,
+                include_bytes!("../../assets/Codex.png").as_slice(),
+            ),
+            (
+                AgentKind::OpenCode,
+                include_bytes!("../../assets/OpenCode.png").as_slice(),
+            ),
+            (
+                AgentKind::Antigravity,
+                include_bytes!("../../assets/Antigravity.png").as_slice(),
+            ),
+            (
+                AgentKind::CursorAgent,
+                include_bytes!("../../assets/Cursor.png").as_slice(),
+            ),
+        ]
+        .into_iter()
+        .map(|(agent, bytes)| (agent, cache.load(bytes)))
+        .collect();
+        macro_rules! icon {
+            ($name:literal) => {
+                (
+                    $name,
+                    include_bytes!(concat!("../../assets/lucide/", $name, ".svg")).as_slice(),
+                )
+            };
+        }
+        let icons = [
+            icon!("arrow-up"),
+            icon!("x"),
+            icon!("check"),
+            icon!("chevron-right"),
+            icon!("chevron-down"),
+            icon!("play"),
+            icon!("square"),
+            icon!("trash-2"),
+            icon!("settings"),
+            icon!("search"),
+            icon!("plus"),
+            icon!("folder"),
+            icon!("panel-right"),
+            icon!("rotate-ccw"),
+            icon!("plug"),
+        ]
+        .into_iter()
+        .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
+        .collect();
+        Self { logos, icons }
+    }
+}
+
+fn graphic(image: Option<&Image>, size: f32) -> El {
+    let shape = el().w(size).h(size);
+    image.map_or_else(
+        || el().w(size).h(size),
+        |image| shape.pixels(image.pixels()),
+    )
+}
+
+fn logo(s: &AppState, agent: AgentKind, size: f32) -> El {
+    graphic(
+        s.assets
+            .as_ref()
+            .and_then(|assets| assets.logos.get(&agent)),
+        size,
+    )
+}
+
+fn icon(s: &AppState, name: &str, size: f32) -> El {
+    graphic(
+        s.assets.as_ref().and_then(|assets| assets.icons.get(name)),
+        size,
+    )
+    .pixels_tint(color(dark::text::SECONDARY))
+}
+
+fn text(value: impl Into<String>) -> El {
+    rune::text(value)
+        .font(theme::BODY)
+        .color(color(dark::text::PRIMARY))
+}
+
+fn caption(value: impl Into<String>) -> El {
+    text(value)
+        .font(theme::CAPTION)
+        .color(color(dark::text::SECONDARY))
+}
+
+fn button(key: impl Into<String>, label: &str) -> El {
+    button_content(key, label).child(caption(label))
+}
+
+fn button_content(key: impl Into<String>, label: &str) -> El {
+    row()
+        .key(key)
+        .label(label)
+        .role("button")
+        .focusable(true)
+        .center_y()
+        .gap(spacing::X_SMALL)
+        .padding(spacing::X_SMALL)
+        .radius(radii::SMALL)
+        .fill(color(dark::surfaces::ELEVATED))
+        .hover_fill(color(dark::stroke::SUBTLE))
+        .focus_border(color(dark::accent::OCEAN))
+}
+
+fn icon_button(s: &AppState, key: &str, label: &str, name: &str) -> El {
+    button_content(key, label)
+        .child(icon(s, name, layout::sidebar::ICON_SIZE))
+        .child(caption(label))
+}
+
+fn field(edit: &TextEdit, key: &'static str, label: &'static str) -> El {
+    text_input(edit, theme::BODY)
+        .key(key)
+        .label(label)
+        .w_full()
+        .padding(spacing::SMALL)
+        .fill(color(dark::surfaces::PANEL))
+        .radius(radii::SMALL)
+        .border(borders::THIN, color(dark::stroke::SUBTLE))
+        .color(color(dark::text::PRIMARY))
+        .placeholder(label, color(dark::text::SECONDARY))
+}
+
+fn badge(session: &CoreSessionRecord, compact: bool) -> El {
+    let status = present_status(session.status, session.waiting_reason);
+    let ink = color(match status.color {
+        StatusColor::Working => dark::status::WORKING,
+        StatusColor::Waiting => dark::status::WAITING,
+        StatusColor::Review => dark::status::REVIEW,
+        StatusColor::Crashed => dark::status::CRASHED,
+        StatusColor::Unstarted => dark::status::UNSTARTED,
+    });
+    let dot = layout::badge::STATUS_DOT_SIZE;
+    let mut indicator = el().w(dot).h(dot).radius(dot / 2.0).fill(ink);
+    if session.status == Some(SessionStatus::Working) {
+        indicator = indicator.looping(rune::LoopSpec::opacity(
+            f64::from(theme::motion::pulse::DURATION),
+            0.0,
+            0.5,
+            1.0,
+        ));
+    }
+    let mut badge = row()
+        .center_y()
+        .gap(spacing::X_SMALL)
+        .child(indicator)
+        .child(caption(status.label).color(ink));
+    if !compact {
+        badge = badge
+            .h(layout::badge::BADGE_HEIGHT)
+            .padding(layout::badge::BADGE_PADDING)
+            .radius(layout::badge::BADGE_HEIGHT / 2.0)
+            .fill(ink.alpha(0.18));
+    }
+    badge
+}
+
+fn diff_badge(stat: Option<&GitDiffStat>) -> El {
+    let mut badge = row().center_y().gap(spacing::X_SMALL);
+    if let Some(stat) = stat {
+        if stat.additions > 0 {
+            badge = badge.child(
+                caption(format!("+{}", stat.additions))
+                    .font(theme::MONO_CAPTION)
+                    .color(color(dark::diff::ADDED)),
+            );
+        }
+        if stat.deletions > 0 {
+            badge = badge.child(
+                caption(format!("−{}", stat.deletions))
+                    .font(theme::MONO_CAPTION)
+                    .color(color(dark::diff::REMOVED)),
+            );
+        }
+    }
+    badge
+}
+
+pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
+    let mut root = col()
+        .w_full()
+        .h_full()
+        .fill(color(dark::surfaces::CANVAS))
+        .on_paste(|s: &mut AppState, text: &str, tx| {
+            if !s.creating && s.confirmation.is_none() && tx.focused() == Some("session-terminal") {
+                if let Some((_, terminal)) = &s.terminal {
+                    terminal.paste(text);
+                }
+            }
+        });
+    let mut panes = row()
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .child(sidebar::view(s))
+        .child(session::view(s));
+    if s.inspector_open && s.selected.is_some() {
+        panes = panes.child(inspector::view(s));
+    }
+    root = root.child(panes);
+    if let Some(message) = &s.message {
+        if !s.creating {
+            root = root.child(
+                caption(message)
+                    .padding(spacing::SMALL)
+                    .fill(color(dark::surfaces::PANEL)),
+            );
+        }
+    }
+    if s.creating || s.confirmation.is_some() {
+        let modal = if s.creating {
+            create::view(s)
+        } else {
+            confirmation(s).role("dialog")
+        };
+        let modal = modal.modal(false, |s: &mut AppState| {
+            if !s.busy {
+                s.creating = false;
+                s.picker = None;
+                s.confirmation = None;
+            }
+        });
+        root = root.child(
+            col()
+                .key("modal-backdrop")
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .fill(color(dark::surfaces::CANVAS).alpha(0.72))
+                .center()
+                .on_press(|_: &mut AppState| {})
+                .child(modal),
+        );
+    }
+    root
+}
+
+fn confirmation(s: &AppState) -> El {
+    let cancel = |key| button(key, "Cancel").on_press(|s: &mut AppState| s.confirmation = None);
+    let panel = col()
+        .w(layout::modal::WIDTH)
+        .padding(spacing::X_LARGE)
+        .gap(spacing::MEDIUM)
+        .fill(color(dark::surfaces::ELEVATED))
+        .radius(radii::LARGE)
+        .border(borders::THIN, color(dark::stroke::SUBTLE));
+    match s.confirmation.as_ref().unwrap() {
+        Confirmation::RestartFresh(id) => {
+            let id = id.clone();
+            panel
+                .key("restart-fresh-confirmation")
+                .child(text("Start a fresh conversation? The running agent will stop.").wrap())
+                .child(
+                    row()
+                        .gap(spacing::SMALL)
+                        .justify_end()
+                        .child(cancel("cancel-restart-fresh-session"))
+                        .child(
+                            button("confirm-restart-fresh-session", "Restart Fresh").on_press(
+                                move |s: &mut AppState| {
+                                    s.confirmation = None;
+                                    s.request(Request::Restart {
+                                        id: id.clone(),
+                                        fresh: true,
+                                    });
+                                },
+                            ),
+                        ),
+                )
+        }
+        Confirmation::Delete(id) => {
+            let has_worktree = s
+                .sessions
+                .iter()
+                .any(|session| &session.id == id && session.worktree.is_some());
+            let action = |key, label, remove_worktree, delete_branch| {
+                let id = id.clone();
+                button(key, label).on_press(move |s: &mut AppState| {
+                    s.confirmation = None;
+                    s.request(Request::Delete {
+                        id: id.clone(),
+                        remove_worktree,
+                        delete_branch,
+                    });
+                })
+            };
+            let mut buttons = col().gap(spacing::SMALL).child(action(
+                "confirm-delete-session",
+                "Delete session, keep files",
+                false,
+                false,
+            ));
+            if has_worktree {
+                buttons = buttons
+                    .child(action(
+                        "confirm-delete-worktree",
+                        "Delete session and worktree",
+                        true,
+                        false,
+                    ))
+                    .child(action(
+                        "confirm-delete-branch",
+                        "Delete session, worktree and branch",
+                        true,
+                        true,
+                    ));
+            }
+            panel
+                .key("delete-confirmation")
+                .child(text("Delete this session? Its agent will stop."))
+                .child(buttons)
+                .child(cancel("cancel-delete-session"))
+        }
+    }
+}

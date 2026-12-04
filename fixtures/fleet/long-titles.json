@@ -1,0 +1,21 @@
+{
+  "projects": [
+    {
+      "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "name": "The Flotilla dashboard migration and developer experience project"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655450001",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Investigate the long-running dashboard migration and preserve all existing project and worktree settings",
+      "goal": "Modernize dashboard layout with new grid system",
+      "status": "working",
+      "status_changed_at": "2026-11-29T14:30:00Z",
+      "last_active_at": "2026-12-01T11:45:23Z",
+      "branch_name": "feature/restore-all-existing-dashboard-migration-worktree-settings",
+      "agent": "codexCLI"
+    }
+  ]
+}

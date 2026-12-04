@@ -367,6 +367,7 @@
 		74073C2BA9F91E9FEEA0A7FF /* ProjectIconCropperView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC55C9505CC7846985EAE5EB /* ProjectIconCropperView.swift */; };
 		74394149F4CEEEAE7AEE61C0 /* FileNode.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96BD8D2E6B333FCDD8A3BE44 /* FileNode.swift */; };
 		74A4C4CD9E10C1EE014032C2 /* ProjectGraphViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84D2980A6103699B3347694B /* ProjectGraphViewModel.swift */; };
+		750FECEF11643D332EE77B6D /* fleet in Resources */ = {isa = PBXBuildFile; fileRef = 42D78BA2CA082FE631DE1751 /* fleet */; };
 		752963A6D81B4927D55B2EDE /* prettier.svg in Resources */ = {isa = PBXBuildFile; fileRef = 8D44993C17D8BB530AB04C2F /* prettier.svg */; };
 		754DA6BE9DCF80EFF83C73E3 /* kotlin.svg in Resources */ = {isa = PBXBuildFile; fileRef = A632307236D4D1877F74269E /* kotlin.svg */; };
 		756D72E84D8CC091CBAAE0E0 /* lua.svg in Resources */ = {isa = PBXBuildFile; fileRef = 13A5B80F477AE3E0441F3591 /* lua.svg */; };
@@ -472,6 +473,7 @@
 		96BDF94D359B13DF6722F49F /* HomeWidgetEditor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 848ECD1AF91CB3929D8EB644 /* HomeWidgetEditor.swift */; };
 		96BE1000E5DDE993140FA686 /* MaterialFileIcon.swift in Sources */ = {isa = PBXBuildFile; fileRef = 26D1F33C25387BC4967D4692 /* MaterialFileIcon.swift */; };
 		96D940C0980C0688D906957A /* AgentConversationOwnership.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC9E53144F55E554FC3CD0B5 /* AgentConversationOwnership.swift */; };
+		97B5BFF0718502846D6B53F6 /* fleet in Resources */ = {isa = PBXBuildFile; fileRef = 42D78BA2CA082FE631DE1751 /* fleet */; };
 		97D46AF9786902D2F96184CB /* ReviewCommentViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = AC6EB5241A5106A53B87C847 /* ReviewCommentViews.swift */; };
 		98A2E8E182BC535DDFCC5577 /* ModelPickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3802ED76F644B170E26A3B8C /* ModelPickerView.swift */; };
 		98B4342FFAD05F5A43DC6FFD /* HomeWidgetGridLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9349C0F0D92D076892BA5524 /* HomeWidgetGridLayout.swift */; };
@@ -994,6 +996,7 @@
 		426159ED897D3ACC72D28DB4 /* RemoteCompanionDataSource.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RemoteCompanionDataSource.swift; sourceTree = "<group>"; };
 		4266073923907BC35B59B087 /* RuntimeCharacterizationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeCharacterizationTests.swift; sourceTree = "<group>"; };
 		42756427D20950ACD66FA2F3 /* ProjectIssuesViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProjectIssuesViewModel.swift; sourceTree = "<group>"; };
+		42D78BA2CA082FE631DE1751 /* fleet */ = {isa = PBXFileReference; lastKnownFileType = folder; name = fleet; path = fixtures/fleet; sourceTree = SOURCE_ROOT; };
 		432F0F0C96BAE89BBBB0521B /* AppStoreLifecycleTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStoreLifecycleTests.swift; sourceTree = "<group>"; };
 		433D3BE507D2D44750EAEDF9 /* KanbanViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KanbanViews.swift; sourceTree = "<group>"; };
 		436A09BE5F1F4456C824B2AF /* react.svg */ = {isa = PBXFileReference; path = react.svg; sourceTree = "<group>"; };
@@ -2136,6 +2139,14 @@
 			name = Products;
 			sourceTree = "<group>";
 		};
+		D3E89CFB6C8246C3AA0A40C1 /* fixtures */ = {
+			isa = PBXGroup;
+			children = (
+				42D78BA2CA082FE631DE1751 /* fleet */,
+			);
+			path = fixtures;
+			sourceTree = "<group>";
+		};
 		DAAF83817288B377442CECB3 /* FlotillaUnitTests */ = {
 			isa = PBXGroup;
 			children = (
@@ -2285,6 +2296,7 @@
 				C5EB5FF1FDC1128604459E68 /* Flotilla.icon */,
 				D368F506E5EADBD06AFBA4D7 /* FlotillaEphemeral.icon */,
 				25DB608F53877DB266754BD8 /* Config */,
+				D3E89CFB6C8246C3AA0A40C1 /* fixtures */,
 				3B58405213944059CAA749AF /* Flotilla */,
 				48DE65187C796A26FEC980F3 /* FlotillaCompanion */,
 				AE6E6CABDD9D0CF5D6D4FDA0 /* FlotillaCompanionTests */,
@@ -2624,6 +2636,7 @@
 				FD6E434C8B3BBA0EED995AB0 /* document.svg in Resources */,
 				127DF1A45A632BB63C972282 /* editorconfig.svg in Resources */,
 				E9DA9E3C5164C4CEBDE49C02 /* eslint.svg in Resources */,
+				750FECEF11643D332EE77B6D /* fleet in Resources */,
 				E3B8A258EA265F92A29E1FF8 /* folder-attachment.svg in Resources */,
 				AFBDADCB16ECF6AB7E11DE47 /* folder-base.svg in Resources */,
 				D0E2D0BC65F85CBD34E69797 /* folder-components.svg in Resources */,
@@ -2734,6 +2747,7 @@
 				F52B65BD6B986A45FC8F9BCB /* document.svg in Resources */,
 				26C9443F497D028B63AE4496 /* editorconfig.svg in Resources */,
 				BA5335B4AF4C8FBE81120B12 /* eslint.svg in Resources */,
+				97B5BFF0718502846D6B53F6 /* fleet in Resources */,
 				7DA1A6697661DB619CAACD09 /* folder-attachment.svg in Resources */,
 				AB2753BE41FA3C239D8EC7F5 /* folder-base.svg in Resources */,
 				8697AF15D47A068A4E78F516 /* folder-components.svg in Resources */,

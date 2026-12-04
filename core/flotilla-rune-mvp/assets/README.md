@@ -1,0 +1,3 @@
+Inter and JetBrains Mono are bundled from Google Fonts under their accompanying SIL Open Font Licenses. Lucide SVGs are from Lucide 0.468.0 and use the license in `lucide/LICENSE`.
+
+The provider PNGs come from `Packages/DesignSystem/Sources/DesignSystem/Resources/ProviderLogos.xcassets`. Codex uses the original PNG. The PDF assets were rasterized to transparent PNGs with ImageMagick at 300 dpi and resized to fit 96×96.

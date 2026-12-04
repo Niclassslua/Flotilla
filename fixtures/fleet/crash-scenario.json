@@ -1,0 +1,230 @@
+{
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470001",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: WebSocket handler",
+      "goal": "Real-time WebSocket connection management",
+      "status": "crashed",
+      "status_changed_at": "2026-11-28T10:15:00Z",
+      "last_active_at": "2026-11-28T10:17:45Z",
+      "branch_name": "feature/websocket",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470002",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: Concurrent data sync",
+      "goal": "Handle simultaneous updates from multiple sources",
+      "status": "crashed",
+      "status_changed_at": "2026-11-27T14:30:00Z",
+      "last_active_at": "2026-11-27T14:32:12Z",
+      "branch_name": "feature/concurrent-sync",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470003",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: Memory pool management",
+      "goal": "Optimize memory allocation in loops",
+      "status": "crashed",
+      "status_changed_at": "2026-11-26T09:45:00Z",
+      "last_active_at": "2026-11-26T09:48:33Z",
+      "branch_name": "perf/memory-pool",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470004",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: Thread pool executor",
+      "goal": "Build custom thread pool for async tasks",
+      "status": "crashed",
+      "status_changed_at": "2026-11-25T16:20:00Z",
+      "last_active_at": "2026-11-25T16:22:50Z",
+      "branch_name": "feature/thread-pool",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470005",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: JSON parsing large payloads",
+      "goal": "Streaming JSON parser for big datasets",
+      "status": "crashed",
+      "status_changed_at": "2026-11-24T11:00:00Z",
+      "last_active_at": "2026-11-24T11:03:15Z",
+      "branch_name": "feature/streaming-parser",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470006",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: Database connection pool",
+      "goal": "Manage reusable database connections",
+      "status": "crashed",
+      "status_changed_at": "2026-11-23T13:30:00Z",
+      "last_active_at": "2026-11-23T13:33:22Z",
+      "branch_name": "infra/conn-pool",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470007",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: Vector math library",
+      "goal": "SIMD-optimized matrix operations",
+      "status": "crashed",
+      "status_changed_at": "2026-11-22T08:45:00Z",
+      "last_active_at": "2026-11-22T08:47:08Z",
+      "branch_name": "perf/simd-math",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470008",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Crashed: LRU cache eviction",
+      "goal": "Smart cache eviction policy implementation",
+      "status": "crashed",
+      "status_changed_at": "2026-11-21T15:15:00Z",
+      "last_active_at": "2026-11-21T15:18:40Z",
+      "branch_name": "feature/lru-cache",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470009",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Session state machine",
+      "goal": "Define explicit session lifecycle states",
+      "status": "working",
+      "status_changed_at": "2026-11-29T14:30:00Z",
+      "last_active_at": "2026-12-01T11:45:23Z",
+      "branch_name": "feature/state-machine",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470010",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Event queue system",
+      "goal": "Build ordered event processing queue",
+      "status": "working",
+      "status_changed_at": "2026-11-28T09:15:00Z",
+      "last_active_at": "2026-12-01T12:20:45Z",
+      "branch_name": "feature/event-queue",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470011",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Metric collection",
+      "goal": "Instrument code for performance tracking",
+      "status": "working",
+      "status_changed_at": "2026-11-30T16:45:00Z",
+      "last_active_at": "2026-12-01T10:30:12Z",
+      "branch_name": "observability/metrics",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470012",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Tracing framework",
+      "goal": "Setup distributed tracing for requests",
+      "status": "working",
+      "status_changed_at": "2026-11-27T11:20:00Z",
+      "last_active_at": "2026-12-01T13:15:30Z",
+      "branch_name": "observability/tracing",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470013",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Resource pooling",
+      "goal": "Reuse expensive resources efficiently",
+      "status": "working",
+      "status_changed_at": "2026-11-29T08:00:00Z",
+      "last_active_at": "2026-12-01T12:50:18Z",
+      "branch_name": "perf/resource-pool",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470014",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Batch processing",
+      "goal": "Batch operations for throughput optimization",
+      "status": "working",
+      "status_changed_at": "2026-11-26T13:30:00Z",
+      "last_active_at": "2026-12-01T09:40:22Z",
+      "branch_name": "perf/batching",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470015",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Circuit breaker pattern",
+      "goal": "Fault-tolerant service calls with fallback",
+      "status": "working",
+      "status_changed_at": "2026-11-30T10:15:00Z",
+      "last_active_at": "2026-12-01T14:05:40Z",
+      "branch_name": "resilience/circuit-breaker",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470016",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Bulkhead isolation",
+      "goal": "Isolate failure domains in concurrent tasks",
+      "status": "working",
+      "status_changed_at": "2026-11-28T15:45:00Z",
+      "last_active_at": "2026-12-01T11:20:15Z",
+      "branch_name": "resilience/bulkhead",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470017",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Deadline enforcement",
+      "goal": "Enforce operation timeouts consistently",
+      "status": "working",
+      "status_changed_at": "2026-11-29T12:00:00Z",
+      "last_active_at": "2026-12-01T13:35:50Z",
+      "branch_name": "resilience/deadlines",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470018",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Graceful shutdown",
+      "goal": "Clean shutdown with connection draining",
+      "status": "working",
+      "status_changed_at": "2026-11-27T09:30:00Z",
+      "last_active_at": "2026-12-01T12:25:08Z",
+      "branch_name": "infra/graceful-shutdown",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470019",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Configuration hot reload",
+      "goal": "Update config without server restart",
+      "status": "review",
+      "status_changed_at": "2026-11-23T11:15:00Z",
+      "last_active_at": "2026-11-27T16:50:00Z",
+      "branch_name": "feature/hot-reload",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655470020",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Blue-green deployment",
+      "goal": "Zero-downtime deployment strategy",
+      "status": "review",
+      "status_changed_at": "2026-11-22T14:45:00Z",
+      "last_active_at": "2026-11-26T10:20:00Z",
+      "branch_name": "devops/blue-green",
+      "agent": "antigravity"
+    }
+  ],
+  "projects": [
+    {
+      "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "name": "Flotilla"
+    }
+  ]
+}

@@ -186,3 +186,7 @@ Still missing: plan `RequestFeedback`, and a `Stop` with an `error`.
   is harmless unless a user sets the variable.
 - Approvals can't move to a hook: only `deny` takes effect (see the decision
   matrix).
+
+## Linux M3 smoke check (2026-12-02)
+
+Ubuntu 24.04 arm64, CLI 1.5.22. A fresh HOME reached the Google OAuth or Google Cloud project login chooser in a 120×40 tmux pane. Folder trust and hook delivery after sign-in remain unverified. See [Linux verification](../linux-verification.md).

@@ -38,7 +38,7 @@ struct FlotillaApp: App {
     /// the workspace after it has been closed.
     static let mainWindowSceneID = "main"
 
-    private static let isBoardDemo = ProcessInfo.processInfo.environment["FLOTILLA_DEMO_DATA"] == "1"
+    private static let isBoardDemo = FleetFixtureLoader.isDemo
 
     @_silgen_name("InstallViewBridgeCrashGuard")
     private static func installViewBridgeCrashGuard()
@@ -142,18 +142,7 @@ struct FlotillaApp: App {
         _store = State(initialValue: appStore)
         TerminationDelegate.shutdown = { await appStore.shutdown() }
 
-        // Load fleet fixtures if FLOTILLA_FIXTURE env var is set (for screenshot capture)
-        if FleetFixtureLoader.isFixtureMode {
-            Task { @MainActor in
-                let fixtureSessions = await FleetFixtureLoader.loadFixture()
-                for session in fixtureSessions {
-                    try? await appStore.repository.save(session)
-                }
-                _ = appStore.reload()
-            }
-        }
-
-        if Self.isBoardDemo {
+        if Self.isBoardDemo && FleetFixtureLoader.fixtureName == nil {
             BoardDemoFixtures.seedPermissions(into: appStore.permissionLogStore)
             BoardDemoFixtures.seedCI(into: appStore.ciStatusStore)
         }
@@ -300,7 +289,7 @@ struct FlotillaApp: App {
             )
             .environment(companionHost)
             .environment(screenshotMonitor)
-            .preferredColorScheme(settingsViewModel.settings.appearance.colorScheme)
+            .preferredColorScheme(FleetFixtureLoader.fixtureName == nil ? settingsViewModel.settings.appearance.colorScheme : .dark)
             .environment(\.editorFontSize, settingsViewModel.settings.terminal.editorFontSize)
             .onChange(of: settingsViewModel.settings.notifications.delivery) { _, delivery in
                 foregroundNotificationGate.withLock { $0 = (delivery == .always) }

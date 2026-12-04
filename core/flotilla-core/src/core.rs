@@ -64,6 +64,8 @@ pub enum Command {
     DeliverMessage { session_id: String, text: String },
     EnablePolling { home: String },
     RestoreAll,
+    RestoreExistingPanes,
+    ReattachLiveSession { session_id: String },
     PollHooks { session_id: String },
     ObserveHookLine { session_id: String, line: String },
     PollScreen { session_id: String },
@@ -200,8 +202,7 @@ impl Core {
             base_environment: env,
             settings,
         };
-        let engine = SessionEngine::open(rt_cfg)?;
-        Ok(Self::spawn_with_engine(engine, sink))
+        Self::with_runtime_config(rt_cfg, sink)
     }
 
     /// Queues a command. Returns false once the core has shut down.
@@ -281,6 +282,10 @@ impl Core {
 }
 
 impl Core {
+    pub fn with_runtime_config(config: SessionRuntimeConfig, sink: Arc<dyn EventSink>) -> Result<Arc<Self>, StoreError> {
+        Ok(Self::spawn_with_engine(SessionEngine::open(config)?, sink))
+    }
+
     fn spawn_with_engine(mut engine: SessionEngine, sink: Arc<dyn EventSink>) -> Arc<Self> {
         let (tx, rx) = mpsc::channel::<WorkerMessage>();
         let worker = std::thread::Builder::new()
@@ -290,10 +295,13 @@ impl Core {
                 let interval = Duration::from_millis(500);
                 let mut poll_home = None;
                 let mut next_poll = Instant::now() + interval;
+                let mut next_metadata = Instant::now();
                 loop {
                     let msg = if let Some(home) = poll_home.as_deref() {
                         if Instant::now() >= next_poll {
-                            for event in translate_events(engine.poll_active_sessions(home)) {
+                            let discover = Instant::now() >= next_metadata;
+                            if discover { next_metadata = Instant::now() + Duration::from_secs(5); }
+                            for event in translate_events(engine.poll_active_sessions(home, discover)) {
                                 seq += 1;
                                 sink.on_event(CoreEvent { seq, command_id: None, event });
                             }
@@ -415,6 +423,8 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
         Command::DeliverMessage { session_id, text } => engine.deliver_message(&session_id, &text),
         Command::EnablePolling { .. } => unreachable!("poll scheduling is handled by the worker"),
         Command::RestoreAll => engine.restore_all(),
+        Command::RestoreExistingPanes => engine.restore_existing_panes(),
+        Command::ReattachLiveSession { session_id } => engine.reattach_live_session(&session_id),
         Command::PollHooks { session_id } => engine.poll_hooks(&session_id),
         Command::ObserveHookLine { session_id, line } => engine.observe_hook_line(&session_id, &line),
         Command::PollScreen { session_id } => engine.poll_screen(&session_id),

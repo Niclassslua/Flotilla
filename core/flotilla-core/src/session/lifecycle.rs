@@ -30,7 +30,7 @@ use crate::hooks::events::{parse_hook_line_ref, HookLine, HookTailerState};
 use crate::hooks::screen::observe_screen;
 use crate::runtime::tmux::{
     parse_tmux_pane_exit, run_tmux, tmux_capture_pane, tmux_capture_scrollback, tmux_configuration_contents, tmux_deliver_goal,
-    tmux_dead_pane_exit, tmux_kill_session, tmux_list_sessions, tmux_session_name, tmux_wrap,
+    tmux_kill_session, tmux_list_sessions, tmux_session_name, tmux_wrap,
     tmux_socket_path, TmuxConfig, TmuxPaneExit, TmuxWrapRequest,
 };
 use crate::settings::{CoreAppSettings, CoreWorktreeOnSessionDelete};
@@ -625,19 +625,14 @@ impl SessionEngine {
             return fail("tmux is not configured".into());
         };
         let name = tmux_session_name(session_id.to_string());
-        if !tmux_list_sessions(executable.clone(), config.clone()).contains(&name)
-            || tmux_dead_pane_exit(executable.clone(), config.clone(), name).is_some()
-        {
+        if !matches!(probe_pane(executable, config, &name), Some(PaneState::Live)) {
             return fail("No live tmux pane exists; restart the session to launch an agent".into());
         }
         let support = Path::new(&self.config.support_dir);
         let prep = prepare_hooks_impl(session.agent, session_id, Path::new(&session.working_directory),
             support, &self.config.hook_global_paths, true);
         if !prep.ok { return fail("Hook setup failed (event directory not writable)".into()); }
-        let name = tmux_session_name(session_id.to_string());
-        if !tmux_list_sessions(executable.clone(), config.clone()).contains(&name)
-            || tmux_dead_pane_exit(executable.clone(), config.clone(), name).is_some()
-        {
+        if !matches!(probe_pane(executable, config, &name), Some(PaneState::Live)) {
             return fail("The tmux pane exited while reattaching".into());
         }
         self.tailers.insert(session_id.into(), HookTailerState::new(
@@ -728,7 +723,7 @@ impl SessionEngine {
         let tmux_name = tmux_session_name(session_id.to_string());
         if reattaching {
             let live = tmux_list_sessions(tmux_exe.clone(), tmux_cfg.clone()).contains(&tmux_name);
-            let dead = tmux_dead_pane_exit(tmux_exe.clone(), tmux_cfg.clone(), tmux_name.clone()).is_some();
+            let dead = live && matches!(probe_pane(&tmux_exe, &tmux_cfg, &tmux_name), Some(PaneState::Exited(_)));
             if live && !dead {
                 self.pending_resume_attempt.remove(session_id);
                 self.panes.insert(session_id.into(), PaneState::Live);
@@ -919,7 +914,7 @@ impl SessionEngine {
         }
     }
 
-    pub(crate) fn poll_active_sessions(&mut self, home: &str) -> Vec<LifecycleEvent> {
+    pub(crate) fn poll_active_sessions(&mut self, home: &str, discover_metadata: bool) -> Vec<LifecycleEvent> {
         let mut events = Vec::new();
         let ids: Vec<_> = self.panes.iter()
             .filter(|(_, state)| matches!(state, PaneState::Live))
@@ -939,7 +934,7 @@ impl SessionEngine {
                 }
                 Some(PaneState::Live) => {
                     events.extend(self.poll_screen(&id));
-                    if self.sessions.get(&id).is_some_and(|session| session.agent_session_id.is_none()) {
+                    if discover_metadata && !self.title_resolved.contains(&id) {
                         events.extend(self.discover_metadata(&id, Some(home.into()), None, false));
                     }
                 }
@@ -955,6 +950,35 @@ impl SessionEngine {
         self.live_identity_reported.remove(session_id);
         self.title_resolved.remove(session_id);
         self.pending_resume_attempt.remove(session_id);
+    }
+
+    /// Resume observation without relaunching saved agents.
+    pub(crate) fn restore_existing_panes(&mut self) -> Vec<LifecycleEvent> {
+        let (Some(config), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) else {
+            return Vec::new();
+        };
+        let config = config.clone();
+        let exe = exe.clone();
+        let names = tmux_list_sessions(exe.clone(), config.clone());
+        let mut events = Vec::new();
+        for session in self.all_sessions().into_iter().filter(|s| !s.is_unreadable) {
+            let name = tmux_session_name(session.id.clone());
+            if !names.contains(&name) {
+                continue;
+            }
+            match probe_pane(&exe, &config, &name) {
+                Some(PaneState::Live) => events.extend(self.reattach_live_session(&session.id)),
+                Some(PaneState::Exited(exit)) => {
+                    let code = match exit {
+                        Some(TmuxPaneExit::Status { code }) => code,
+                        _ => 1,
+                    };
+                    events.extend(self.handle_process_exit_with_details(&session.id, code, None, exit));
+                }
+                None => {}
+            }
+        }
+        events
     }
 
     pub fn restore_all(&mut self) -> Vec<LifecycleEvent> {

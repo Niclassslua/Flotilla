@@ -1120,6 +1120,7 @@ dependencies = [
  "libc",
  "md-5",
  "rusqlite",
+ "serde",
  "serde_json",
  "sha2",
  "unicode-segmentation",
@@ -1134,6 +1135,7 @@ dependencies = [
  "alacritty_terminal",
  "flotilla-core",
  "rune",
+ "serde_json",
 ]
 
 [[package]]
