@@ -82,6 +82,13 @@ pub struct GitChangesSnapshot {
     pub untracked: Vec<FileDiff>,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct GitAheadBehind {
+    pub ahead: u32,
+    pub behind: u32,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct GitCommitDetailFile {
@@ -316,22 +323,12 @@ impl Git {
     }
 
     pub fn log(&self, repo_path: String, ref_name: Option<String>, skip: i64, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
-        let mut args = vec![
-            "log".into(), "--no-color".into(), "--decorate=full".into(), "--numstat".into(),
-            format!("--skip={}", skip.max(0)),
-            format!("--max-count={}", max_count.max(1)),
-            format!("--format={LOG_FORMAT}"),
-        ];
-        if let Some(r) = ref_name.filter(|s| !s.is_empty()) {
-            args.push(r);
-        }
-        args.push("--".into());
-        let out = self.run_raw_vec(args, &repo_path, None, HashMap::new())?;
-        if out.exit_code != 0 {
-            if indicates_empty_history(&out.stderr) { return Ok(vec![]); }
-            return Err(GitError::CommandFailed { exit_code: out.exit_code, stderr: out.stderr });
-        }
-        Ok(parse_log(out.stdout))
+        let target = ref_name.filter(|s| !s.is_empty());
+        self.run_log(&repo_path, target.as_deref(), false, skip, max_count)
+    }
+
+    pub fn log_all(&self, repo_path: String, skip: i64, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
+        self.run_log(&repo_path, None, true, skip, max_count)
     }
 
     pub fn log_graph(&self, repo_path: String, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
@@ -545,9 +542,84 @@ impl Git {
             code => Err(GitError::CommandFailed { exit_code: code, stderr: out.stderr }),
         }
     }
+
+    pub fn merge_branch(&self, branch: String, repo_path: String) -> Result<(), GitError> {
+        self.run_checked(&["merge", "--no-edit", &branch], &repo_path)?;
+        Ok(())
+    }
+
+    pub fn branch_ahead_behind(
+        &self,
+        branch: String,
+        upstream_or_base: Option<String>,
+        repo_path: String,
+    ) -> Result<Option<GitAheadBehind>, GitError> {
+        let base = match upstream_or_base.filter(|s| !s.is_empty()) {
+            Some(base) => base,
+            None => {
+                let upstream_ref = format!("{branch}@{{u}}");
+                let out = self.run_raw(
+                    &["rev-parse", "--abbrev-ref", "--symbolic-full-name", &upstream_ref],
+                    &repo_path,
+                    None,
+                )?;
+                if out.exit_code != 0 {
+                    return Ok(None);
+                }
+                let resolved = out.stdout.trim();
+                if resolved.is_empty() {
+                    return Ok(None);
+                }
+                resolved.to_string()
+            }
+        };
+        if base == branch {
+            return Ok(Some(GitAheadBehind { ahead: 0, behind: 0 }));
+        }
+        let range = format!("{base}...{branch}");
+        let out = self.run_raw(&["rev-list", "--left-right", "--count", &range], &repo_path, None)?;
+        if out.exit_code != 0 {
+            return Ok(None);
+        }
+        let mut parts = out.stdout.trim().split_whitespace();
+        let (Some(behind), Some(ahead)) = (parts.next(), parts.next()) else {
+            return Ok(None);
+        };
+        let behind = behind.parse::<u32>().unwrap_or(0);
+        let ahead = ahead.parse::<u32>().unwrap_or(0);
+        Ok(Some(GitAheadBehind { ahead, behind }))
+    }
 }
 
 impl Git {
+    fn run_log(
+        &self,
+        repo_path: &str,
+        ref_name: Option<&str>,
+        all: bool,
+        skip: i64,
+        max_count: i64,
+    ) -> Result<Vec<GitCommit>, GitError> {
+        let mut args = vec![
+            "log".into(), "--no-color".into(), "--decorate=full".into(), "--numstat".into(),
+            format!("--skip={}", skip.max(0)),
+            format!("--max-count={}", max_count.max(1)),
+            format!("--format={LOG_FORMAT}"),
+        ];
+        if all {
+            args.push("--all".into());
+        } else if let Some(r) = ref_name {
+            args.push(r.to_string());
+        }
+        args.push("--".into());
+        let out = self.run_raw_vec(args, repo_path, None, HashMap::new())?;
+        if out.exit_code != 0 {
+            if indicates_empty_history(&out.stderr) { return Ok(vec![]); }
+            return Err(GitError::CommandFailed { exit_code: out.exit_code, stderr: out.stderr });
+        }
+        Ok(parse_log(out.stdout))
+    }
+
     pub(crate) fn branch_exists(&self, branch: &str, repo_path: &str) -> Result<bool, GitError> {
         let ref_path = format!("refs/heads/{branch}");
         Ok(self.run_raw(&["show-ref", "--verify", "--quiet", &ref_path], repo_path, None)?.exit_code == 0)

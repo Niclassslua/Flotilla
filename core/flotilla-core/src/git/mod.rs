@@ -8,8 +8,8 @@ mod tests;
 pub mod worktree;
 
 pub use commands::{
-    Git, GitAttributionEntry, GitChangesSnapshot, GitCommitDetail, GitCommitDetailFile,
-    GitCommitIdentity, GitError, GitFileChurnEntry, GitStatusEntry,
+    Git, GitAheadBehind, GitAttributionEntry, GitChangesSnapshot, GitCommitDetail,
+    GitCommitDetailFile, GitCommitIdentity, GitError, GitFileChurnEntry, GitStatusEntry,
 };
 pub use parsers::*;
 pub use worktree::{
