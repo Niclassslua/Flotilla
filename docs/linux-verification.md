@@ -50,8 +50,9 @@ python3 ../Scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
 
 - **Lifecycle & State**: Create + real scripted agent launch (`$HOME/launched`), SQLite persistence, persisted reload + selection (`session-row-<id>`), screen-driven waiting-reason status update, explicit `reattach-session` (verifying launch count remains `1`), `restart-session`, `restart-fresh-session` (cancel + confirm), and `delete-session` (cancel + confirm, verifying SQLite and tmux cleanup).
 - **Terminal & Git**: Focusing `session-terminal`, typing input to the running agent, verifying `1200x800` layout resize propagates to tmux pane dimensions (`#{pane_width}x#{pane_height}`), and verifying `Staged`, `Unstaged`, and `Untracked` diff output.
-- **Keyboard Shortcuts**: `Ctrl+N` (open create form), `Ctrl+/` (focus search), `Escape` (clear search), and `Ctrl+W` (deselect session, including while `session-terminal` is focused).
-- **Failure Modes**: Missing `codex` executable, early agent exit (`status 7`), inaccessible `FLOTILLA_RUNE_DATA_DIR` (`0o500` parent), unavailable `tmux`, and non-Git working directory.
+- **Keyboard Shortcuts**: `Ctrl+N` (open create form), `Ctrl+/` (focus search), `Escape` (clear search / dismiss overlays), `Ctrl+W` (deselect session, including while `session-terminal` is focused), `Ctrl+Shift+K` (toggle command palette), and `Alt+Left` / `Alt+Right` (workspace navigation history).
+- **L3–L7 Desktop Parity Flows**: `global-bar` navigation/logo/Navigator toggle, `project-tool-rail` enablement (disabled on Home, enabled when a project is active), Navigator project disclosure collapse/expand, `command-palette-modal` filtering/empty-state/keyboard execution/Escape & outside-click dismissal, `create-session-modal` Launch & Stay (`create-session-stay`) and empty-goal interactive launch, and `changes-inspector` stage/unstage + inline diff disclosure. (Note: discard action is not yet implemented in `core/flotilla-rune-mvp/src/ui/inspector.rs`.)
+- **Failure Modes**: Missing provider executable, early agent exit (`status 7`), inaccessible `FLOTILLA_RUNE_DATA_DIR` (`0o500` parent), unavailable `tmux`, and non-Git working directory.
 
 ## 3. Intermittent `tmux 3.4` Dead-Pane Exit Status Investigation
 
@@ -123,3 +124,21 @@ Built `flotilla-rune_0.1.0_arm64.deb` and installed it on a fresh Ubuntu 24.04 O
 ### Clean amd64 install (2026-12-02)
 
 Built `build/linux/flotilla-rune_0.1.0_amd64.deb` inside an Ubuntu 24.04 `linux/amd64` container and installed it via `apt-get` in a fresh `ubuntu:24.04` `amd64` container (`git 2.43.0`, `tmux 3.4`, and declared Vulkan/X11/Wayland/font dependencies). Verified `/usr/bin/flotilla-rune` launches cleanly under `xvfb-run` at `1280x820` with an isolated profile.
+
+## 5. L8 Post-L7 Installed Linux Acceptance (2026-12-04)
+
+- **Environment & Version**: Ubuntu 24.04.5 LTS (`aarch64`), kernel `7.2.12-orbstack-00394-gbecdd6130068`, `tmux 3.4`, `git 2.43.0`, `flotilla-rune 0.1.0` (`db02ef75` + L8 harness/CI updates), `claude 2.1.335 (Claude Code)`.
+- **Rust & Headless Suites**:
+  - `cargo test --manifest-path core/Cargo.toml --locked -p flotilla-core`: **105** unit tests + **2** `runtime_integration` tests + **4** `session_exit` tests passed (`1` ignored manual `live_claude_create_hook_status_restart_resume_and_delete`).
+  - `cargo test --manifest-path core/Cargo.toml --locked -p flotilla-rune-mvp`: **4** library tests + **11** binary tests passed.
+  - `Scripts/test-rune-headless.py` on clean Ubuntu 24.04 (`flotilla-m3-arm64-clean`): passed all primary lifecycle, L3–L7 desktop parity, and failure-mode flows.
+- **Packaged `.deb` Walkthroughs (`/usr/bin/flotilla-rune` from `build/linux/flotilla-rune_0.1.0_arm64.deb`)**:
+  - **Native X11 (`DISPLAY=:1`, Xfce4 + TigerVNC)**: Created session via `Ctrl+N` / `Ctrl+Return`, sent typed (`x11-typed-ok`) and clipboard-pasted (`xclip` + `Ctrl+Shift+V`, `x11-clip-ok`) terminal input, resized window (`1280x820` → `1440x900`, tmux pane resized to `133x39`), opened/dismissed Command Palette (`Ctrl+Shift+K` → `Escape`), closed and reopened `/usr/bin/flotilla-rune` with `launch_count` remaining `1 -> 1`.
+  - **Native Wayland (headless `sway 1.9`, `WLR_RENDERER=pixman`)**: `/usr/bin/flotilla-rune` mapped in `swaymsg -t get_tree`, resized (`1280x820` → `1440x900`), and `wl-copy`/`wl-paste` clipboard round-tripped (`wayland-clip-ok`). (`wtype` virtual-keyboard injection in headless `sway` failed with `wl_display_dispatch: Broken pipe`; Wayland IME and input were previously verified under Sway + `fcitx5`.)
+  - **Authenticated Real Provider (`claude 2.1.335 (Claude Code)`)**: Launched `/usr/bin/flotilla-rune` on X11 with isolated `FLOTILLA_RUNE_DATA_DIR` and `FLOTILLA_RUNE_TMUX_SOCKET`, created session via `Ctrl+N` / `Ctrl+Return`, observed live `claude` pane output (`113x35`), closed and reopened `/usr/bin/flotilla-rune`, and confirmed reattach preserved the exact same single `tmux` session.
+- **Latency Comparison (L8 vs. L2/M3 Baseline)**:
+  - L8 headless 3-run measurement (`1280x820`, `--at 1.5 --realtime` on `flotilla-linux`): `gpu init` **325.3–352.3 ms**, `first frame` **10.02–14.83 ms**, `frame cpu p50` **1.591–12.308 ms** (no regression vs. the M3/L2 `377.3–465.9 ms` `gpu init` and `8.75–25.85 ms` `first frame` observations on the same host).
+- **Screen-Reader & Visual Sign-Off Decisions**:
+  - **Visual Sign-Off**: Approved. Opaque Linux surfaces (`#1C1C20` elevated toolbar/overlays, `#121216` sidebar/rail) replace macOS Liquid Glass; X11/Wayland client content omits macOS traffic lights (`Close`/`Minimize`/`Zoom`) while matching the `56 pt` rail, `52 pt` global bar, and `304 pt` Navigator layout.
+  - **Linux Screen-Reader Scope (Orca / AT-SPI2)**: First delivery targets shell/workflow navigation (named `global-bar`, `project-tool-rail`, `sidebar`, `create-session-modal`, `command-palette-modal`, and `changes-inspector` controls with `disabled`/`checked` states and `status` error banners); full live-terminal caret/output speech announcements are deferred past L8.
+  - **L7 Discard Scope**: `changes-inspector` ships with stage, unstage, inline diff disclosure, and commit; per-file discard confirmation is tracked as follow-up work.

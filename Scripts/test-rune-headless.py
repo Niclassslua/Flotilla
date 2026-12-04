@@ -43,6 +43,45 @@ def labels(node):
             yield from labels(value)
 
 
+def find_nodes(node, *, key=None, name=None):
+    if isinstance(node, dict):
+        if (key is None or node.get("key") == key) and (name is None or node.get("name") == name):
+            yield node
+        for value in node.values():
+            yield from find_nodes(value, key=key, name=name)
+    elif isinstance(node, list):
+        for value in node:
+            yield from find_nodes(value, key=key, name=name)
+
+
+def create_events(
+    repo: Path,
+    goal: str,
+    *,
+    start_t: float = 0.3,
+    stay: bool = False,
+    edit_directory: bool = True,
+) -> list[dict]:
+    events = [{"t": start_t, "type": "key", "name": "n", "cmd": True}]
+    t = start_t + 0.3
+    if edit_directory:
+        events.extend([
+            {"t": t, "key": "directory", "type": "tap", "wait_s": 5},
+            {"t": t + 0.2, "type": "key", "name": "a", "cmd": True},
+            {"t": t + 0.3, "type": "type", "text": str(repo), "every": 0.001},
+        ])
+        t += 0.7
+    if goal:
+        events.extend([
+            {"t": t, "key": "goal", "type": "tap", "wait_s": 5},
+            {"t": t + 0.2, "type": "type", "text": goal, "every": 0.001},
+        ])
+        t += 0.6
+    submit_key = "create-session-stay" if stay else "create-session"
+    events.append({"t": t, "key": submit_key, "type": "tap", "wait_s": 5})
+    return events
+
+
 def make_env(root: Path, socket: str, *, include_tmux: bool = True) -> dict[str, str]:
     for name in ("home", "bin", "data", "repo", "tmux", "runtime"):
         (root / name).mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -96,7 +135,7 @@ def init_git_repo(repo: Path, env: dict[str, str]) -> None:
     (repo / "new.txt").write_text("untracked\n")
 
 
-def run_scene(
+def run_scene_tree(
     binary: Path,
     root: Path,
     env: dict[str, str],
@@ -105,7 +144,7 @@ def run_scene(
     *,
     at: float = 3,
     size: str = "1280x820",
-) -> list[str]:
+) -> dict:
     script, tree, log = (root / f"{name}.{suffix}" for suffix in ("json", "tree.json", "log"))
     script.write_text(json.dumps(events))
     command = [
@@ -129,7 +168,20 @@ def run_scene(
         log.write_text(str(error))
         raise AssertionError(f"{name}: Rune timed out; see {log}") from error
     log.write_text(result.stdout + result.stderr)
-    return list(labels(json.loads(tree.read_text())["accessibility"]))
+    return json.loads(tree.read_text())
+
+
+def run_scene(
+    binary: Path,
+    root: Path,
+    env: dict[str, str],
+    name: str,
+    events: list[dict],
+    *,
+    at: float = 3,
+    size: str = "1280x820",
+) -> list[str]:
+    return list(labels(run_scene_tree(binary, root, env, name, events, at=at, size=size)["accessibility"]))
 
 
 def write_scripted_agent(path: Path) -> None:
@@ -172,10 +224,12 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
 
         create = [
             {"t": 0.3, "type": "key", "name": "n", "cmd": True},
-            {"t": 0.6, "type": "type", "text": str(repo), "every": 0.001},
-            {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
-            {"t": 1.2, "type": "type", "text": "Harness session", "every": 0.001},
-            {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
+            {"t": 0.6, "key": "directory", "type": "tap", "wait_s": 5},
+            {"t": 0.8, "type": "key", "name": "a", "cmd": True},
+            {"t": 0.9, "type": "type", "text": str(repo), "every": 0.001},
+            {"t": 1.3, "key": "goal", "type": "tap", "wait_s": 5},
+            {"t": 1.5, "type": "type", "text": "Harness session", "every": 0.001},
+            {"t": 1.9, "key": "create-session", "type": "tap", "wait_s": 5},
         ]
         run_scene(binary, root, env, "create", create, at=5)
         assert (root / "home" / "launched").read_text().strip() == "launched", "agent did not execute"
@@ -348,16 +402,10 @@ def test_failure_modes(binary: Path, root: Path) -> None:
             s1_root,
             s1_env,
             "missing-exe",
-            [
-                {"t": 0.3, "type": "key", "name": "n", "cmd": True},
-                {"t": 0.6, "type": "type", "text": str(s1_root / "repo"), "every": 0.001},
-                {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
-                {"t": 1.2, "type": "type", "text": "No codex", "every": 0.001},
-                {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
-            ],
+            create_events(s1_root / "repo", "No codex"),
             at=3.5,
         )
-        assert any("Codex executable not found" in label for label in out), out
+        assert any("executable not found" in label for label in out), out
     finally:
         subprocess.run(["tmux", "-L", s1_sock, "kill-server"], env=s1_env, capture_output=True, timeout=5, check=False)
 
@@ -374,13 +422,7 @@ def test_failure_modes(binary: Path, root: Path) -> None:
             s2_root,
             s2_env,
             "early-exit",
-            [
-                {"t": 0.3, "type": "key", "name": "n", "cmd": True},
-                {"t": 0.6, "type": "type", "text": str(s2_root / "repo"), "every": 0.001},
-                {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
-                {"t": 1.2, "type": "type", "text": "Early exit", "every": 0.001},
-                {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
-            ],
+            create_events(s2_root / "repo", "Early exit"),
             at=4.5,
         )
         assert any("Agent exited with status 7" in label or "Crashed" in label for label in out), out
@@ -411,13 +453,7 @@ def test_failure_modes(binary: Path, root: Path) -> None:
         s4_root,
         s4_env,
         "no-tmux",
-        [
-            {"t": 0.3, "type": "key", "name": "n", "cmd": True},
-            {"t": 0.6, "type": "type", "text": str(s4_root / "repo"), "every": 0.001},
-            {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
-            {"t": 1.2, "type": "type", "text": "No tmux", "every": 0.001},
-            {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
-        ],
+        create_events(s4_root / "repo", "No tmux"),
         at=3.5,
     )
     assert any("agent launch failed" in label or "tmux" in label.lower() for label in out), out
@@ -433,12 +469,7 @@ def test_failure_modes(binary: Path, root: Path) -> None:
             s5_root,
             s5_env,
             "git-fail",
-            [
-                {"t": 0.3, "type": "key", "name": "n", "cmd": True},
-                {"t": 0.6, "type": "type", "text": str(s5_root / "repo"), "every": 0.001},
-                {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
-                {"t": 1.2, "type": "type", "text": "Non-git dir", "every": 0.001},
-                {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
+            create_events(s5_root / "repo", "Non-git dir") + [
                 {"t": 2.4, "key": "toggle-diff", "type": "tap", "wait_s": 5},
             ],
             at=4.0,
@@ -446,6 +477,225 @@ def test_failure_modes(binary: Path, root: Path) -> None:
         assert any("Git error:" in label for label in out), out
     finally:
         subprocess.run(["tmux", "-L", s5_sock, "kill-server"], env=s5_env, capture_output=True, timeout=5, check=False)
+
+
+def test_desktop_parity_flows(binary: Path, root: Path) -> None:
+    socket = "flotilla-l3-l7-" + uuid.uuid4().hex[:12]
+    env = make_env(root, socket)
+    repo = root / "repo"
+    write_scripted_agent(root / "bin" / "codex")
+    try:
+        init_git_repo(repo, env)
+
+        # Seed a project record in SQLite so project-tool-rail, collapse, and project-scoped creation work.
+        run_scene_tree(binary, root, env, "init-db", [], at=1.5)
+        project_id = str(uuid.uuid4())
+        with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
+            db.execute(
+                "INSERT INTO project (id, name, rootPath) VALUES (?, ?, ?)",
+                (project_id, "Parity Repo", str(repo)),
+            )
+            db.commit()
+
+        # L5: Launch & Stay keeps create-session-modal open; then empty-goal interactive launch closes it.
+        stay_tree = run_scene_tree(
+            binary,
+            root,
+            env,
+            "launch-and-stay",
+            [
+                {"t": 0.3, "key": f"project-{project_id}", "type": "tap", "wait_s": 5},
+            ] + create_events(repo, "First parity session", start_t=0.8, stay=True, edit_directory=False),
+            at=5.0,
+        )
+        assert list(find_nodes(stay_tree["accessibility"], key="create-session-modal")), (
+            "Launch & Stay should keep create-session-modal open"
+        )
+        with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
+            rows = db.execute("SELECT id, title FROM session ORDER BY createdAt ASC").fetchall()
+        assert len(rows) == 1 and rows[0][1] == "First parity session", rows
+        s1_id = rows[0][0]
+
+        # Empty-goal interactive launch from modal.
+        empty_goal_tree = run_scene_tree(
+            binary,
+            root,
+            env,
+            "empty-goal-launch",
+            [
+                {"t": 0.3, "key": f"project-{project_id}", "type": "tap", "wait_s": 5},
+            ] + create_events(repo, "", start_t=0.8, edit_directory=False),
+            at=4.5,
+        )
+        assert not list(find_nodes(empty_goal_tree["accessibility"], key="create-session-modal")), (
+            "Launch should close create-session-modal"
+        )
+        with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
+            rows = db.execute("SELECT id, goal FROM session ORDER BY createdAt ASC").fetchall()
+        assert len(rows) == 2 and rows[1][1] == "", rows
+
+        # L3: Global bar, project tool rail enablement, navigation history (Alt+Left / Alt+Right), and Navigator toggle.
+        home_tree = run_scene_tree(
+            binary,
+            root,
+            env,
+            "home-rail-disabled",
+            [{"t": 0.4, "key": "global-bar-logo", "type": "tap", "wait_s": 5}],
+            at=2.0,
+        )
+        assert list(find_nodes(home_tree["accessibility"], key="global-bar")), "missing global-bar"
+        assert list(find_nodes(home_tree["accessibility"], key="project-tool-rail")), "missing project-tool-rail"
+        tool_git_home = list(find_nodes(home_tree["accessibility"], key="tool-git"))
+        assert tool_git_home and "disabled" in tool_git_home[0].get("states", []), tool_git_home
+
+        nav_tree = run_scene_tree(
+            binary,
+            root,
+            env,
+            "nav-history-and-rail",
+            [
+                {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "tool-git", "type": "tap", "wait_s": 5},
+                {"t": 1.3, "key": "global-bar-logo", "type": "tap", "wait_s": 5},
+                {"t": 1.7, "type": "key", "name": "Left", "alt": True},
+                {"t": 2.1, "type": "key", "name": "Right", "alt": True},
+                {"t": 2.5, "type": "key", "name": "Left", "alt": True},
+            ],
+            at=3.5,
+        )
+        nav_labels = list(labels(nav_tree["accessibility"]))
+        assert any("Git" in label for label in nav_labels), nav_labels
+
+        hidden_nav = run_scene_tree(
+            binary,
+            root,
+            env,
+            "hide-navigator",
+            [{"t": 0.4, "key": "toggle-navigator", "type": "tap", "wait_s": 5}],
+            at=2.0,
+        )
+        assert not list(find_nodes(hidden_nav["accessibility"], key="sidebar")), "toggle-navigator did not hide sidebar"
+
+        # L4: Navigator project collapse and expand.
+        collapsed = run_scene_tree(
+            binary,
+            root,
+            env,
+            "collapse-project",
+            [{"t": 0.4, "key": f"project-disclosure-{project_id}", "type": "tap", "wait_s": 5}],
+            at=2.0,
+        )
+        assert not list(find_nodes(collapsed["accessibility"], key=f"session-row-{s1_id}")), (
+            "project disclosure did not collapse session rows"
+        )
+        expanded = run_scene_tree(
+            binary,
+            root,
+            env,
+            "expand-project",
+            [{"t": 0.4, "key": f"project-disclosure-{project_id}", "type": "tap", "wait_s": 5}],
+            at=2.0,
+        )
+        assert list(find_nodes(expanded["accessibility"], key=f"session-row-{s1_id}")), (
+            "project disclosure did not re-expand session rows"
+        )
+
+        # L6: Command palette filtering, keyboard execution, Escape dismissal, and outside-click dismissal.
+        palette_empty = run_scene_tree(
+            binary,
+            root,
+            env,
+            "palette-empty",
+            [
+                {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.8, "type": "key", "name": "k", "cmd": True, "shift": True},
+                {"t": 1.1, "type": "type", "text": "no-such-command", "every": 0.001},
+            ],
+            at=2.5,
+        )
+        assert list(find_nodes(palette_empty["accessibility"], key="command-palette-modal")), "palette did not open"
+        assert list(find_nodes(palette_empty["accessibility"], key="palette-empty")), "palette did not show empty state"
+
+        palette_exec = run_scene_tree(
+            binary,
+            root,
+            env,
+            "palette-exec-and-dismiss",
+            [
+                {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.8, "key": "session-terminal", "type": "tap", "wait_s": 5},
+                {"t": 1.1, "type": "key", "name": "k", "cmd": True, "shift": True},
+                {"t": 1.4, "type": "type", "text": "Toggle Changes", "every": 0.001},
+                {"t": 1.8, "type": "key", "name": "Enter"},
+                {"t": 2.2, "type": "key", "name": "k", "cmd": True, "shift": True},
+                {"t": 2.5, "type": "key", "name": "Escape"},
+            ],
+            at=3.5,
+        )
+        assert not list(find_nodes(palette_exec["accessibility"], key="command-palette-modal")), (
+            "Escape did not close command-palette-modal"
+        )
+        assert list(find_nodes(palette_exec["accessibility"], key="changes-inspector")), (
+            "Command palette 'Toggle Changes' did not open changes-inspector"
+        )
+
+        palette_outside = run_scene_tree(
+            binary,
+            root,
+            env,
+            "palette-outside-click",
+            [
+                {"t": 0.4, "type": "key", "name": "k", "cmd": True, "shift": True},
+                {"t": 0.8, "type": "tap", "x": 20, "y": 20},
+            ],
+            at=2.0,
+        )
+        assert not list(find_nodes(palette_outside["accessibility"], key="command-palette-modal")), (
+            "Outside click did not close command-palette-modal"
+        )
+
+        # L7: Changes inspector stage, unstage, and inline diff disclosure.
+        with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
+            s1_workdir = Path(
+                db.execute("SELECT workingDirectory FROM session WHERE id = ?", (s1_id,)).fetchone()[0]
+            )
+        (s1_workdir / "tracked.txt").write_text("worktree-modified\n")
+        (s1_workdir / "new.txt").write_text("worktree-untracked\n")
+
+        staged = run_scene_tree(
+            binary,
+            root,
+            env,
+            "changes-stage",
+            [
+                {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "toggle-diff", "type": "tap", "wait_s": 5},
+                {"t": 1.5, "key": "changes-stage-new.txt", "type": "tap", "wait_s": 5},
+                {"t": 2.1, "key": "changes-inspect-tracked.txt", "type": "tap", "wait_s": 5},
+            ],
+            at=3.5,
+        )
+        stage_btn = list(find_nodes(staged["accessibility"], key="changes-stage-new.txt"))
+        assert stage_btn and "Unstage new.txt" in stage_btn[0].get("name", ""), stage_btn
+        inspect_btn = list(find_nodes(staged["accessibility"], key="changes-inspect-tracked.txt"))
+        assert inspect_btn and "checked" in inspect_btn[0].get("states", []), inspect_btn
+
+        unstaged = run_scene_tree(
+            binary,
+            root,
+            env,
+            "changes-unstage",
+            [
+                {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "toggle-diff", "type": "tap", "wait_s": 5},
+                {"t": 1.5, "key": "changes-stage-new.txt", "type": "tap", "wait_s": 5},
+            ],
+            at=3.0,
+        )
+        unstage_btn = list(find_nodes(unstaged["accessibility"], key="changes-stage-new.txt"))
+        assert unstage_btn and "Stage new.txt" in unstage_btn[0].get("name", ""), unstage_btn
+    finally:
+        subprocess.run(["tmux", "-L", socket, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
 
 
 def main():
@@ -468,6 +718,7 @@ def main():
     signal.signal(signal.SIGTERM, interrupt)
     try:
         test_primary_lifecycle_and_terminal(binary, root / "primary")
+        test_desktop_parity_flows(binary, root / "parity")
         test_failure_modes(binary, root / "failures")
         failed = False
         print(
