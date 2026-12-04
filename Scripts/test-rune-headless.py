@@ -104,7 +104,7 @@ def run_scene(
     events: list[dict],
     *,
     at: float = 3,
-    size: str = "1000x700",
+    size: str = "1280x820",
 ) -> list[str]:
     script, tree, log = (root / f"{name}.{suffix}" for suffix in ("json", "tree.json", "log"))
     script.write_text(json.dumps(events))
@@ -193,10 +193,13 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             root,
             env,
             "reopen",
-            [{"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5}],
+            [
+                {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.8, "key": "toggle-diff", "type": "tap", "wait_s": 5},
+            ],
             at=4,
         )
-        assert any(session_id in label for label in selected), "persisted session was not selected"
+        assert "Terminal output" in selected, "persisted session was not selected"
         for value in ("tracked.txt", "Staged", "Unstaged", "new.txt", "Untracked"):
             assert any(value in label for label in selected), f"missing diff content {value!r}"
         assert (root / "home" / "launch_count").read_text().strip() == "1", (
@@ -209,13 +212,17 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             {"t": 1.0, "key": "session-terminal", "type": "tap", "wait_s": 5},
             {"t": 1.3, "type": "type", "text": "hello-ui", "every": 0.001},
             {"t": 1.5, "type": "key", "name": "Enter"},
-            {"t": 1.8, "type": "type", "text": "perm", "every": 0.001},
-            {"t": 2.0, "type": "key", "name": "Enter"},
+            {"t": 1.7, "type": "ime", "preedit": "にほん", "cursor": [0, 9]},
+            {"t": 1.9, "type": "ime", "commit": "日本"},
+            {"t": 2.1, "type": "key", "name": "Enter"},
+            {"t": 2.3, "type": "type", "text": "perm", "every": 0.001},
+            {"t": 2.5, "type": "key", "name": "Enter"},
         ]
         after_term = run_scene(binary, root, env, "terminal-io", term_events, at=4.5, size="1200x800")
         agent_input = (root / "home" / "agent_input.log").read_text()
         assert "hello-ui" in agent_input, f"terminal input did not reach agent: {agent_input!r}"
-        assert any("Waiting for input" in label for label in after_term), (
+        assert "日本" in agent_input.splitlines() and "にほん" not in agent_input, agent_input
+        assert any(label in ("Waiting for Input", "Needs Permission") for label in after_term), (
             f"status did not update to Waiting for input: {after_term}"
         )
         pane_dims = run(
@@ -223,8 +230,8 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             env=env,
         ).stdout.strip()
         w, h = (int(x) for x in pane_dims.split("x"))
-        assert (w, h) != (120, 40) and w > 80 and h == 16, (
-            f"expected resized tmux pane (cols > 80, rows == 16 for 300pt terminal) at 1200x800, got {pane_dims}"
+        assert (w, h) != (120, 40) and w > 100 and h >= 35, (
+            f"expected resized tmux pane (cols > 100, rows >= 35 for the full-height terminal) at 1200x800, got {pane_dims}"
         )
 
         # Global shortcuts must still work while terminal is focused.
@@ -240,7 +247,7 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             ],
             at=2.5,
         )
-        assert not any(f"ID: {session_id}" in label for label in focused_shortcuts), (
+        assert "Select a session" in focused_shortcuts and "Terminal output" not in focused_shortcuts, (
             "Ctrl+W did not deselect while terminal was focused"
         )
 
@@ -432,6 +439,7 @@ def test_failure_modes(binary: Path, root: Path) -> None:
                 {"t": 1.0, "key": "goal", "type": "tap", "wait_s": 5},
                 {"t": 1.2, "type": "type", "text": "Non-git dir", "every": 0.001},
                 {"t": 1.6, "key": "create-session", "type": "tap", "wait_s": 5},
+                {"t": 2.4, "key": "toggle-diff", "type": "tap", "wait_s": 5},
             ],
             at=4.0,
         )

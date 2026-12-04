@@ -237,7 +237,10 @@ struct FlotillaShell: View {
             // dragged wide enough that the leftover space stopped matching
             // that ideal. `navigationSplitViewColumnWidth` is the column-sizing
             // API the split view itself balances against.
-            .navigationSplitViewColumnWidth(min: FlotillaLayoutWidth.detailMin, ideal: FlotillaLayoutWidth.detailIdeal)
+            .navigationSplitViewColumnWidth(
+                min: FleetFixtureLoader.fixtureName == nil ? FlotillaLayoutWidth.detailMin : 800,
+                ideal: FlotillaLayoutWidth.detailIdeal
+            )
             // Declared on the detail column rather than on the `ZStack` that
             // wraps the whole split view. From outside the `NavigationSplitView`
             // SwiftUI resolves every `ToolbarSpacer` against the *sidebar*
@@ -266,7 +269,10 @@ struct FlotillaShell: View {
             for: .windowToolbar
         )
         .environment(\.workspaceNavigator, navigator)
-        .frame(minWidth: FlotillaLayoutWidth.windowMin, minHeight: FlotillaLayoutWidth.windowHeightMin)
+        .frame(
+            minWidth: FleetFixtureLoader.fixtureName == nil ? FlotillaLayoutWidth.windowMin : 1_280,
+            minHeight: FlotillaLayoutWidth.windowHeightMin
+        )
         .onChange(of: navigator.sidebarSelection) { _, newSelection in
             handleSidebarSelectionChange(newSelection)
         }
@@ -499,10 +505,14 @@ struct FlotillaShell: View {
     }
 
     private func restoreWorkspaceSelection() async {
-        // Ensure the app always starts on the Home page.
-        navigator.selection = .overview
-        navigator.sidebarSelection = []
-        store.selectedSessionID = nil
+        if FleetFixtureLoader.fixtureName != nil,
+           let first = store.sessions.min(by: { $0.id.uuidString < $1.id.uuidString }) {
+            openSession(first.id)
+        } else {
+            navigator.selection = .overview
+            navigator.sidebarSelection = []
+            store.selectedSessionID = nil
+        }
         // The group is what the grid and board are filtered to, so restoring
         // it is what makes the bar's chip agree with the tiles on relaunch.
         // `SessionGroup.init(rawValue:)` falls back to `.all` for a project

@@ -1,4 +1,5 @@
 //! Interactive view of an existing tmux session. Dropping this client never kills the session.
+use crate::theme::{self, color as rgb, colors::dark, layout, radii, terminal};
 use alacritty_terminal::{
     event::{Event, EventListener, WindowSize},
     event_loop::{EventLoop, EventLoopSender, Msg},
@@ -18,7 +19,7 @@ use alacritty_terminal::{
 };
 use flotilla_core::runtime::tmux::{tmux_session_name, TmuxConfig};
 use rune::{
-    grid, tok, Color, Drag, El, GridRow, ImePurpose, Key, KeyEvent, Mods, Phase, PointerButton,
+    col, el, grid, Color, Drag, El, GridRow, ImePurpose, Key, KeyEvent, Mods, Phase, PointerButton,
     Span, TextStyle, Tx, WheelEvent,
 };
 use std::{
@@ -31,10 +32,13 @@ use std::{
     },
 };
 
-const CELL_WIDTH: f32 = 8.4;
-const CELL_HEIGHT: f32 = 18.0;
-const BG: u32 = 0x0a0a0c;
-const FG: u32 = 0xd4d4d4;
+const CELL_WIDTH: f32 = layout::terminal::CHAR_WIDTH;
+const CELL_HEIGHT: f32 = terminal::font::SIZE * terminal::font::LINE_HEIGHT;
+const BG: u32 = dark::surfaces::TERMINAL;
+const FG: u32 = dark::text::PRIMARY;
+const FONT: TextStyle = TextStyle::new(terminal::font::SIZE, theme::typography::body::WEIGHT)
+    .family(rune::Family::Named(terminal::font::FAMILY_LINUX))
+    .lh(CELL_HEIGHT);
 
 #[derive(Clone)]
 struct Proxy {
@@ -101,13 +105,9 @@ impl Shared {
             return;
         }
         let text = raw.replace("\r\n", "\r").replace('\n', "\r");
-        let bracketed = self
-            .term
-            .lock()
-            .mode()
-            .contains(TermMode::BRACKETED_PASTE);
+        let bracketed = self.term.lock().mode().contains(TermMode::BRACKETED_PASTE);
         self.write(if bracketed {
-            format!("\x1b[200~{text}\x1b[201~").into_bytes()
+            format!("\x1b[200~{}\x1b[201~", text.replace('\x1b', "")).into_bytes()
         } else {
             text.into_bytes()
         });
@@ -148,6 +148,8 @@ pub struct Terminal {
     overflow: Arc<AtomicBool>,
     error: Option<String>,
     disconnected: bool,
+    preedit: String,
+    allow_clipboard_read: bool,
 }
 impl Terminal {
     /// Starts a PTY client that attaches only to the existing session; it does not create one.
@@ -228,6 +230,9 @@ impl Terminal {
             overflow,
             error: None,
             disconnected: false,
+            preedit: String::new(),
+            allow_clipboard_read: std::env::var("FLOTILLA_RUNE_ALLOW_OSC52_READ").as_deref()
+                == Ok("1"),
         })
     }
 
@@ -244,9 +249,15 @@ impl Terminal {
         while let Ok(event) = self.events.try_recv() {
             match event {
                 Event::ClipboardStore(_, text) => tx.copy(text),
-                // Reading the user's clipboard from escape sequences needs a permission policy.
                 Event::ClipboardLoad(_, format) => {
-                    self.shared.write(format("").into_bytes());
+                    if self.allow_clipboard_read && tx.focused() == Some("session-terminal") {
+                        let shared = self.shared.clone();
+                        tx.read_clipboard(move |_: &mut S, content, _| {
+                            shared.write(format(content.text()).into_bytes());
+                        });
+                    } else {
+                        self.shared.write(format("").into_bytes());
+                    }
                 }
                 Event::ChildExit(status) => {
                     self.disconnected = true;
@@ -273,7 +284,12 @@ impl Terminal {
     pub fn paste(&self, text: &str) {
         self.shared.paste(text);
     }
-    pub fn commit_ime(&self, text: &str) {
+    pub fn set_preedit(&mut self, text: &str) {
+        self.preedit = text.to_owned();
+    }
+
+    pub fn commit_ime(&mut self, text: &str) {
+        self.preedit.clear();
         if !text.is_empty() {
             self.shared.write(text.as_bytes().to_vec());
         }
@@ -293,7 +309,7 @@ impl Terminal {
             .key("session-terminal")
             .label("Terminal output")
             .focusable(true)
-            .focus_border(tok::accent(0, true))
+            .focus_border(rgb(dark::accent::OCEAN))
             .ime_cursor()
             .ime_purpose(ImePurpose::Terminal)
             .w_full()
@@ -310,19 +326,23 @@ impl Terminal {
             .on_drag_any(move |drag: &mut Drag, tx| {
                 handle_drag(&drag_shared, drag, tx);
             })
-            .on_pointer_move_any(move |ev, _| {
-                handle_pointer_move(&move_shared, ev.x, ev.y, ev.pressing);
+            .on_pointer_move_any(move |ev, tx| {
+                handle_pointer_move(&move_shared, ev.x, ev.y, ev.pressing, tx.mods());
             })
             .on_wheel_any(move |ev: WheelEvent, _| handle_wheel(&wheel_shared, ev))
             .on_any_press(move |_s: &mut S, button, ev, tx| {
                 if matches!(button, PointerButton::Middle | PointerButton::Secondary) {
                     let mode = *press_shared.term.lock().mode();
-                    if mouse_reporting_active(mode) {
+                    if mouse_reporting_active(mode) && !tx.mods().shift {
                         let (cols, rows) = term_dims(&press_shared);
                         let (col, row, _) = cell_at(ev.x, ev.y, cols, rows);
-                        let code = if button == PointerButton::Middle { 1 } else { 2 };
-                        press_shared.write(encode_mouse(mode, code, col, row, true, Mods::default()));
-                        press_shared.write(encode_mouse(mode, code, col, row, false, Mods::default()));
+                        let code = if button == PointerButton::Middle {
+                            1
+                        } else {
+                            2
+                        };
+                        press_shared.write(encode_mouse(mode, code, col, row, true, tx.mods()));
+                        press_shared.write(encode_mouse(mode, code, col, row, false, tx.mods()));
                     } else if button == PointerButton::Middle {
                         let shared = press_shared.clone();
                         tx.read_clipboard(move |_: &mut S, content, _| {
@@ -333,7 +353,11 @@ impl Terminal {
             })
             .on_key_any(move |event, tx| {
                 // These are the app's documented global shortcuts.
-                if event.is_command('n') || event.is_command('w') || event.is_command('/') {
+                if event.is_command('n')
+                    || event.is_command('w')
+                    || event.is_command('/')
+                    || event.is_command('f')
+                {
                     return false;
                 }
                 let copy_shortcut = (event.is_command('c') && event.mods.shift)
@@ -383,10 +407,69 @@ impl Terminal {
                     false
                 }
             });
-        if let Some((col, row)) = cursor {
-            view = view.grid_caret(col, row);
+        let mut surface = col().w_full().h_full().clip_rounded(0.0);
+        if let Some((column, row)) = cursor {
+            view = view.grid_caret(column, row);
+            if !self.preedit.is_empty() {
+                surface = surface.child(view).child(
+                    rune::text(&self.preedit)
+                        .font(FONT)
+                        .color(rgb(dark::accent::CYAN))
+                        .fill(rgb(BG))
+                        .max_w(f32::from(cols.saturating_sub(column)) * CELL_WIDTH)
+                        .truncate()
+                        .absolute(f32::from(column) * CELL_WIDTH, f32::from(row) * CELL_HEIGHT),
+                );
+            } else {
+                surface = surface.child(view);
+            }
+        } else {
+            surface = surface.child(view);
         }
-        view
+
+        let term = self.shared.term.lock();
+        let history = term.history_size();
+        if history > 0 {
+            let visible = term.screen_lines() as f32 * CELL_HEIGHT;
+            let fraction = term.screen_lines() as f32 / term.total_lines() as f32;
+            let thumb = (visible * fraction).max(layout::terminal::SCROLLBAR_WIDTH);
+            let top =
+                (visible - thumb) * (1.0 - term.grid().display_offset() as f32 / history as f32);
+            let shared = self.shared.clone();
+            surface = surface.child(
+                el().key("terminal-scrollbar")
+                    .w(layout::terminal::SCROLLBAR_WIDTH)
+                    .h(visible)
+                    .pin(None, Some(0.0), Some(0.0), None)
+                    .child(
+                        el().w(theme::spacing::X_SMALL)
+                            .h(thumb)
+                            .radius(radii::SMALL)
+                            .fill(rgb(dark::stroke::MEDIUM))
+                            .pin(None, Some(top), Some(0.0), None),
+                    )
+                    .on_drag_any(move |drag, _| {
+                        let travel = (visible - thumb).max(1.0);
+                        let mut term = shared.term.lock();
+                        if drag.phase == Phase::Down {
+                            drag.data = if (top..=top + thumb).contains(&drag.y) {
+                                drag.y - top
+                            } else {
+                                thumb / 2.0
+                            };
+                        }
+                        if matches!(drag.phase, Phase::Down | Phase::Move) {
+                            let target = ((1.0 - (drag.y - drag.data) / travel).clamp(0.0, 1.0)
+                                * history as f32)
+                                .round() as i32;
+                            let offset = term.grid().display_offset() as i32;
+                            term.scroll_display(Scroll::Delta(target - offset));
+                            shared.dirty.store(true, Ordering::Release);
+                        }
+                    }),
+            );
+        }
+        surface
     }
 
     fn frame(&self) -> (u16, Vec<Rc<GridRow>>, Option<(u16, u16)>) {
@@ -418,7 +501,7 @@ impl Terminal {
             })
             .filter(|(_, row)| *row >= 0 && (*row as usize) < lines)
             .map(|(col, row)| (col, row as u16));
-        let style = TextStyle::new(14.0, 400.0).mono().lh(CELL_HEIGHT);
+        let style = FONT;
         let mut rows = Vec::with_capacity(lines);
         for (row_index, row) in cells.iter().enumerate() {
             let mut line = String::new();
@@ -441,7 +524,7 @@ impl Terminal {
                     fills.push((col as u16, bg));
                 }
                 if selected[row_index][col] {
-                    fills.push((col as u16, rgb(0x4dd0e1).alpha(0.30)));
+                    fills.push((col as u16, rgb(dark::accent::CYAN).alpha(0.30)));
                 }
                 let wide = cell.flags.contains(Flags::WIDE_CHAR);
                 let spacer = cell
@@ -572,27 +655,43 @@ fn encode_mouse(
     }
 }
 
-fn handle_drag(shared: &Shared, drag: &Drag, tx: &mut Tx) {
+fn handle_drag(shared: &Shared, drag: &mut Drag, tx: &mut Tx) {
     let (cols, rows) = term_dims(shared);
     let (col, row, side) = cell_at(drag.x, drag.y, cols, rows);
     let mode = *shared.term.lock().mode();
-    if mouse_reporting_active(mode) {
+    if drag.phase == Phase::Down {
+        drag.data = if mouse_reporting_active(mode) && !tx.mods().shift {
+            1.0
+        } else {
+            0.0
+        };
+    }
+    if drag.data == 1.0 {
         match drag.phase {
             Phase::Down => {
                 tx.focus("session-terminal", false);
-                *shared.last_mouse_cell.lock().unwrap_or_else(|e| e.into_inner()) = Some((col, row));
-                shared.write(encode_mouse(mode, 0, col, row, true, Mods::default()));
+                *shared
+                    .last_mouse_cell
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = Some((col, row));
+                shared.write(encode_mouse(mode, 0, col, row, true, tx.mods()));
             }
             Phase::Move if mode.intersects(TermMode::MOUSE_DRAG | TermMode::MOUSE_MOTION) => {
-                let mut last = shared.last_mouse_cell.lock().unwrap_or_else(|e| e.into_inner());
+                let mut last = shared
+                    .last_mouse_cell
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner());
                 if *last != Some((col, row)) {
                     *last = Some((col, row));
-                    shared.write(encode_mouse(mode, 32, col, row, true, Mods::default()));
+                    shared.write(encode_mouse(mode, 32, col, row, true, tx.mods()));
                 }
             }
             Phase::Up => {
-                *shared.last_mouse_cell.lock().unwrap_or_else(|e| e.into_inner()) = None;
-                shared.write(encode_mouse(mode, 0, col, row, false, Mods::default()));
+                *shared
+                    .last_mouse_cell
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner()) = None;
+                shared.write(encode_mouse(mode, 0, col, row, false, tx.mods()));
             }
             _ => {}
         }
@@ -627,7 +726,9 @@ fn handle_drag(shared: &Shared, drag: &Drag, tx: &mut Tx) {
                 term.selection = None;
                 shared.dirty.store(true, Ordering::Release);
                 drop(term);
-                if let Some(uri) = uri {
+                if let Some(uri) =
+                    uri.filter(|uri| uri.starts_with("https://") || uri.starts_with("http://"))
+                {
                     let _ = tx.open_url(&uri);
                 }
             }
@@ -635,8 +736,8 @@ fn handle_drag(shared: &Shared, drag: &Drag, tx: &mut Tx) {
     }
 }
 
-fn handle_pointer_move(shared: &Shared, x: f32, y: f32, pressing: bool) {
-    if pressing {
+fn handle_pointer_move(shared: &Shared, x: f32, y: f32, pressing: bool, mods: Mods) {
+    if pressing || mods.shift {
         return;
     }
     let mode = *shared.term.lock().mode();
@@ -645,10 +746,13 @@ fn handle_pointer_move(shared: &Shared, x: f32, y: f32, pressing: bool) {
     }
     let (cols, rows) = term_dims(shared);
     let (col, row, _) = cell_at(x, y, cols, rows);
-    let mut last = shared.last_mouse_cell.lock().unwrap_or_else(|e| e.into_inner());
+    let mut last = shared
+        .last_mouse_cell
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
     if *last != Some((col, row)) {
         *last = Some((col, row));
-        shared.write(encode_mouse(mode, 35, col, row, true, Mods::default()));
+        shared.write(encode_mouse(mode, 35, col, row, true, mods));
     }
 }
 
@@ -684,10 +788,8 @@ fn handle_wheel(shared: &Shared, ev: WheelEvent) -> bool {
 }
 
 fn csi_modifier(mods: Mods) -> Option<u8> {
-    let code = 1
-        + u8::from(mods.shift)
-        + if mods.alt { 2 } else { 0 }
-        + if mods.ctrl { 4 } else { 0 };
+    let code =
+        1 + u8::from(mods.shift) + if mods.alt { 2 } else { 0 } + if mods.ctrl { 4 } else { 0 };
     (code > 1).then_some(code)
 }
 
@@ -760,9 +862,7 @@ fn key_bytes(event: &KeyEvent, app_cursor: bool) -> Option<Vec<u8>> {
             24 => tilde_key(45),
             _ => return None,
         },
-        Key::Command(c) if mods.ctrl && !mods.alt => {
-            return control_byte(*c).map(|b| vec![b])
-        }
+        Key::Command(c) if mods.ctrl && !mods.alt => return control_byte(*c).map(|b| vec![b]),
         Key::Text(s) if mods.ctrl && !mods.alt => {
             return s.chars().next().and_then(control_byte).map(|b| vec![b])
         }
@@ -784,15 +884,6 @@ fn control_byte(c: char) -> Option<u8> {
         _ => None,
     }
 }
-fn rgb(value: u32) -> Color {
-    let decode = |byte: u32| rune::color::srgb_decode(byte as f32 / 255.0);
-    Color {
-        r: decode((value >> 16) & 255),
-        g: decode((value >> 8) & 255),
-        b: decode(value & 255),
-        a: 1.0,
-    }
-}
 fn resolve(color: AnsiColor, colors: &Colors) -> Color {
     let value = match color {
         AnsiColor::Spec(rgb) => rgb,
@@ -804,9 +895,24 @@ fn resolve(color: AnsiColor, colors: &Colors) -> Color {
     rgb(((value.r as u32) << 16) | ((value.g as u32) << 8) | value.b as u32)
 }
 fn default_color(index: usize) -> Rgb {
+    use terminal::palette::*;
     const ANSI: [u32; 16] = [
-        0x000000, 0xcd3131, 0x0dbc79, 0xe5e510, 0x2472c8, 0xbc3fbc, 0x11a8cd, 0xe5e5e5, 0x666666,
-        0xf14c4c, 0x23d18b, 0xf5f543, 0x3b8eea, 0xd670d6, 0x29b8db, 0xffffff,
+        BLACK,
+        RED,
+        GREEN,
+        YELLOW,
+        BLUE,
+        MAGENTA,
+        CYAN,
+        WHITE,
+        BRIGHT_BLACK,
+        BRIGHT_RED,
+        BRIGHT_GREEN,
+        BRIGHT_YELLOW,
+        BRIGHT_BLUE,
+        BRIGHT_MAGENTA,
+        BRIGHT_CYAN,
+        BRIGHT_WHITE,
     ];
     let hex = |n: u32| Rgb {
         r: (n >> 16) as u8,
@@ -1069,7 +1175,11 @@ mod tests {
                 parts[2].parse::<usize>().unwrap(),
                 decode_hex(parts[3]),
             );
-            let mut term = Term::new(term::Config::default(), &TermSize::new(cols, rows), NullListener);
+            let mut term = Term::new(
+                term::Config::default(),
+                &TermSize::new(cols, rows),
+                NullListener,
+            );
             let mut parser = alacritty_terminal::vte::ansi::Processor::<
                 alacritty_terminal::vte::ansi::StdSyncHandler,
             >::new();
@@ -1078,9 +1188,11 @@ mod tests {
             for indexed in term.renderable_content().display_iter {
                 let r = indexed.point.line.0;
                 if r >= 0 && (r as usize) < rows {
-                    if !indexed.cell.flags.intersects(
-                        Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER,
-                    ) && indexed.cell.c != '\0'
+                    if !indexed
+                        .cell
+                        .flags
+                        .intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER)
+                        && indexed.cell.c != '\0'
                     {
                         lines[r as usize].push(indexed.cell.c);
                         if let Some(zw) = indexed.cell.zerowidth() {
@@ -1089,10 +1201,7 @@ mod tests {
                     }
                 }
             }
-            let trimmed: Vec<String> = lines
-                .into_iter()
-                .map(|l| l.trim_end().to_owned())
-                .collect();
+            let trimmed: Vec<String> = lines.into_iter().map(|l| l.trim_end().to_owned()).collect();
             match name {
                 "basic_ansi_sgr" => assert_eq!(trimmed[0], "hello red bold-ul"),
                 "unicode_wide_combining" => assert_eq!(trimmed[0], "ASCII 日本語 🚀 cafe\u{0301}"),
@@ -1108,9 +1217,13 @@ mod tests {
                 }
                 "osc8_hyperlink" => {
                     assert_eq!(trimmed[0], "click-here");
-                    let link = term.grid()[Point::new(alacritty_terminal::index::Line(0), Column(0))]
-                        .hyperlink();
-                    assert_eq!(link.map(|l| l.uri().to_owned()), Some("https://example.com".into()));
+                    let link = term.grid()
+                        [Point::new(alacritty_terminal::index::Line(0), Column(0))]
+                    .hyperlink();
+                    assert_eq!(
+                        link.map(|l| l.uri().to_owned()),
+                        Some("https://example.com".into())
+                    );
                 }
                 other => panic!("unexpected corpus case {other}"),
             }

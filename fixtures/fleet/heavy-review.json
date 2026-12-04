@@ -1,0 +1,197 @@
+{
+  "sessions": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460001",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Sidebar navigation",
+      "goal": "Redesign sidebar with collapsible sections",
+      "status": "working",
+      "status_changed_at": "2026-11-29T14:30:00Z",
+      "last_active_at": "2026-12-01T11:45:23Z",
+      "branch_name": "feature/sidebar-redesign",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460002",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Working: Profile settings",
+      "goal": "Build comprehensive user profile editor",
+      "status": "working",
+      "status_changed_at": "2026-11-28T09:15:00Z",
+      "last_active_at": "2026-12-01T12:20:45Z",
+      "branch_name": "feature/profile-editor",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460003",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Session detail view",
+      "goal": "Display comprehensive session information",
+      "status": "review",
+      "status_changed_at": "2026-11-23T11:15:00Z",
+      "last_active_at": "2026-11-27T16:50:00Z",
+      "branch_name": "feature/session-details",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460004",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Project creation",
+      "goal": "Build new project initialization flow",
+      "status": "review",
+      "status_changed_at": "2026-11-22T14:45:00Z",
+      "last_active_at": "2026-11-26T10:20:00Z",
+      "branch_name": "feature/project-create",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460005",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Theme switcher",
+      "goal": "Implement light/dark/auto theme selection",
+      "status": "review",
+      "status_changed_at": "2026-11-21T16:30:00Z",
+      "last_active_at": "2026-11-25T13:40:00Z",
+      "branch_name": "feature/theme-switcher",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460006",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Session filters",
+      "goal": "Advanced filtering with date range and status",
+      "status": "review",
+      "status_changed_at": "2026-11-20T10:15:00Z",
+      "last_active_at": "2026-11-24T14:50:00Z",
+      "branch_name": "feature/advanced-filters",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460007",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Status badge redesign",
+      "goal": "Visual refresh of status indicator badges",
+      "status": "review",
+      "status_changed_at": "2026-11-19T13:20:00Z",
+      "last_active_at": "2026-11-23T12:10:00Z",
+      "branch_name": "ui/status-badges",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460008",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Animation polish",
+      "goal": "Add smooth transitions throughout app",
+      "status": "review",
+      "status_changed_at": "2026-11-18T10:00:00Z",
+      "last_active_at": "2026-11-22T11:30:00Z",
+      "branch_name": "ui/animations",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460009",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Keyboard shortcuts",
+      "goal": "Comprehensive keyboard navigation support",
+      "status": "review",
+      "status_changed_at": "2026-11-17T14:50:00Z",
+      "last_active_at": "2026-11-21T09:25:00Z",
+      "branch_name": "a11y/keyboard-nav",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460010",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Error boundary",
+      "goal": "Implement error handling and recovery UI",
+      "status": "review",
+      "status_changed_at": "2026-11-16T08:30:00Z",
+      "last_active_at": "2026-11-20T16:15:00Z",
+      "branch_name": "feature/error-boundaries",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460011",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Loading states",
+      "goal": "Skeleton loaders and progressive content",
+      "status": "review",
+      "status_changed_at": "2026-11-15T11:45:00Z",
+      "last_active_at": "2026-11-19T13:50:00Z",
+      "branch_name": "ui/loading-states",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460012",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Drag and drop",
+      "goal": "Reorder sessions with drag and drop",
+      "status": "review",
+      "status_changed_at": "2026-11-14T16:15:00Z",
+      "last_active_at": "2026-11-18T10:30:00Z",
+      "branch_name": "feature/drag-drop",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460013",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Context menu",
+      "goal": "Right-click context menu for sessions",
+      "status": "review",
+      "status_changed_at": "2026-11-13T09:00:00Z",
+      "last_active_at": "2026-11-17T14:45:00Z",
+      "branch_name": "ui/context-menu",
+      "agent": "codexCLI"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460014",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Clipboard integration",
+      "goal": "Copy session details to clipboard",
+      "status": "review",
+      "status_changed_at": "2026-11-12T12:30:00Z",
+      "last_active_at": "2026-11-16T11:20:00Z",
+      "branch_name": "feature/clipboard",
+      "agent": "claudeCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460015",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Undo/redo system",
+      "goal": "Track actions and enable undo/redo",
+      "status": "review",
+      "status_changed_at": "2026-11-11T15:45:00Z",
+      "last_active_at": "2026-11-15T09:10:00Z",
+      "branch_name": "feature/undo-redo",
+      "agent": "openCode"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460016",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Custom fonts",
+      "goal": "Support custom font selection per user",
+      "status": "review",
+      "status_changed_at": "2026-11-10T10:15:00Z",
+      "last_active_at": "2026-11-14T13:30:00Z",
+      "branch_name": "feature/custom-fonts",
+      "agent": "antigravity"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655460017",
+      "project_id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "title": "Review: Voice commands",
+      "goal": "Voice control for common actions",
+      "status": "review",
+      "status_changed_at": "2026-11-09T14:00:00Z",
+      "last_active_at": "2026-11-13T16:40:00Z",
+      "branch_name": "a11y/voice-commands",
+      "agent": "codexCLI"
+    }
+  ],
+  "projects": [
+    {
+      "id": "6ba7b810-9dad-11d1-80b4-00c04fd430c8",
+      "name": "Flotilla"
+    }
+  ]
+}

@@ -1,7 +1,12 @@
 //! Fleet presentation: session grouping and dock badge logic
 //! Implements FleetAttention (oldest-first grouping by status)
 
-use crate::domain::{SessionStatus, SessionWaitingReason};
+pub mod draft;
+pub mod fixture;
+pub mod sidebar;
+pub mod status;
+
+use crate::domain::SessionStatus;
 use std::collections::HashSet;
 use uuid::Uuid;
 
@@ -99,4 +104,3 @@ mod tests {
         assert_eq!(result.dock_badge_label, Some("2".to_string()));
     }
 }
-

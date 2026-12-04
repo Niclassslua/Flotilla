@@ -44,7 +44,7 @@ final class AppEnvironment {
     init() {
         let isUnitTestHost = NSClassFromString("XCTestCase") != nil
         isUITesting = ProcessInfo.processInfo.environment["UI_TESTING"] == "1"
-        isBoardDemo = ProcessInfo.processInfo.environment["FLOTILLA_DEMO_DATA"] == "1"
+        isBoardDemo = FleetFixtureLoader.isDemo
         let useCoreInUITesting = isUITesting && !isBoardDemo
 
         let locator = PATHExecutableLocator()
@@ -110,7 +110,9 @@ final class AppEnvironment {
             // In-memory on purpose: the demo fleet and unit-test host must
             // never reach the user's `flotilla.sqlite`.
             let repository = Self.makeInMemoryRepositoryOrCrash()
-            if isBoardDemo {
+            if let fixture = FleetFixtureLoader.fixtureName {
+                FleetFixtureLoader.seed(into: repository, name: fixture)
+            } else if isBoardDemo {
                 BoardDemoFixtures.seed(into: repository)
             }
             sessionRepository = repository

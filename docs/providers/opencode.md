@@ -113,3 +113,7 @@ provider integration probes; screen captures are not used for these states.
 
 - No captured screens; the generic fallback's behavior for OpenCode remains
   unverified. Hook and private-server feeds cover the documented states.
+
+## Linux M3 smoke check (2026-12-02)
+
+Ubuntu 24.04 arm64, CLI 1.19.6. A fresh Git repository reached the composer in a 120×40 tmux pane and displayed the provider connection hint. Startup did not show a folder-trust prompt. An authenticated turn and its plugin events remain unverified. See [Linux verification](../linux-verification.md).

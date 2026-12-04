@@ -30,6 +30,9 @@ enum TmuxSessionWrapping {
     /// Dedicated per-app socket name so Flotilla never attaches to the machine's
     /// shared `default` server.
     static var socketName: String {
+        if FleetFixtureLoader.fixtureName != nil {
+            return "flotilla-gallery-\(ProcessInfo.processInfo.processIdentifier)"
+        }
         let override = ProcessInfo.processInfo.environment["FLOTILLA_TMUX_SOCKET"]
         #if FLOTILLA_EPHEMERAL
         // Never let an isolated preview opt into the live server.
@@ -42,7 +45,7 @@ enum TmuxSessionWrapping {
         }
         // The demo fleet reaps every `flotilla-<UUID>` session it doesn't
         // know at launch; on the shared socket that is the user's real fleet.
-        if ProcessInfo.processInfo.environment["FLOTILLA_DEMO_DATA"] == "1" {
+        if FleetFixtureLoader.isDemo {
             return "flotilla-demo"
         }
         return "flotilla"

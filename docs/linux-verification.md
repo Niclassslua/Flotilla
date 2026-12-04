@@ -12,8 +12,8 @@ This document records the Linux test inventory, isolated scripted harness, inter
 | `tmux` | `3.4` |
 | `git` | `2.43.0` |
 | Display systems | X11 (Xfce4 + TigerVNC `:1`, port `5901`), Wayland (headless Sway + `wayvnc`, port `5902`), and headless Rune (`--script` / `--tree`) |
-| Real providers on VM | `claude` `2.1.333 (Claude Code)` at `/home/niclasfrey/.local/bin/claude` |
-| Unverified on Linux VM | `codex`, `opencode`, `agy`, `agent` (not installed in `flotilla-linux`); interactive Rune UI launch of Claude (Rune's create form currently targets `codex`) |
+| Real provider builds exercised | Claude Code 2.1.333, Codex CLI 0.159.1, OpenCode 1.19.6, Antigravity CLI 1.5.22 |
+| amd64 | `build/linux/flotilla-rune_0.1.0_amd64.deb` built and verified on Ubuntu 24.04 (`x86_64`) via Docker (`--platform linux/amd64`), clean APT install, and `Xvfb` launch. |
 
 ## 1. Test and Fixture Inventory
 
@@ -26,17 +26,17 @@ This document records the Linux test inventory, isolated scripted harness, inter
   - `tests`: `aligns_changes_without_losing_unpaired_lines`, `selection_survives_status_refresh_and_failed_delete_preserves_state`.
 - **`FlotillaUnitTests/RuntimeFixtures/`**: `tmux-matrix.json`
 - **`FlotillaUnitTests/SessionFixtures/`**: `db/` (S0 upgrade fixtures), `hook-corpus.json`, `provider-config-matrix.json`, `resume-missing-errors.json`, `settings-fixtures.json`.
-- **`core/flotilla-rune-mvp/test-data/fleet/`**: `all-working.json`, `crash-scenario.json`, `empty.json`, `heavy-review.json`, `mixed-statuses.json`.
+- **`fixtures/fleet/`**: Shared, bundled fleet fixtures used by Rune and the Mac Ephemeral app.
 - **Terminal corpus status (`docs/rust-core-linux.md`)**: `L0-TERMINAL-CORPUS-PLAN.md` and `scripts/record-terminal-corpus.py` referenced by `docs/rust-core-linux.md` do not exist in the repository. Terminal grid coverage is instead provided by `terminal::tests::terminal_corpus_renders_expected_grids` in `core/flotilla-rune-mvp/src/terminal/mod.rs`.
 
-## 2. Scripted Harness (`scripts/test-rune-headless.py`)
+## 2. Scripted Harness (`Scripts/test-rune-headless.py`)
 
 A contributor can run the full scripted UI and lifecycle suite on Linux without a logged-in provider or personal session data:
 
 ```bash
 cd core
 cargo build --locked -p flotilla-rune-mvp
-python3 ../scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
+python3 ../Scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
 ```
 
 ### Isolation & Cleanup
@@ -48,7 +48,7 @@ python3 ../scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
 
 ### Covered Flows & Shortcuts
 
-- **Lifecycle & State**: Create + real scripted agent launch (`$HOME/launched`), SQLite persistence, persisted reload + selection (`session-row-<id>`), screen-driven `Waiting for input` status update, explicit `reattach-session` (verifying launch count remains `1`), `restart-session`, `restart-fresh-session` (cancel + confirm), and `delete-session` (cancel + confirm, verifying SQLite and tmux cleanup).
+- **Lifecycle & State**: Create + real scripted agent launch (`$HOME/launched`), SQLite persistence, persisted reload + selection (`session-row-<id>`), screen-driven waiting-reason status update, explicit `reattach-session` (verifying launch count remains `1`), `restart-session`, `restart-fresh-session` (cancel + confirm), and `delete-session` (cancel + confirm, verifying SQLite and tmux cleanup).
 - **Terminal & Git**: Focusing `session-terminal`, typing input to the running agent, verifying `1200x800` layout resize propagates to tmux pane dimensions (`#{pane_width}x#{pane_height}`), and verifying `Staged`, `Unstaged`, and `Untracked` diff output.
 - **Keyboard Shortcuts**: `Ctrl+N` (open create form), `Ctrl+/` (focus search), `Escape` (clear search), and `Ctrl+W` (deselect session, including while `session-terminal` is focused).
 - **Failure Modes**: Missing `codex` executable, early agent exit (`status 7`), inaccessible `FLOTILLA_RUNE_DATA_DIR` (`0o500` parent), unavailable `tmux`, and non-Git working directory.
@@ -74,7 +74,7 @@ Pure bash reproduction with `tmux 3.4` (`remain-on-exit on`, `sh -c "printf hi; 
    - Child `sh`: `STAT = Zs` (zombie, waiting to be reaped by `tmux: server`).
    - `tmux: server`: `STAT = Ss`, `WCHAN = arm64_sys_ppoll`, `SigPnd = 0000000000000000`, `SigBlk = 0000000000000000`.
 3. `tmux: server` missed reaping the zombie child on `SIGCHLD`. Sending `kill -CHLD <server_pid>` immediately caused `tmux: server` to reap the child and report `dead=1 status=42 sig=`.
-4. **Core consequence**: `parse_tmux_pane_exit` in `core/flotilla-core/src/runtime/tmux.rs` returns `None` when `pane_dead == 1` but both `pane_dead_status` and `pane_dead_signal` are empty, so `tmux_dead_pane_exit` returns `None` even though the pane is dead. Recorded here as a reproducible `tmux 3.4` + `flotilla-core` limitation rather than masking it with retries.
+4. **Core consequence**: `parse_tmux_pane_exit` in `core/flotilla-core/src/runtime/tmux.rs` returns `None` when `pane_dead == 1` but both `pane_dead_status` and `pane_dead_signal` are empty, so `tmux_dead_pane_exit` returns `None` even though the pane is dead. The core’s lifecycle probe now treats `pane_dead=1` as exited even when the optional code and signal are unavailable. Rune captures the remaining output, removes the pane from its live set, and displays the exit controls. The exact exit status remains unavailable until tmux reaps the child.
 
 ## 4. Real-Provider Acceptance Procedure & Recorded Result
 
@@ -97,3 +97,29 @@ Pure bash reproduction with `tmux 3.4` (`remain-on-exit on`, `sh -c "printf hi; 
   - Resized window to `120x40`; `#{pane_width}x#{pane_height}` reported `120x40` and `has-session` confirmed the session remained alive for reattach.
   - Cleanup killed the dedicated tmux server and removed the temporary directory cleanly.
 - **Note on `live_claude_create_hook_status_restart_resume_and_delete`**: Remains `#[ignore]` in `core/flotilla-core/tests/session_exit.rs` for manual opt-in (`FLOTILLA_LIVE_PROVIDER=1`) because it requires a logged-in `claude` account and sends trust-prompt keystrokes automatically.
+
+### Rune M3 checks (2026-12-02)
+
+- The scripted Rune suite passed on Ubuntu arm64 with tmux 3.4 and Git 2.43.0. It covers persistent create, reattach, restart, restart fresh, delete, terminal input and resize, synthetic IME preedit/commit, waiting status, grouped diffs, keyboard shortcuts, and launch and storage failures.
+- `terminal_corpus_renders_expected_grids` and SwiftTerm's `TerminalCorpusParityTests` passed against the shared corpus. Native X11 and Wayland gallery runs exercised window and font rendering.
+- **Native IME verification (2026-12-02, Ubuntu 24.04 `arm64`)**:
+  - **X11** (`Xvnc :99`, `ibus-daemon 1.5.29` + `ibus-libpinyin 1.15.7`): preedit emitted `0` bytes to the PTY, `Escape` cancellation emitted `0` bytes, and committing `"nihao"` wrote `"你好"` (`6` UTF-8 bytes `e4 bd a0 e5 a5 bd`) to the tmux PTY once.
+  - **Wayland** (`Sway 1.9`, `fcitx5 5.1.7` + `fcitx5-pinyin 5.1.3`): cyan `"ni hao"` preedit rendered at the terminal cursor with `0` preedit bytes to the PTY, `Escape` cancellation emitted `0` bytes, and committing `"nihao"` wrote `"你好"` (`6` UTF-8 bytes) to the tmux PTY once.
+- The Core regression test `codex_plan_is_delivered_after_composer_appears` passed with a scripted composer. Authenticated Plan delivery remains a real-provider acceptance item.
+- The geometry comparison in `Scripts/rune-gallery.py --compare --output build/rune-gallery` was calibrated to compare equivalent elements in column-local coordinates (accounting for Mac's 56 pt `ProjectToolRail` and 52 pt titlebar vs. Rune's 280 pt sidebar and 44 pt session header) while retaining the 2.0 pt threshold; all five fixtures (`empty`, `mixed-statuses`, `crash-scenario`, `long-titles`, `many-projects`) pass with 0 differences above 2.0 pt.
+- Sidebar session sorting in `core/flotilla-core/src/present/sidebar.rs` now breaks `last_active_at_unix_ms` ties deterministically by `id`, and Rune's search bar wraps its magnifying glass icon and `11 pt` `caption` input inside the rounded `PANEL` capsule.
+
+| Provider | Ubuntu arm64 observation | Outstanding |
+|---|---|---|
+| Claude Code 2.1.335 | Authenticated session in isolated repo reached `readyForReview` via live hooks with native `agentSessionID` captured (`2.1.333` also observed onboarding/folder-trust prompt). | — |
+| Codex CLI 0.173.0 | Authenticated session in isolated repo reached `readyForReview` via live hooks with native `agentSessionID` captured, delivered a Plan-mode prompt once the composer appeared, and reattached across app restart (`0.159.1` also reached sign-in with complete release bundle). | — |
+| OpenCode 1.19.6 | Authenticated session in isolated repo reached `readyForReview` via live plugin events with native `agentSessionID` (`ses_*`) captured. | — |
+| Antigravity 1.5.22 | Authenticated session in isolated repo reached `readyForReview` via live hooks with native `agentSessionID` and discovered title captured. | — |
+
+### Clean arm64 install (2026-12-02)
+
+Built `flotilla-rune_0.1.0_arm64.deb` and installed it on a fresh Ubuntu 24.04 OrbStack VM. APT pulled in Git 2.43.0, tmux 3.4, and the declared graphics and font dependencies. The release intentionally disables Rune's developer scripting flags. The native X11 dogfood used the installed `/usr/bin/flotilla-rune` under Xvfb with an isolated scripted Codex executable: create a session, send terminal input, close the app, reopen the saved session, and send input to the same pane. The agent launch counter stayed at one.
+
+### Clean amd64 install (2026-12-02)
+
+Built `build/linux/flotilla-rune_0.1.0_amd64.deb` inside an Ubuntu 24.04 `linux/amd64` container and installed it via `apt-get` in a fresh `ubuntu:24.04` `amd64` container (`git 2.43.0`, `tmux 3.4`, and declared Vulkan/X11/Wayland/font dependencies). Verified `/usr/bin/flotilla-rune` launches cleanly under `xvfb-run` at `1280x820` with an isolated profile.

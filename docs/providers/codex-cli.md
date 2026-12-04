@@ -191,3 +191,7 @@ message (Plan mode), and any screen.
   a separate path.
 - `codex archive` is a safer handoff cleanup candidate than deleting the
   rollout file; source cleanup currently removes transcript files only.
+
+## Linux M3 smoke check (2026-12-02)
+
+Ubuntu 24.04 arm64, CLI 0.159.1. The bare release binary reported missing local package components for daemon startup. The complete Linux bundle reached sign-in in a 120×40 pane. The shared core's scripted composer test passed for Plan delivery. A live authenticated Plan turn and its hook events remain unverified. See [Linux verification](../linux-verification.md).

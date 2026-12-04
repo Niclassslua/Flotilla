@@ -68,6 +68,9 @@ targets:
       - path: Flotilla
       - path: Flotilla.icon
         buildPhase: resources
+      - path: fixtures/fleet
+        type: folder
+        buildPhase: resources
     info:
       path: Flotilla/Info.plist
       properties:
@@ -116,6 +119,9 @@ targets:
     sources:
       - path: Flotilla
       - path: FlotillaEphemeral.icon
+        buildPhase: resources
+      - path: fixtures/fleet
+        type: folder
         buildPhase: resources
     info:
       path: Flotilla/Info.plist
