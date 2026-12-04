@@ -1,0 +1,509 @@
+diff --git a/core/flotilla-rune-mvp/src/main.rs b/core/flotilla-rune-mvp/src/main.rs
+index 4417bdbf..e954e672 100644
+--- a/core/flotilla-rune-mvp/src/main.rs
++++ b/core/flotilla-rune-mvp/src/main.rs
+@@ -48,8 +48,8 @@ struct AppState {
+     service: SessionService,
+     fixture: bool,
+     live: HashSet<String>,
+-    terminal: Option<(String, Terminal)>,
+-    terminal_error: Option<String>,
++    terminals: HashMap<String, Terminal>,
++    terminal_errors: HashMap<String, String>,
+     sessions: Vec<CoreSessionRecord>,
+     selected: Option<String>,
+     focused_session_id: Option<String>,
+@@ -57,6 +57,7 @@ struct AppState {
+     presentation: ui::shell::Presentation,
+     session_group: FleetGroup,
+     grid_membership: Vec<String>,
++    grid: ui::grid::GridState,
+     ci_needs_you: HashSet<String>,
+     back: Vec<Destination>,
+     forward: Vec<Destination>,
+@@ -100,8 +101,8 @@ impl AppState {
+             service,
+             fixture: false,
+             live: HashSet::new(),
+-            terminal: None,
+-            terminal_error: None,
++            terminals: HashMap::new(),
++            terminal_errors: HashMap::new(),
+             sessions: Vec::new(),
+             selected: None,
+             focused_session_id: None,
+@@ -109,6 +110,7 @@ impl AppState {
+             presentation: ui::shell::Presentation::default(),
+             session_group: FleetGroup::default(),
+             grid_membership: Vec::new(),
++            grid: ui::grid::GridState::default(),
+             ci_needs_you: HashSet::new(),
+             back: Vec::new(),
+             forward: Vec::new(),
+@@ -146,19 +148,19 @@ impl AppState {
+         if self.fixture || !self.ready || self.busy {
+             return;
+         }
+-        if matches!(request, Request::Restart { .. }) {
+-            self.terminal = None;
+-            self.terminal_error = None;
++        if let Request::Restart { id, .. } = &request {
++            self.terminals.remove(id);
++            self.terminal_errors.remove(id);
+         }
+-        if matches!(request, Request::Reattach { .. }) {
++        if let Request::Reattach { id } = &request {
+             if self
+-                .terminal
+-                .as_ref()
+-                .is_some_and(|(_, terminal)| terminal.disconnected())
++                .terminals
++                .get(id)
++                .is_some_and(Terminal::disconnected)
+             {
+-                self.terminal = None;
++                self.terminals.remove(id);
+             }
+-            self.terminal_error = None;
++            self.terminal_errors.remove(id);
+         }
+         match self.service.send(request) {
+             Ok(()) => {
+@@ -293,7 +295,7 @@ impl AppState {
+             }
+         }
+         tx.focus(
+-            if self.terminal.is_some() {
++            if self.selected_terminal().is_some() {
+                 "session-terminal"
+             } else {
+                 "session-title"
+@@ -305,7 +307,7 @@ impl AppState {
+     fn cancel_rename(&mut self, tx: &mut Tx) {
+         if self.rename_session.take().is_some() {
+             tx.focus(
+-                if self.terminal.is_some() {
++                if self.selected_terminal().is_some() {
+                     "session-terminal"
+                 } else {
+                     "session-title"
+@@ -361,32 +363,26 @@ impl AppState {
+ 
+     pub(crate) fn set_presentation(&mut self, presentation: ui::shell::Presentation) {
+         self.presentation = presentation;
+-        if presentation == ui::shell::Presentation::Focus
+-            && self.destination.is_collection()
+-            && self.selected.is_some()
+-            && !self.fixture
+-        {
+-            self.attach_terminal();
++        self.grid.picker = None;
++        if self.destination.is_collection() && !self.fixture {
++            self.attach_terminals();
+         }
+     }
+ 
+-    #[allow(dead_code)]
+     pub(crate) fn toggle_presentation(&mut self, presentation: ui::shell::Presentation) {
+         if self.destination.is_collection() && self.presentation == presentation {
+             self.set_presentation(ui::shell::Presentation::Focus);
+         } else {
+-            self.navigate(Destination::AllSessions);
++            if !self.destination.is_collection() {
++                self.navigate(Destination::AllSessions);
++            }
+             self.set_presentation(presentation);
+         }
+     }
+ 
+     #[allow(dead_code)]
+     pub(crate) fn toggle_grid_membership(&mut self, session_id: &str) {
+-        if let Some(pos) = self.grid_membership.iter().position(|id| id == session_id) {
+-            self.grid_membership.remove(pos);
+-        } else if self.sessions.iter().any(|row| row.id == session_id) {
+-            self.grid_membership.push(session_id.to_owned());
+-        }
++        ui::grid::toggle_membership(self, session_id);
+     }
+ 
+     fn prune_scope(&mut self) {
+@@ -515,12 +511,13 @@ impl AppState {
+         self.destination = destination;
+         self.rename_session = None;
+         self.show_output = false;
+-        self.terminal = None;
+-        self.terminal_error = None;
++        self.grid.picker = None;
++        if !self.fixture {
++            self.attach_terminals();
++        }
+         let Some(id) = self.selected.clone().filter(|_| !self.fixture) else {
+             return;
+         };
+-        self.attach_terminal();
+         if let Err(error) = self.service.send(Request::Capture { id: id.clone() }) {
+             self.message = Some(error);
+         }
+@@ -532,24 +529,58 @@ impl AppState {
+     fn refresh_diff(&mut self) {
+         ui::inspector::refresh(self);
+     }
+-    fn attach_terminal(&mut self) {
+-        let Some(id) = self.selected.clone() else {
+-            return;
++
++    pub(crate) fn selected_terminal(&self) -> Option<&Terminal> {
++        self.selected
++            .as_deref()
++            .and_then(|id| self.terminals.get(id))
++    }
++
++    pub(crate) fn focused_terminal(&self, focused_key: Option<&str>) -> Option<&Terminal> {
++        let id = if focused_key == Some("session-terminal") {
++            self.selected.as_deref()?
++        } else {
++            ui::grid::session_id_for_terminal_key(focused_key)?
+         };
+-        if !self.live.contains(&id)
+-            || self
+-                .terminal
+-                .as_ref()
+-                .is_some_and(|(current, _)| current == &id)
+-        {
++        self.terminals.get(id)
++    }
++
++    fn focused_terminal_mut(&mut self, focused_key: Option<&str>) -> Option<&mut Terminal> {
++        let id = if focused_key == Some("session-terminal") {
++            self.selected.clone()?
++        } else {
++            ui::grid::session_id_for_terminal_key(focused_key)?.to_owned()
++        };
++        self.terminals.get_mut(&id)
++    }
++
++    pub(crate) fn attach_terminals(&mut self) {
++        if self.fixture {
+             return;
+         }
+-        match Terminal::attach(&id, &self.service.tmux, &self.service.tmux_executable) {
+-            Ok(terminal) => {
+-                self.terminal = Some((id, terminal));
+-                self.terminal_error = None;
++        let targets: Vec<String> =
++            if self.destination.is_collection() && self.presentation == ui::shell::Presentation::Grid
++            {
++                ui::grid::visible_sessions(self)
++                    .into_iter()
++                    .map(|row| row.id.clone())
++                    .collect()
++            } else {
++                self.selected.iter().cloned().collect()
++            };
++        for id in targets {
++            if !self.live.contains(&id) || self.terminals.contains_key(&id) {
++                continue;
++            }
++            match Terminal::attach(&id, &self.service.tmux, &self.service.tmux_executable) {
++                Ok(terminal) => {
++                    self.terminals.insert(id.clone(), terminal);
++                    self.terminal_errors.remove(&id);
++                }
++                Err(error) => {
++                    self.terminal_errors.insert(id, error);
++                }
+             }
+-            Err(error) => self.terminal_error = Some(error),
+         }
+     }
+     fn apply_update(&mut self, update: Update) {
+@@ -669,14 +700,9 @@ impl AppState {
+                 } else if matches!(action, Some(Action::Create)) {
+                     self.stay_on_create = false;
+                 }
+-                if self
+-                    .selected
+-                    .as_ref()
+-                    .is_some_and(|id| !self.live.contains(id))
+-                {
+-                    self.terminal = None;
+-                }
+-                self.attach_terminal();
++                self.terminals.retain(|id, _| self.live.contains(id));
++                self.terminal_errors.retain(|id, _| self.live.contains(id));
++                self.attach_terminals();
+             }
+         }
+     }
+@@ -691,7 +717,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
+                 if was_creating && !s.creating {
+                     s.overlay_origin = None;
+                     s.picker = None;
+-                    if s.terminal.is_some() {
++                    if s.selected_terminal().is_some() {
+                         tx.focus("session-terminal", true);
+                     }
+                 } else if s.refocus_goal {
+@@ -714,16 +740,19 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
+             }
+         }
+     }
+-    if let Some((_, terminal)) = &mut s.terminal {
+-        changed |= terminal.poll::<AppState>(tx);
+-        if terminal.disconnected() && s.terminal_error.is_none() {
+-            s.terminal_error = Some(
+-                terminal
+-                    .error()
+-                    .unwrap_or("Terminal disconnected")
+-                    .to_owned(),
+-            );
+-            changed = true;
++    if !s.terminals.is_empty() {
++        for (id, terminal) in &mut s.terminals {
++            changed |= terminal.poll::<AppState>(tx);
++            if terminal.disconnected() && !s.terminal_errors.contains_key(id) {
++                s.terminal_errors.insert(
++                    id.clone(),
++                    terminal
++                        .error()
++                        .unwrap_or("Terminal disconnected")
++                        .to_owned(),
++                );
++                changed = true;
++            }
+         }
+         tx.wake_after(Duration::from_millis(33));
+     }
+@@ -827,10 +856,12 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+             Key::Right => s.travel(true),
+             _ => false,
+         };
+-        if moved && s.terminal.is_some() {
++        if moved && s.selected_terminal().is_some() {
+             tx.focus("session-terminal", true);
+         }
+         moved
++    } else if ui::grid::handle_key(s, ev, tx) {
++        true
+     } else if ev.is_command('w') {
+         s.navigate(Destination::Home);
+         true
+@@ -1207,26 +1238,20 @@ mod tests {
+     }
+ }
+ fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
+-    if tx.focused() != Some("session-terminal") {
++    let Some(terminal) = s.focused_terminal_mut(tx.focused()) else {
+         return false;
+-    }
++    };
+     match ime {
+         Ime::Commit(text) => {
+-            if let Some((_, terminal)) = &mut s.terminal {
+-                terminal.commit_ime(text);
+-            }
++            terminal.commit_ime(text);
+             true
+         }
+         Ime::Preedit(text, ..) => {
+-            if let Some((_, terminal)) = &mut s.terminal {
+-                terminal.set_preedit(text);
+-            }
++            terminal.set_preedit(text);
+             true
+         }
+         Ime::Enabled | Ime::Disabled => {
+-            if let Some((_, terminal)) = &mut s.terminal {
+-                terminal.set_preedit("");
+-            }
++            terminal.set_preedit("");
+             true
+         }
+         _ => false,
+diff --git a/core/flotilla-rune-mvp/src/ui/inspector.rs b/core/flotilla-rune-mvp/src/ui/inspector.rs
+index f86287c8..04734bc5 100644
+--- a/core/flotilla-rune-mvp/src/ui/inspector.rs
++++ b/core/flotilla-rune-mvp/src/ui/inspector.rs
+@@ -152,9 +152,8 @@ fn close(s: &mut AppState, tx: &mut Tx) {
+ 
+ fn restore_focus(s: &AppState, tx: &mut Tx) {
+     let live = s
+-        .terminal
+-        .as_ref()
+-        .is_some_and(|(id, terminal)| s.selected.as_ref() == Some(id) && !terminal.disconnected());
++        .selected_terminal()
++        .is_some_and(|terminal| !terminal.disconnected());
+     tx.focus(
+         if live {
+             "session-terminal"
+diff --git a/core/flotilla-rune-mvp/src/ui/mod.rs b/core/flotilla-rune-mvp/src/ui/mod.rs
+index 6b6f6ef4..b4789480 100644
+--- a/core/flotilla-rune-mvp/src/ui/mod.rs
++++ b/core/flotilla-rune-mvp/src/ui/mod.rs
+@@ -1,4 +1,5 @@
+ mod create;
++pub(crate) mod grid;
+ pub(crate) mod inspector;
+ pub(crate) mod palette;
+ mod session;
+@@ -228,12 +229,8 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
+         .h_full()
+         .fill(color(dark::surfaces::CANVAS))
+         .on_paste(|s: &mut AppState, text: &str, tx| {
+-            if !s.creating
+-                && s.confirmation.is_none()
+-                && !s.palette.open
+-                && tx.focused() == Some("session-terminal")
+-            {
+-                if let Some((_, terminal)) = &s.terminal {
++            if !s.creating && s.confirmation.is_none() && !s.palette.open {
++                if let Some(terminal) = s.focused_terminal(tx.focused()) {
+                     terminal.paste(text);
+                 }
+             }
+diff --git a/core/flotilla-rune-mvp/src/ui/palette.rs b/core/flotilla-rune-mvp/src/ui/palette.rs
+index b630517b..6fdfbb19 100644
+--- a/core/flotilla-rune-mvp/src/ui/palette.rs
++++ b/core/flotilla-rune-mvp/src/ui/palette.rs
+@@ -58,7 +58,7 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
+     let has_back = s.history_entry(false).is_some();
+     let has_forward = s.history_entry(true).is_some();
+     let has_session = s.selected.is_some();
+-    let has_terminal = s.selected.is_some() && s.terminal.is_some();
++    let has_terminal = s.selected_terminal().is_some();
+ 
+     let mut items = Vec::new();
+ 
+@@ -318,13 +318,13 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
+         }
+         PaletteAction::Travel(forward) => {
+             s.dismiss_overlay(tx);
+-            if s.travel(forward) && s.terminal.is_some() {
++            if s.travel(forward) && s.selected_terminal().is_some() {
+                 tx.focus("session-terminal", true);
+             }
+         }
+         PaletteAction::FocusTerminal => {
+             s.dismiss_overlay(tx);
+-            if s.terminal.is_some() {
++            if s.selected_terminal().is_some() {
+                 tx.focus("session-terminal", true);
+             }
+         }
+@@ -342,7 +342,7 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
+             s.dismiss_overlay(tx);
+             if exists {
+                 s.select(id);
+-                if s.terminal.is_some() {
++                if s.selected_terminal().is_some() {
+                     tx.focus("session-terminal", true);
+                 }
+             }
+diff --git a/core/flotilla-rune-mvp/src/ui/session.rs b/core/flotilla-rune-mvp/src/ui/session.rs
+index 7822d328..3ade8bfe 100644
+--- a/core/flotilla-rune-mvp/src/ui/session.rs
++++ b/core/flotilla-rune-mvp/src/ui/session.rs
+@@ -248,8 +248,8 @@ pub(super) fn view(s: &AppState) -> El {
+         .min_h(0.0)
+         .padding(spacing::SMALL)
+         .fill(color(dark::surfaces::TERMINAL));
+-    if let Some((_, terminal)) = s.terminal.as_ref().filter(|(tid, _)| tid == id) {
+-        if let Some(error) = &s.terminal_error {
++    if let Some(terminal) = s.terminals.get(id) {
++        if let Some(error) = s.terminal_errors.get(id) {
+             surface = surface.child(caption(error));
+         }
+         surface = surface.child(
+@@ -261,8 +261,9 @@ pub(super) fn view(s: &AppState) -> El {
+         );
+     } else if s.live.contains(id) {
+         surface = surface.center().child(caption(
+-            s.terminal_error
+-                .as_deref()
++            s.terminal_errors
++                .get(id)
++                .map(String::as_str)
+                 .unwrap_or("Connecting to terminal…"),
+         ));
+     } else {
+diff --git a/core/flotilla-rune-mvp/src/ui/shell.rs b/core/flotilla-rune-mvp/src/ui/shell.rs
+index 90ab30e5..7fc9c51c 100644
+--- a/core/flotilla-rune-mvp/src/ui/shell.rs
++++ b/core/flotilla-rune-mvp/src/ui/shell.rs
+@@ -139,7 +139,16 @@ pub(super) fn global_bar(s: &AppState) -> El {
+                 .child(capsule().child(deferred("keep-awake", "Keep Awake", "coffee")))
+                 .child(
+                     capsule()
+-                        .child(deferred("show-grid", "Grid", "grid"))
++                        .child(
++                            control(s, "show-grid", "Grid", "grid")
++                                .checked(
++                                    s.destination.is_collection()
++                                        && s.presentation == Presentation::Grid,
++                                )
++                                .on_press(|s: &mut AppState| {
++                                    s.toggle_presentation(Presentation::Grid);
++                                }),
++                        )
+                         .child(deferred("show-board", "Board", "board")),
+                 )
+                 .child(
+@@ -230,7 +239,13 @@ pub(super) fn destination(s: &AppState) -> El {
+                             .child(caption(s.session_scope().empty_description()))
+                     }
+                 }
+-                Presentation::Grid | Presentation::Board => col()
++                Presentation::Grid => col()
++                    .grow(1.0)
++                    .min_w(0.0)
++                    .h_full()
++                    .child(session_group_bar(s))
++                    .child(grid::view(s)),
++                Presentation::Board => col()
+                     .grow(1.0)
+                     .min_w(0.0)
+                     .h_full()
+@@ -361,7 +376,7 @@ pub(super) fn session_group_bar(s: &AppState) -> El {
+         )
+         .child(chip_row);
+     if s.presentation == Presentation::Grid {
+-        bar = bar.child(row().key("grid-controls").center_y().gap(spacing::SMALL));
++        bar = bar.child(grid::controls(s));
+     }
+     bar
+ }
+diff --git a/core/flotilla-rune-mvp/src/ui/sidebar.rs b/core/flotilla-rune-mvp/src/ui/sidebar.rs
+index 0d3b6b8b..6ad9ba49 100644
+--- a/core/flotilla-rune-mvp/src/ui/sidebar.rs
++++ b/core/flotilla-rune-mvp/src/ui/sidebar.rs
+@@ -270,6 +270,16 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
+         || agent.to_owned(),
+         |worktree| format!("{agent} · {}", worktree.branch_name),
+     );
++    let mut footer = row()
++        .center_y()
++        .gap(spacing::SMALL)
++        .w_full()
++        .child(badge(session, true))
++        .child(diff_badge(s.diff_stats.get(id)))
++        .child(el().grow(1.0));
++    if let Some(toggle) = grid::sidebar_toggle(s, id) {
++        footer = footer.child(toggle);
++    }
+     col()
+         .key(format!("session-row-{id}"))
+         .label(&session.title)
+@@ -306,12 +316,6 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
+                 .w_full()
+                 .truncate(),
+         )
+-        .child(
+-            row()
+-                .center_y()
+-                .gap(spacing::SMALL)
+-                .child(badge(session, true))
+-                .child(diff_badge(s.diff_stats.get(id))),
+-        )
++        .child(footer)
+         .on_press_tx(move |s: &mut AppState, tx| s.click_destination(destination.clone(), tx))
+ }

@@ -250,7 +250,10 @@ impl Terminal {
             match event {
                 Event::ClipboardStore(_, text) => tx.copy(text),
                 Event::ClipboardLoad(_, format) => {
-                    if self.allow_clipboard_read && tx.focused() == Some("session-terminal") {
+                    let is_terminal_focused = tx
+                        .focused()
+                        .is_some_and(|k| k == "session-terminal" || k.starts_with("grid-terminal-"));
+                    if self.allow_clipboard_read && is_terminal_focused {
                         let shared = self.shared.clone();
                         tx.read_clipboard(move |_: &mut S, content, _| {
                             shared.write(format(content.text()).into_bytes());
@@ -284,6 +287,9 @@ impl Terminal {
     pub fn paste(&self, text: &str) {
         self.shared.paste(text);
     }
+    pub fn resize(&self, width: f32, height: f32) -> bool {
+        self.shared.resize(width, height)
+    }
     pub fn set_preedit(&mut self, text: &str) {
         self.preedit = text.to_owned();
     }
@@ -297,6 +303,11 @@ impl Terminal {
 
     /// Draw a focusable terminal. The application owns the returned element's placement.
     pub fn element<S: 'static>(&self) -> El {
+        self.element_with_key::<S>("session-terminal")
+    }
+
+    /// Draw a focusable terminal with an explicit widget key (for multi-pane layouts).
+    pub fn element_with_key<S: 'static>(&self, key: impl Into<String>) -> El {
         let (cols, rows, cursor) = self.frame();
         let key_shared = self.shared.clone();
         let layout_shared = self.shared.clone();
@@ -306,7 +317,7 @@ impl Terminal {
         let wheel_shared = self.shared.clone();
         let press_shared = self.shared.clone();
         let mut view = grid(cols, CELL_WIDTH, CELL_HEIGHT, rows)
-            .key("session-terminal")
+            .key(key)
             .label("Terminal output")
             .focusable(true)
             .focus_border(rgb(dark::accent::OCEAN))
