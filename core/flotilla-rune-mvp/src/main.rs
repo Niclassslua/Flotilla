@@ -47,6 +47,8 @@ impl Destination {
 
 struct AppState {
     service: SessionService,
+    settings: ui::settings::SettingsState,
+    handoff: Option<String>,
     fixture: bool,
     live: HashSet<String>,
     terminal: Option<(String, Terminal)>,
@@ -103,6 +105,14 @@ impl Default for AppState {
 impl AppState {
     fn with_service(service: SessionService) -> Self {
         Self {
+            settings: ui::settings::SettingsState::new(
+                flotilla_core::settings::CoreAppSettings::default_with_worktree_dir(
+                    &std::path::Path::new(&service.tmux.support_dir)
+                        .join("worktrees")
+                        .to_string_lossy(),
+                ),
+            ),
+            handoff: None,
             service,
             fixture: false,
             live: HashSet::new(),
@@ -214,6 +224,29 @@ impl AppState {
         self.create();
     }
 
+    fn open_settings(&mut self, tx: &mut Tx) {
+        if self.settings.open
+            || self.creating
+            || self.confirmation.is_some()
+            || self.handoff.is_some()
+        {
+            return;
+        }
+        self.remember_overlay_focus(tx);
+        self.palette.open = false;
+        self.settings.show();
+        tx.focus("settings-search", true);
+    }
+
+    fn select_draft_project(&mut self, project: Option<&CoreProjectRecord>) {
+        self.draft.select_project(project);
+        self.draft.new_worktree &= self
+            .settings
+            .values
+            .session_defaults
+            .create_worktree_by_default;
+    }
+
     fn open_palette(&mut self, tx: &mut Tx) {
         if self.creating || self.confirmation.is_some() {
             return;
@@ -242,11 +275,23 @@ impl AppState {
             self.stay_on_create = false;
             self.message = None;
             self.draft.requires_goal = false;
+            let preferred = &self
+                .settings
+                .values
+                .session_defaults
+                .default_agent_raw_value;
+            if let Some(agent) = self
+                .agents
+                .iter()
+                .find(|agent| agent.case_name() == preferred)
+            {
+                self.draft.select_agent(*agent);
+            }
             if let Some(project) = self.active_project().cloned() {
-                self.draft.select_project(Some(&project));
+                self.select_draft_project(Some(&project));
                 self.directory = TextEdit::new(&project.root_path);
             } else if self.directory.text.trim().is_empty() {
-                self.draft.select_project(None);
+                self.select_draft_project(None);
                 self.directory = TextEdit::new(&self.general_directory_string());
             }
             tx.focus("goal", true);
@@ -275,7 +320,7 @@ impl AppState {
         let was_creating = self.creating;
         self.open_create(tx);
         if !was_creating && self.creating {
-            self.draft.select_project(Some(&project));
+            self.select_draft_project(Some(&project));
             self.directory = TextEdit::new(&project.root_path);
             let previous_goal = std::mem::replace(&mut self.goal, TextEdit::new(goal));
             self.issue_draft = Some((issue, previous_goal));
@@ -311,6 +356,8 @@ impl AppState {
             self.picker = None;
             self.confirmation = None;
             self.palette.open = false;
+            self.settings.open = false;
+            self.handoff = None;
             match self.overlay_origin.take() {
                 Some(Some(key)) => tx.focus(key, true),
                 Some(None) => tx.blur(),
@@ -320,7 +367,13 @@ impl AppState {
     }
 
     fn begin_rename(&mut self, id: &str, title: &str, tx: &mut Tx) {
-        if self.fixture || self.busy {
+        if self.fixture
+            || self.busy
+            || self
+                .sessions
+                .iter()
+                .any(|session| session.id == id && session.pending_handoff.is_some())
+        {
             return;
         }
         self.rename_session = Some(id.to_owned());
@@ -373,9 +426,7 @@ impl AppState {
                 .find(|row| row.id == *id)?
                 .project_id
                 .as_deref(),
-            Destination::AllSessions | Destination::SmartList(_) => {
-                self.session_group.project_id()
-            }
+            Destination::AllSessions | Destination::SmartList(_) => self.session_group.project_id(),
             Destination::Home => None,
         }
     }
@@ -642,7 +693,12 @@ impl AppState {
         {
             return;
         }
-        match Terminal::attach(&id, &self.service.tmux, &self.service.tmux_executable) {
+        match Terminal::attach_with_font(
+            &id,
+            &self.service.tmux,
+            &self.service.tmux_executable,
+            self.settings.values.terminal.font_size as f32,
+        ) {
             Ok(terminal) => {
                 self.terminal = Some((id, terminal));
                 self.terminal_error = None;
@@ -685,6 +741,16 @@ impl AppState {
                 }
                 self.agents = agents;
             }
+            Update::Settings { values, error } => {
+                let font_changed =
+                    self.settings.values.terminal.font_size != values.terminal.font_size;
+                self.settings.values = values;
+                self.settings.error = error;
+                if font_changed {
+                    self.terminal = None;
+                    self.attach_terminal();
+                }
+            }
             Update::Fatal(error) => {
                 self.ready = false;
                 self.busy = false;
@@ -696,6 +762,16 @@ impl AppState {
                 sessions,
                 live,
             } => {
+                if let Some((id, _)) = &self.terminal {
+                    let agent = |rows: &[CoreSessionRecord]| {
+                        rows.iter()
+                            .find(|session| &session.id == id)
+                            .map(|row| row.agent)
+                    };
+                    if agent(&self.sessions) != agent(&sessions) {
+                        self.terminal = None;
+                    }
+                }
                 self.sessions = sessions;
                 self.live = live;
                 self.prune_scope();
@@ -742,9 +818,16 @@ impl AppState {
                     Some(Action::Restart) if did_start || restored => Some("Session restarted."),
                     Some(Action::Reattach) if restored => Some("Session reattached."),
                     Some(Action::Delete) if deleted.is_some() => Some("Session deleted."),
+                    Some(Action::Handoff) if errors.is_empty() => {
+                        Some("Destination started. Checking the resumed conversation…")
+                    }
+                    Some(Action::SaveSettings) if errors.is_empty() => Some("Settings saved."),
                     Some(Action::Rename) if errors.is_empty() => None,
                     _ => None,
                 };
+                if matches!(action, Some(Action::SaveSettings)) && !errors.is_empty() {
+                    self.settings.error = Some(errors.join(" "));
+                }
                 if !errors.is_empty() {
                     let mut messages = Vec::new();
                     if let Some(success) = success {
@@ -758,7 +841,13 @@ impl AppState {
                 if let Some(id) = created {
                     self.goal = self.issue_draft.take().map_or_else(
                         || TextEdit::new(""),
-                        |(_, previous_goal)| if self.stay_on_create { TextEdit::new("") } else { previous_goal },
+                        |(_, previous_goal)| {
+                            if self.stay_on_create {
+                                TextEdit::new("")
+                            } else {
+                                previous_goal
+                            }
+                        },
                     );
                     self.draft.clear_goal();
                     if self.stay_on_create {
@@ -886,6 +975,17 @@ fn is_palette_shortcut(ev: &KeyEvent) -> bool {
 }
 
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if s.settings.open || s.handoff.is_some() {
+        if matches!(ev.key, Key::Escape) || (s.settings.open && ev.is_command(',')) {
+            s.dismiss_overlay(tx);
+            return true;
+        }
+        return false;
+    }
+    if ev.is_command(',') {
+        s.open_settings(tx);
+        return true;
+    }
     if s.palette.open {
         if matches!(ev.key, Key::Escape) || is_palette_shortcut(ev) {
             s.dismiss_overlay(tx);
@@ -941,7 +1041,9 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     } else if ev.is_command('w') {
         s.navigate(Destination::Home);
         true
-    } else if (ev.is_command('/') || ev.is_command('f')) && tx.focused() != Some(ui::monaco::FOCUS_KEY) {
+    } else if (ev.is_command('/') || ev.is_command('f'))
+        && tx.focused() != Some(ui::monaco::FOCUS_KEY)
+    {
         s.navigator_visible = true;
         tx.focus("search", true);
         true
@@ -1244,7 +1346,10 @@ mod tests {
 
         // Focusing a session remembers it for Focus presentation inside collections.
         state.select(first_session_id.clone());
-        assert_eq!(state.focused_session_id.as_deref(), Some(first_session_id.as_str()));
+        assert_eq!(
+            state.focused_session_id.as_deref(),
+            Some(first_session_id.as_str())
+        );
 
         // Enter AllSessions in Grid, scope to a project, and toggle grid membership.
         state.navigate(Destination::AllSessions);
@@ -1312,12 +1417,70 @@ mod tests {
         });
         assert!(!state.grid_membership.contains(&first_session_id));
     }
+
+    #[test]
+    fn settings_overlay_and_handoff_menu_render_and_restore_focus() {
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+        let mut rt =
+            rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+        rt.update(|_, tx| tx.focus("session-handoff", true));
+        let _ = rt.frame(0.0);
+
+        let mut cmd_comma = KeyEvent::from(Key::Command(','));
+        cmd_comma.mods.cmd = true;
+        let mut handled = false;
+        rt.update(|s, tx| handled = on_key(s, &cmd_comma, tx));
+        assert!(handled);
+        assert!(rt.state.settings.open);
+        let _ = rt.frame(0.0);
+        let mut focused = None;
+        rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
+        assert_eq!(focused.as_deref(), Some("settings-search"));
+
+        let esc = KeyEvent::from(Key::Escape);
+        rt.update(|s, tx| handled = on_key(s, &esc, tx));
+        assert!(handled);
+        assert!(!rt.state.settings.open);
+        let _ = rt.frame(0.0);
+        rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
+        assert_eq!(focused.as_deref(), Some("session-handoff"));
+
+        let claude_id = rt
+            .state
+            .sessions
+            .iter()
+            .find(|s| s.agent == AgentKind::ClaudeCode)
+            .expect("fixture has a Claude session")
+            .id
+            .clone();
+        rt.update(|s, tx| {
+            s.remember_overlay_focus(tx);
+            s.handoff = Some(claude_id);
+            tx.focus("session-handoff-close", true);
+        });
+        let _ = rt.frame(0.0);
+        rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
+        assert_eq!(focused.as_deref(), Some("session-handoff-close"));
+        rt.update(|s, tx| handled = on_key(s, &esc, tx));
+        assert!(handled);
+        assert!(rt.state.handoff.is_none());
+        let _ = rt.frame(0.0);
+        rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
+        assert_eq!(focused.as_deref(), Some("session-handoff"));
+    }
 }
 fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
     if ui::monaco::ime(s, ime, tx) {
         return true;
     }
-    if tx.focused() != Some("session-terminal") {
+    if s.settings.open || s.handoff.is_some() || tx.focused() != Some("session-terminal") {
         return false;
     }
     match ime {

@@ -18,6 +18,7 @@ use flotilla_core::{
         tmux::{TmuxConfig, TmuxServerLifetime},
     },
     session::lifecycle::{CreateSessionInput, SessionRuntimeConfig},
+    settings::{load_settings_file, save_settings_file, CoreAppSettings},
     store::{CoreIssueLinkRecord, CoreProjectRecord, CoreSessionRecord},
 };
 
@@ -40,6 +41,11 @@ pub enum Request {
         id: String,
     },
     Rename(CoreSessionRecord),
+    Handoff {
+        id: String,
+        agent: AgentKind,
+    },
+    SaveSettings(CoreAppSettings),
 }
 
 #[derive(Debug)]
@@ -50,6 +56,8 @@ pub enum Action {
     Delete,
     Capture,
     Rename,
+    Handoff,
+    SaveSettings,
 }
 
 pub enum Update {
@@ -62,6 +70,10 @@ pub enum Update {
         live: HashSet<String>,
     },
     Fatal(String),
+    Settings {
+        values: CoreAppSettings,
+        error: Option<String>,
+    },
     Batch {
         action: Option<Action>,
         events: Vec<Event>,
@@ -188,20 +200,33 @@ fn run(
             .unwrap_or_default()
     };
     let (path, home) = (env("PATH"), env("HOME"));
-    let agents: Vec<_> = all_agent_descriptors()
-        .into_iter()
-        .filter(|descriptor| descriptor.kind != AgentKind::CursorAgent)
-        .filter_map(|descriptor| {
-            let exe = config
-                .settings
-                .agent_overrides
-                .paths
-                .get(&descriptor.settings_key)
-                .filter(|value| !value.is_empty())
-                .unwrap_or(&descriptor.binary_name);
-            locate_executable_in(exe, &path, &home, &[]).map(|_| descriptor.kind)
-        })
-        .collect();
+    let settings_path = PathBuf::from(&config.support_dir)
+        .join("settings.json")
+        .to_string_lossy()
+        .into_owned();
+    let mut config = config;
+    let loaded = load_settings_file(settings_path.clone(), config.default_worktree_dir.clone());
+    if !matches!(std::fs::metadata(&settings_path), Err(error) if error.kind() == std::io::ErrorKind::NotFound)
+    {
+        config.settings = loaded.settings;
+    }
+    config.default_worktree_dir = config.settings.worktree_base_directory.clone();
+    let available_agents = |settings: &CoreAppSettings| {
+        all_agent_descriptors()
+            .into_iter()
+            .filter_map(|descriptor| {
+                let exe = settings
+                    .agent_overrides
+                    .paths
+                    .get(&descriptor.settings_key)
+                    .filter(|value| !value.is_empty())
+                    .unwrap_or(&descriptor.binary_name);
+                locate_executable_in(exe, &path, &home, &[]).map(|_| descriptor.kind)
+            })
+            .collect::<Vec<_>>()
+    };
+    let mut agents = available_agents(&config.settings);
+    let initial_settings = config.settings.clone();
     let (events_tx, events_rx) = mpsc::channel();
     let core = Core::with_runtime_config(config, Arc::new(Events(events_tx)))
         .map_err(|error| format!("Cannot open session storage: {error}"))?;
@@ -226,6 +251,16 @@ fn run(
     apply_live(&mut live, &startup);
     let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
     if updates
+        .send(Update::Settings {
+            values: initial_settings,
+            error: (!loaded.decoded_ok)
+                .then(|| "Settings could not be read. The existing file was kept.".into()),
+        })
+        .is_err()
+    {
+        return Ok(());
+    }
+    if updates
         .send(Update::Catalog {
             projects: fleet.projects,
             agents: agents.clone(),
@@ -241,9 +276,62 @@ fn run(
         return Ok(());
     }
 
-    core.send(Command::EnablePolling { home });
+    if !startup.is_empty() {
+        let sessions = core
+            .sessions_snapshot()
+            .map_err(|error| error.to_string())?;
+        let _ = updates.send(Update::Batch {
+            action: None,
+            events: startup,
+            sessions,
+            live: live.clone(),
+        });
+    }
+    core.send(Command::EnablePolling { home: home.clone() });
     loop {
         let (action, events) = match requests.recv_timeout(Duration::from_millis(100)) {
+            Ok(Request::SaveSettings(settings)) => {
+                let events = match save_settings_file(settings_path.clone(), settings.clone()) {
+                    Ok(()) => {
+                        let events = execute(Command::UpdateSettings {
+                            settings: settings.clone(),
+                        })?;
+                        agents = available_agents(&settings);
+                        let projects = core
+                            .fleet_snapshot()
+                            .map_err(|error| error.to_string())?
+                            .projects;
+                        let _ = updates.send(Update::Catalog {
+                            projects,
+                            agents: agents.clone(),
+                        });
+                        let _ = updates.send(Update::Settings {
+                            values: settings,
+                            error: None,
+                        });
+                        events
+                    }
+                    Err(error) => vec![Event::OperationFailed {
+                        operation: "save_settings".into(),
+                        session_id: None,
+                        message: error.to_string(),
+                    }],
+                };
+                (Some(Action::SaveSettings), events)
+            }
+            Ok(Request::Rename(session)) => {
+                let mut events = Vec::new();
+                if let Some(mut current) = core
+                    .session_snapshot(session.id)
+                    .map_err(|error| error.to_string())?
+                {
+                    if current.pending_handoff.is_none() {
+                        current.title = session.title;
+                        events = execute(Command::SaveSession { session: current })?;
+                    }
+                }
+                (Some(Action::Rename), events)
+            }
             Ok(request) => {
                 let (action, events) = handle(request, &agents, &mut execute)?;
                 (Some(action), events)
@@ -286,7 +374,7 @@ fn apply_live(live: &mut HashSet<String>, events: &[Event]) {
             | Event::SessionRestored { session_id, .. } => {
                 live.insert(session_id.clone());
             }
-            Event::SessionCreated { session } => {
+            Event::SessionCreated { session } if session.pending_handoff.is_none() => {
                 live.remove(&session.id);
             }
             Event::SessionDeleted { session_id } | Event::ProcessExited { session_id, .. } => {
@@ -332,7 +420,16 @@ fn handle(
             Action::Capture,
             Command::CaptureScrollback { session_id: id },
         ),
-        Request::Rename(session) => (Action::Rename, Command::SaveSession { session }),
+        Request::Handoff { id, agent } => (
+            Action::Handoff,
+            Command::HandoffSession {
+                session_id: id,
+                agent,
+            },
+        ),
+        Request::SaveSettings(_) | Request::Rename(_) => {
+            unreachable!("handled by the service worker")
+        }
     };
     Ok((action, execute(command)?))
 }
@@ -554,8 +651,8 @@ mod tests {
                 draft.select_agent(AgentKind::CodexCli);
                 draft
             }
-                .launch(sb.root.join("repo").to_str().unwrap(), "Ship Rune")
-                .unwrap(),
+            .launch(sb.root.join("repo").to_str().unwrap(), "Ship Rune")
+            .unwrap(),
         ))
         .unwrap();
         let Update::Batch {
@@ -720,8 +817,8 @@ mod tests {
                 draft.select_agent(AgentKind::CodexCli);
                 draft
             }
-                .launch(sb.root.join("repo").to_str().unwrap(), "Missing bin")
-                .unwrap(),
+            .launch(sb.root.join("repo").to_str().unwrap(), "Missing bin")
+            .unwrap(),
         ))
         .unwrap();
         let Update::Batch {
@@ -767,8 +864,8 @@ mod tests {
                 draft.select_agent(AgentKind::CodexCli);
                 draft
             }
-                .launch(sb.root.join("repo").to_str().unwrap(), "No tmux")
-                .unwrap(),
+            .launch(sb.root.join("repo").to_str().unwrap(), "No tmux")
+            .unwrap(),
         ))
         .unwrap();
         let Update::Batch {
@@ -824,11 +921,11 @@ mod tests {
                 draft.select_agent(AgentKind::CodexCli);
                 draft
             }
-                .launch(
-                    sb.root.join("repo").to_str().unwrap(),
-                    "Keep on failed delete",
-                )
-                .unwrap(),
+            .launch(
+                sb.root.join("repo").to_str().unwrap(),
+                "Keep on failed delete",
+            )
+            .unwrap(),
         ))
         .unwrap();
         let Update::Batch { sessions, live, .. } =
@@ -883,5 +980,57 @@ mod tests {
         assert!(events.iter().any(|e| matches!(e, Event::OperationFailed { operation, .. } if operation == "delete_session")));
         assert_eq!(sessions.len(), 1);
         assert!(live.contains(&id));
+    }
+
+    #[test]
+    fn settings_save_persists_across_service_reopen() {
+        let sb = Sandbox::new("settings-persist");
+        let worktrees = sb.root.join("custom-worktrees");
+        std::fs::create_dir_all(&worktrees).unwrap();
+
+        let svc = SessionService::start_with_config(sb.config(None));
+        let Update::Settings { error, .. } =
+            recv_until(&svc.updates, Duration::from_secs(5), |u| {
+                matches!(u, Update::Settings { .. })
+            })
+        else {
+            unreachable!()
+        };
+        assert_eq!(error, None);
+        let _ = recv_until(&svc.updates, Duration::from_secs(5), |u| {
+            matches!(u, Update::Ready { .. })
+        });
+
+        let mut updated = CoreAppSettings::default_with_worktree_dir(&worktrees.to_string_lossy());
+        updated.appearance = flotilla_core::settings::CoreAppearanceMode::Light;
+        updated.git.worktree_on_session_delete =
+            flotilla_core::settings::CoreWorktreeOnSessionDelete::Remove;
+        updated.git.delete_branch_with_worktree = true;
+        updated.terminal.font_size = 17.0;
+        updated.session_defaults.create_worktree_by_default = false;
+        updated.workspace.sidebar_rail_labels = true;
+
+        svc.send(Request::SaveSettings(updated.clone())).unwrap();
+        let Update::Settings { values, error } =
+            recv_until(&svc.updates, Duration::from_secs(5), |u| {
+                matches!(u, Update::Settings { .. })
+            })
+        else {
+            unreachable!()
+        };
+        assert_eq!(error, None);
+        assert_eq!(values, updated);
+        drop(svc);
+
+        let reopened = SessionService::start_with_config(sb.config(None));
+        let Update::Settings { values, error } =
+            recv_until(&reopened.updates, Duration::from_secs(5), |u| {
+                matches!(u, Update::Settings { .. })
+            })
+        else {
+            unreachable!()
+        };
+        assert_eq!(error, None);
+        assert_eq!(values, updated);
     }
 }

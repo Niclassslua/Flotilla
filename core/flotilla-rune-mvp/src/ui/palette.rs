@@ -35,6 +35,7 @@ pub(crate) enum PaletteAction {
     FocusTerminal,
     ToggleChanges,
     SelectSession(String),
+    OpenSettings,
     Deferred,
 }
 
@@ -212,10 +213,10 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
     push_cmd(
         "open-settings",
         "Open Settings",
-        "Configure agents, sessions, and worktrees (unavailable in this release)",
+        "Configure agents, sessions, and worktrees",
         "settings",
-        false,
-        PaletteAction::Deferred,
+        true,
+        PaletteAction::OpenSettings,
     );
 
     for project in &s.projects {
@@ -347,6 +348,7 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
                 }
             }
         }
+        PaletteAction::OpenSettings => s.open_settings(tx),
         PaletteAction::Deferred => {}
     }
 }
@@ -373,21 +375,19 @@ pub(super) fn view(s: &AppState) -> El {
         )
         .child(icon(s, "search", layout::sidebar::ICON_SIZE))
         .child(
-            col()
-                .grow(1.0)
-                .min_w(0.0)
-                .child(
-                    field(&s.palette.query, "palette-search", "Search commands and sessions")
-                        .single_line()
-                        .border(0.0, rune::Color::TRANSPARENT)
-                        .fill(rune::Color::TRANSPARENT)
-                        .on_edit(|s: &mut AppState| &mut s.palette.query),
-                ),
+            col().grow(1.0).min_w(0.0).child(
+                field(
+                    &s.palette.query,
+                    "palette-search",
+                    "Search commands and sessions",
+                )
+                .single_line()
+                .border(0.0, rune::Color::TRANSPARENT)
+                .fill(rune::Color::TRANSPARENT)
+                .on_edit(|s: &mut AppState| &mut s.palette.query),
+            ),
         )
-        .child(
-            button("palette-dismiss", "esc")
-                .on_press_tx(AppState::dismiss_overlay),
-        );
+        .child(button("palette-dismiss", "esc").on_press_tx(AppState::dismiss_overlay));
 
     let mut list = col()
         .w_full()

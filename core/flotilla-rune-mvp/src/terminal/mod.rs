@@ -33,12 +33,42 @@ use std::{
 };
 
 const CELL_WIDTH: f32 = layout::terminal::CHAR_WIDTH;
+#[cfg(test)]
 const CELL_HEIGHT: f32 = terminal::font::SIZE * terminal::font::LINE_HEIGHT;
 const BG: u32 = dark::surfaces::TERMINAL;
 const FG: u32 = dark::text::PRIMARY;
-const FONT: TextStyle = TextStyle::new(terminal::font::SIZE, theme::typography::body::WEIGHT)
-    .family(rune::Family::Named(terminal::font::FAMILY_LINUX))
-    .lh(CELL_HEIGHT);
+#[derive(Clone, Copy)]
+struct Metrics {
+    width: f32,
+    height: f32,
+    font: TextStyle,
+}
+
+impl Metrics {
+    fn new(font_size: f32) -> Self {
+        let font_size = font_size.clamp(9.0, 28.0);
+        let height = font_size * terminal::font::LINE_HEIGHT;
+        Self {
+            width: CELL_WIDTH * font_size / terminal::font::SIZE,
+            height,
+            font: TextStyle::new(font_size, theme::typography::body::WEIGHT)
+                .family(rune::Family::Named(terminal::font::FAMILY_LINUX))
+                .lh(height),
+        }
+    }
+
+    fn cell_at(self, x: f32, y: f32, cols: usize, rows: usize) -> (usize, usize, Side) {
+        let col = ((x.max(0.0) / self.width).floor() as usize).min(cols.saturating_sub(1));
+        let row = ((y.max(0.0) / self.height).floor() as usize).min(rows.saturating_sub(1));
+        let rem = x.max(0.0) % self.width;
+        let side = if rem < self.width * 0.5 {
+            Side::Left
+        } else {
+            Side::Right
+        };
+        (col, row, side)
+    }
+}
 
 #[derive(Clone)]
 struct Proxy {
@@ -86,6 +116,7 @@ impl EventListener for Proxy {
 }
 
 struct Shared {
+    metrics: Metrics,
     term: Arc<FairMutex<Term<Proxy>>>,
     sender: EventLoopSender,
     size: Arc<Mutex<WindowSize>>,
@@ -121,8 +152,8 @@ impl Shared {
         if !width.is_finite() || !height.is_finite() || width <= 0.0 || height <= 0.0 {
             return false;
         }
-        let cols = ((width / CELL_WIDTH).floor() as u16).clamp(2, 1000);
-        let rows = ((height / CELL_HEIGHT).floor() as u16).clamp(1, 500);
+        let cols = ((width / self.metrics.width).floor() as u16).clamp(2, 1000);
+        let rows = ((height / self.metrics.height).floor() as u16).clamp(1, 500);
         let size = {
             let mut size = self.size.lock().unwrap_or_else(|e| e.into_inner());
             if size.num_cols == cols && size.num_lines == rows {
@@ -158,14 +189,24 @@ impl Terminal {
         config: &TmuxConfig,
         tmux_executable: &str,
     ) -> Result<Self, String> {
+        Self::attach_with_font(session_id, config, tmux_executable, terminal::font::SIZE)
+    }
+
+    pub fn attach_with_font(
+        session_id: &str,
+        config: &TmuxConfig,
+        tmux_executable: &str,
+        font_size: f32,
+    ) -> Result<Self, String> {
+        let metrics = Metrics::new(font_size);
         if session_id.is_empty() || tmux_executable.is_empty() || config.socket_name.is_empty() {
             return Err("Missing terminal session, tmux executable, or socket".into());
         }
         let size = WindowSize {
             num_lines: 24,
             num_cols: 80,
-            cell_width: CELL_WIDTH as u16,
-            cell_height: CELL_HEIGHT as u16,
+            cell_width: metrics.width as u16,
+            cell_height: metrics.height as u16,
         };
         let size = Arc::new(Mutex::new(size));
         let (tx, events) = mpsc::sync_channel(256);
@@ -220,6 +261,7 @@ impl Terminal {
         event_loop.spawn();
         Ok(Self {
             shared: Arc::new(Shared {
+                metrics,
                 term,
                 sender,
                 size,
@@ -250,9 +292,9 @@ impl Terminal {
             match event {
                 Event::ClipboardStore(_, text) => tx.copy(text),
                 Event::ClipboardLoad(_, format) => {
-                    let is_terminal_focused = tx
-                        .focused()
-                        .is_some_and(|k| k == "session-terminal" || k.starts_with("grid-terminal-"));
+                    let is_terminal_focused = tx.focused().is_some_and(|k| {
+                        k == "session-terminal" || k.starts_with("grid-terminal-")
+                    });
                     if self.allow_clipboard_read && is_terminal_focused {
                         let shared = self.shared.clone();
                         tx.read_clipboard(move |_: &mut S, content, _| {
@@ -316,7 +358,8 @@ impl Terminal {
         let move_shared = self.shared.clone();
         let wheel_shared = self.shared.clone();
         let press_shared = self.shared.clone();
-        let mut view = grid(cols, CELL_WIDTH, CELL_HEIGHT, rows)
+        let metrics = self.shared.metrics;
+        let mut view = grid(cols, metrics.width, metrics.height, rows)
             .key(key)
             .label("Terminal output")
             .focusable(true)
@@ -346,7 +389,7 @@ impl Terminal {
                     let mode = *press_shared.term.lock().mode();
                     if mouse_reporting_active(mode) && !tx.mods().shift {
                         let (cols, rows) = term_dims(&press_shared);
-                        let (col, row, _) = cell_at(ev.x, ev.y, cols, rows);
+                        let (col, row, _) = press_shared.metrics.cell_at(ev.x, ev.y, cols, rows);
                         let code = if button == PointerButton::Middle {
                             1
                         } else {
@@ -426,12 +469,15 @@ impl Terminal {
             if !self.preedit.is_empty() {
                 surface = surface.child(view).child(
                     rune::text(&self.preedit)
-                        .font(FONT)
+                        .font(metrics.font)
                         .color(rgb(dark::accent::CYAN))
                         .fill(rgb(BG))
-                        .max_w(f32::from(cols.saturating_sub(column)) * CELL_WIDTH)
+                        .max_w(f32::from(cols.saturating_sub(column)) * metrics.width)
                         .truncate()
-                        .absolute(f32::from(column) * CELL_WIDTH, f32::from(row) * CELL_HEIGHT),
+                        .absolute(
+                            f32::from(column) * metrics.width,
+                            f32::from(row) * metrics.height,
+                        ),
                 );
             } else {
                 surface = surface.child(view);
@@ -443,7 +489,7 @@ impl Terminal {
         let term = self.shared.term.lock();
         let history = term.history_size();
         if history > 0 {
-            let visible = term.screen_lines() as f32 * CELL_HEIGHT;
+            let visible = term.screen_lines() as f32 * self.shared.metrics.height;
             let fraction = term.screen_lines() as f32 / term.total_lines() as f32;
             let thumb = (visible * fraction).max(layout::terminal::SCROLLBAR_WIDTH);
             let top =
@@ -514,7 +560,7 @@ impl Terminal {
             })
             .filter(|(_, row)| *row >= 0 && (*row as usize) < lines)
             .map(|(col, row)| (col, row as u16));
-        let style = FONT;
+        let style = self.shared.metrics.font;
         let mut rows = Vec::with_capacity(lines);
         for (row_index, row) in cells.iter().enumerate() {
             let mut line = String::new();
@@ -608,18 +654,6 @@ fn term_dims(shared: &Shared) -> (usize, usize) {
     (term.columns().max(1), term.screen_lines().max(1))
 }
 
-fn cell_at(x: f32, y: f32, cols: usize, rows: usize) -> (usize, usize, Side) {
-    let col = ((x.max(0.0) / CELL_WIDTH).floor() as usize).min(cols.saturating_sub(1));
-    let row = ((y.max(0.0) / CELL_HEIGHT).floor() as usize).min(rows.saturating_sub(1));
-    let rem = x.max(0.0) % CELL_WIDTH;
-    let side = if rem < CELL_WIDTH * 0.5 {
-        Side::Left
-    } else {
-        Side::Right
-    };
-    (col, row, side)
-}
-
 fn mouse_reporting_active(mode: TermMode) -> bool {
     mode.intersects(TermMode::MOUSE_REPORT_CLICK | TermMode::MOUSE_DRAG | TermMode::MOUSE_MOTION)
 }
@@ -670,7 +704,7 @@ fn encode_mouse(
 
 fn handle_drag(shared: &Shared, drag: &mut Drag, tx: &mut Tx) {
     let (cols, rows) = term_dims(shared);
-    let (col, row, side) = cell_at(drag.x, drag.y, cols, rows);
+    let (col, row, side) = shared.metrics.cell_at(drag.x, drag.y, cols, rows);
     let mode = *shared.term.lock().mode();
     if drag.phase == Phase::Down {
         drag.data = if mouse_reporting_active(mode) && !tx.mods().shift {
@@ -758,7 +792,7 @@ fn handle_pointer_move(shared: &Shared, x: f32, y: f32, pressing: bool, mods: Mo
         return;
     }
     let (cols, rows) = term_dims(shared);
-    let (col, row, _) = cell_at(x, y, cols, rows);
+    let (col, row, _) = shared.metrics.cell_at(x, y, cols, rows);
     let mut last = shared
         .last_mouse_cell
         .lock()
@@ -773,9 +807,9 @@ fn handle_wheel(shared: &Shared, ev: WheelEvent) -> bool {
     if ev.dy.abs() < f32::EPSILON {
         return false;
     }
-    let lines = ((ev.dy.abs() / CELL_HEIGHT).round() as i32).clamp(1, 10);
+    let lines = ((ev.dy.abs() / shared.metrics.height).round() as i32).clamp(1, 10);
     let (cols, rows) = term_dims(shared);
-    let (col, row, _) = cell_at(ev.x, ev.y, cols, rows);
+    let (col, row, _) = shared.metrics.cell_at(ev.x, ev.y, cols, rows);
     let mode = *shared.term.lock().mode();
     if mouse_reporting_active(mode) && !ev.mods.shift {
         let button = if ev.dy > 0.0 { 64 } else { 65 };

@@ -11,6 +11,7 @@ pub mod antigravity;
 pub mod claude;
 pub mod codex;
 pub mod cursor;
+pub mod handoff;
 pub mod opencode;
 
 use std::collections::{HashMap, HashSet};
@@ -28,14 +29,43 @@ use crate::swift_compat::trim_ws_nl;
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 pub enum CanonicalEntry {
-    UserMessage { text: String, timestamp: SystemTime },
-    AssistantMessage { text: String, timestamp: SystemTime },
+    UserMessage {
+        text: String,
+        timestamp: SystemTime,
+    },
+    AssistantMessage {
+        text: String,
+        timestamp: SystemTime,
+    },
     /// `input` is raw JSON bytes; nothing here needs to understand it.
-    ToolUse { id: String, tool: String, input: Vec<u8>, timestamp: SystemTime },
-    ToolResult { tool_use_id: String, output: String, is_error: bool, timestamp: SystemTime },
-    Image { mime_type: String, base64: String, filename: Option<String>, timestamp: SystemTime },
-    HandoffMarker { from: AgentKind, to: AgentKind, reason: String, timestamp: SystemTime },
-    SystemNote { text: String, timestamp: SystemTime },
+    ToolUse {
+        id: String,
+        tool: String,
+        input: Vec<u8>,
+        timestamp: SystemTime,
+    },
+    ToolResult {
+        tool_use_id: String,
+        output: String,
+        is_error: bool,
+        timestamp: SystemTime,
+    },
+    Image {
+        mime_type: String,
+        base64: String,
+        filename: Option<String>,
+        timestamp: SystemTime,
+    },
+    HandoffMarker {
+        from: AgentKind,
+        to: AgentKind,
+        reason: String,
+        timestamp: SystemTime,
+    },
+    SystemNote {
+        text: String,
+        timestamp: SystemTime,
+    },
 }
 
 impl CanonicalEntry {
@@ -53,7 +83,10 @@ impl CanonicalEntry {
     }
 
     pub fn is_conversational(&self) -> bool {
-        !matches!(self, CanonicalEntry::HandoffMarker { .. } | CanonicalEntry::SystemNote { .. })
+        !matches!(
+            self,
+            CanonicalEntry::HandoffMarker { .. } | CanonicalEntry::SystemNote { .. }
+        )
     }
 }
 
@@ -85,8 +118,12 @@ pub enum TranscriptError {
 impl std::fmt::Display for TranscriptError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            TranscriptError::Malformed { path, detail } => write!(f, "Could not read {}: {detail}", last_path_component(path)),
-            TranscriptError::InvalidSessionId { id } => write!(f, "{id} is not a valid session identifier for this agent."),
+            TranscriptError::Malformed { path, detail } => {
+                write!(f, "Could not read {}: {detail}", last_path_component(path))
+            }
+            TranscriptError::InvalidSessionId { id } => {
+                write!(f, "{id} is not a valid session identifier for this agent.")
+            }
             TranscriptError::Io { path, detail } => write!(f, "{path}: {detail}"),
         }
     }
@@ -97,7 +134,10 @@ impl std::error::Error for TranscriptError {}
 pub type Result<T> = std::result::Result<T, TranscriptError>;
 
 pub(crate) fn io_error(path: &Path, error: impl std::fmt::Display) -> TranscriptError {
-    TranscriptError::Io { path: path.display().to_string(), detail: error.to_string() }
+    TranscriptError::Io {
+        path: path.display().to_string(),
+        detail: error.to_string(),
+    }
 }
 
 /// An image shrunk for the wire.
@@ -135,7 +175,8 @@ pub(crate) type Images = Arc<dyn ImageDownsampler>;
 // MARK: - Tool-call pairing
 
 /// Mirrors `ToolCallPairing.missingResultText`.
-pub const MISSING_RESULT_TEXT: &str = "[flotilla: tool result missing — session ended before the tool returned]";
+pub const MISSING_RESULT_TEXT: &str =
+    "[flotilla: tool result missing — session ended before the tool returned]";
 
 /// Mirrors `ToolCallPairing.Outcome`.
 #[derive(Debug, Clone, PartialEq)]
@@ -220,7 +261,11 @@ pub fn pair_tool_calls(entries: Vec<CanonicalEntry>) -> PairingOutcome {
             }
         }
     }
-    PairingOutcome { entries: output, synthesized_results: synthesized, dropped_orphan_results: dropped }
+    PairingOutcome {
+        entries: output,
+        synthesized_results: synthesized,
+        dropped_orphan_results: dropped,
+    }
 }
 
 // MARK: - Shared codec behavior
@@ -232,13 +277,37 @@ pub(crate) fn fold_tools_into_text(entries: Vec<CanonicalEntry>) -> Vec<Canonica
     entries
         .into_iter()
         .filter_map(|entry| match entry {
-            ToolUse { tool, input, timestamp, .. } => {
+            ToolUse {
+                tool,
+                input,
+                timestamp,
+                ..
+            } => {
                 let arguments = String::from_utf8(input).unwrap_or_default();
-                let suffix = if arguments.is_empty() { String::new() } else { format!(" {arguments}") };
-                Some(AssistantMessage { text: format!("[ran {tool}{suffix}]"), timestamp })
+                let suffix = if arguments.is_empty() {
+                    String::new()
+                } else {
+                    format!(" {arguments}")
+                };
+                Some(AssistantMessage {
+                    text: format!("[ran {tool}{suffix}]"),
+                    timestamp,
+                })
             }
-            ToolResult { output, is_error, timestamp, .. } => Some(AssistantMessage {
-                text: format!("[{}] {output}", if is_error { "tool failed" } else { "tool result" }),
+            ToolResult {
+                output,
+                is_error,
+                timestamp,
+                ..
+            } => Some(AssistantMessage {
+                text: format!(
+                    "[{}] {output}",
+                    if is_error {
+                        "tool failed"
+                    } else {
+                        "tool result"
+                    }
+                ),
                 timestamp,
             }),
             Image { .. } => None,
@@ -267,12 +336,17 @@ pub(crate) fn read_string(path: &Path) -> Result<String> {
 
 /// Atomic write, as `write(to:atomically: true)`.
 pub(crate) fn write_atomically(path: &Path, bytes: &[u8]) -> Result<()> {
-    let name = format!(".{}.flotilla-tmp", last_path_component(&path.to_string_lossy()));
+    let name = format!(
+        ".{}.flotilla-tmp",
+        last_path_component(&path.to_string_lossy())
+    );
     let temp = path.with_file_name(name);
-    fs::write(&temp, bytes).and_then(|_| fs::rename(&temp, path)).map_err(|e| {
-        let _ = fs::remove_file(&temp);
-        io_error(path, e)
-    })
+    fs::write(&temp, bytes)
+        .and_then(|_| fs::rename(&temp, path))
+        .map_err(|e| {
+            let _ = fs::remove_file(&temp);
+            io_error(path, e)
+        })
 }
 
 /// `createDirectory(withIntermediateDirectories: true, attributes: 0o700)`;
@@ -294,7 +368,9 @@ pub(crate) fn remove_item(path: &Path) {
 
 /// `contentsOfDirectory(options: .skipsHiddenFiles)`, empty on failure.
 pub(crate) fn visible_children(dir: &Path) -> Vec<std::path::PathBuf> {
-    let Ok(read) = fs::read_dir(dir) else { return vec![] };
+    let Ok(read) = fs::read_dir(dir) else {
+        return vec![];
+    };
     read.filter_map(|e| e.ok())
         .filter(|e| !e.file_name().to_string_lossy().starts_with('.'))
         .map(|e| e.path())
@@ -324,7 +400,11 @@ pub(crate) fn is_uuid(s: &str) -> bool {
 pub(crate) fn last_path_component(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
-        return if path.is_empty() { String::new() } else { "/".into() };
+        return if path.is_empty() {
+            String::new()
+        } else {
+            "/".into()
+        };
     }
     trimmed.rsplit('/').next().unwrap_or(trimmed).to_string()
 }
@@ -350,7 +430,9 @@ pub(crate) fn is_image_path(path: &str) -> bool {
 // odd escapes ever show up.
 pub(crate) fn file_url_path(raw: &str) -> Option<String> {
     let rest = raw.strip_prefix("file://")?;
-    if rest.chars().any(|c| c.is_whitespace() || matches!(c, '"' | '<' | '>' | '\\' | '^' | '`' | '{' | '|' | '}')) {
+    if rest.chars().any(|c| {
+        c.is_whitespace() || matches!(c, '"' | '<' | '>' | '\\' | '^' | '`' | '{' | '|' | '}')
+    }) {
         return None;
     }
     let path = &rest[rest.find('/').unwrap_or(rest.len())..];
@@ -368,7 +450,11 @@ pub(crate) fn file_url_path(raw: &str) -> Option<String> {
         }
     }
     let decoded = String::from_utf8(out).ok()?;
-    Some(if decoded.len() > 1 { decoded.trim_end_matches('/').to_string() } else { decoded })
+    Some(if decoded.len() > 1 {
+        decoded.trim_end_matches('/').to_string()
+    } else {
+        decoded
+    })
 }
 
 /// `URL(fileURLWithPath:).path` for a relative path: resolved against the
@@ -377,13 +463,19 @@ pub(crate) fn absolute_path(path: &str) -> String {
     if path.starts_with('/') {
         return path.to_string();
     }
-    let cwd = std::env::current_dir().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+    let cwd = std::env::current_dir()
+        .map(|d| d.to_string_lossy().into_owned())
+        .unwrap_or_default();
     join_path(&cwd, path)
 }
 
 pub(crate) fn join_path(base: &str, path: &str) -> String {
     let joined = format!("{}/{}", base.trim_end_matches('/'), path);
-    if joined.len() > 1 { joined.trim_end_matches('/').to_string() } else { joined }
+    if joined.len() > 1 {
+        joined.trim_end_matches('/').to_string()
+    } else {
+        joined
+    }
 }
 
 // MARK: - JSON (Foundation `as?` casts)
@@ -440,7 +532,9 @@ pub(crate) fn as_str_array(v: Option<&Value>) -> Option<Vec<&str>> {
 /// only arrays and objects encode, anything else becomes `{}`.
 pub(crate) fn encode_container(v: Option<&Value>) -> Vec<u8> {
     match v {
-        Some(value @ (Value::Object(_) | Value::Array(_))) => serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec()),
+        Some(value @ (Value::Object(_) | Value::Array(_))) => {
+            serde_json::to_vec(value).unwrap_or_else(|_| b"{}".to_vec())
+        }
         _ => b"{}".to_vec(),
     }
 }
@@ -532,11 +626,13 @@ pub(crate) fn parse_iso8601(raw: &str) -> Option<SystemTime> {
         while *i < b.len() && b[*i].is_ascii_digit() {
             *i += 1;
         }
-        if *i == start { None } else { raw[start..*i].parse().ok() }
+        if *i == start {
+            None
+        } else {
+            raw[start..*i].parse().ok()
+        }
     };
-    let expect = |i: &mut usize, c: u8| -> Option<()> {
-        (b.get(*i) == Some(&c)).then(|| *i += 1)
-    };
+    let expect = |i: &mut usize, c: u8| -> Option<()> { (b.get(*i) == Some(&c)).then(|| *i += 1) };
     let year = number(&mut i)?;
     expect(&mut i, b'-')?;
     let month = number(&mut i)?;
@@ -548,7 +644,8 @@ pub(crate) fn parse_iso8601(raw: &str) -> Option<SystemTime> {
     let minute = number(&mut i)?;
     expect(&mut i, b':')?;
     let second = number(&mut i)?;
-    if !(1..=12).contains(&month) || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 60 {
+    if !(1..=12).contains(&month) || day < 1 || day > 31 || hour > 24 || minute > 59 || second > 60
+    {
         return None;
     }
     let mut fraction = 0.0;
@@ -602,7 +699,12 @@ pub(crate) fn format_iso8601(t: SystemTime) -> String {
     let (secs, ms) = (millis.div_euclid(1000), millis.rem_euclid(1000));
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     let (y, m, d) = civil_from_days(days);
-    format!("{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{ms:03}Z", rem / 3600, rem % 3600 / 60, rem % 60)
+    format!(
+        "{y:04}-{m:02}-{d:02}T{:02}:{:02}:{:02}.{ms:03}Z",
+        rem / 3600,
+        rem % 3600 / 60,
+        rem % 60
+    )
 }
 
 /// UTC calendar fields of a moment.
@@ -639,7 +741,11 @@ pub(crate) fn base64_decode(s: &str, ignore_unknown: bool) -> Option<Vec<u8>> {
         i += 1;
     }
     if values.is_empty() {
-        let valid = if ignore_unknown { !s.contains('=') && bytes.len() % 4 == 0 } else { s.is_empty() };
+        let valid = if ignore_unknown {
+            !s.contains('=') && bytes.len() % 4 == 0
+        } else {
+            s.is_empty()
+        };
         return valid.then(Vec::new);
     }
     if values.len() % 4 == 1 {
@@ -666,7 +772,10 @@ pub(crate) fn base64_decode(s: &str, ignore_unknown: bool) -> Option<Vec<u8>> {
     }
     let mut out = Vec::with_capacity(values.len() * 3 / 4);
     for chunk in values.chunks(4) {
-        let n = chunk.iter().enumerate().fold(0u32, |acc, (k, v)| acc | v << (18 - 6 * k));
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (k, v)| acc | v << (18 - 6 * k));
         out.push((n >> 16) as u8);
         if chunk.len() > 2 {
             out.push((n >> 8) as u8);
@@ -682,7 +791,10 @@ pub(crate) fn base64_decode(s: &str, ignore_unknown: bool) -> Option<Vec<u8>> {
 pub(crate) fn base64_encode(data: &[u8]) -> String {
     let mut out = String::with_capacity(data.len().div_ceil(3) * 4);
     for chunk in data.chunks(3) {
-        let n = chunk.iter().enumerate().fold(0u32, |acc, (k, &b)| acc | u32::from(b) << (16 - 8 * k));
+        let n = chunk
+            .iter()
+            .enumerate()
+            .fold(0u32, |acc, (k, &b)| acc | u32::from(b) << (16 - 8 * k));
         for k in 0..4 {
             if k <= chunk.len() {
                 out.push(ALPHABET[(n >> (18 - 6 * k) & 63) as usize] as char);
@@ -731,7 +843,10 @@ mod tests {
                 (g, w) => assert_eq!(g.is_some(), w.is_some(), "{raw}"),
             }
         }
-        assert_eq!(format_iso8601(t(1767323045.1239)), "2026-01-02T03:04:05.123Z");
+        assert_eq!(
+            format_iso8601(t(1767323045.1239)),
+            "2026-01-02T03:04:05.123Z"
+        );
         assert_eq!(format_iso8601(t(-1.5)), "1969-12-31T23:59:58.500Z");
     }
 
@@ -761,15 +876,37 @@ mod tests {
     #[test]
     fn pairing_synthesizes_and_drops() {
         use CanonicalEntry::*;
-        let call = |id: &str| ToolUse { id: id.into(), tool: "x".into(), input: b"{}".to_vec(), timestamp: t(1.0) };
-        let result = |id: &str| ToolResult { tool_use_id: id.into(), output: "ok".into(), is_error: false, timestamp: t(2.0) };
-        let out = pair_tool_calls(vec![result("orphan"), call("a"), call("b"), result("b"), result("a"), result("a")]);
+        let call = |id: &str| ToolUse {
+            id: id.into(),
+            tool: "x".into(),
+            input: b"{}".to_vec(),
+            timestamp: t(1.0),
+        };
+        let result = |id: &str| ToolResult {
+            tool_use_id: id.into(),
+            output: "ok".into(),
+            is_error: false,
+            timestamp: t(2.0),
+        };
+        let out = pair_tool_calls(vec![
+            result("orphan"),
+            call("a"),
+            call("b"),
+            result("b"),
+            result("a"),
+            result("a"),
+        ]);
         assert_eq!(out.synthesized_results, 0);
         assert_eq!(out.dropped_orphan_results, 1);
-        assert_eq!(out.entries, vec![call("a"), call("b"), result("a"), result("b")]);
+        assert_eq!(
+            out.entries,
+            vec![call("a"), call("b"), result("a"), result("b")]
+        );
         let out = pair_tool_calls(vec![call("c")]);
         assert_eq!(out.synthesized_results, 1);
-        assert!(matches!(&out.entries[1], ToolResult { output, is_error: true, .. } if output == MISSING_RESULT_TEXT));
+        assert!(
+            matches!(&out.entries[1], ToolResult { output, is_error: true, .. } if output == MISSING_RESULT_TEXT)
+        );
     }
 
     #[test]
@@ -777,7 +914,10 @@ mod tests {
         assert_eq!(last_path_component("/a/b.png/"), "b.png");
         assert_eq!(path_extension("/a/b.tar.PNG"), "PNG");
         assert_eq!(path_extension("/a/.png"), "");
-        assert_eq!(file_url_path("file:///a/b%20c.png"), Some("/a/b c.png".into()));
+        assert_eq!(
+            file_url_path("file:///a/b%20c.png"),
+            Some("/a/b c.png".into())
+        );
         assert_eq!(file_url_path("file:///a/b c.png"), None);
     }
 }

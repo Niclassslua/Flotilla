@@ -6,7 +6,7 @@
 //! own thread.
 
 use std::collections::HashMap;
-use std::sync::{mpsc, Arc, Mutex};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
@@ -17,7 +17,7 @@ use crate::session::lifecycle::{
     CreateSessionInput, LifecycleEvent, SessionEngine, SessionRuntimeConfig,
 };
 use crate::session::status::CoreStatusObservation;
-use crate::settings::{load_settings_file, CoreAppSettings};
+use crate::settings::{CoreAppSettings, load_settings_file};
 use crate::store::{CoreIssueLinkRecord, CoreProjectRecord, CoreSessionRecord, StoreError};
 
 #[derive(Debug, Clone)]
@@ -39,11 +39,20 @@ pub struct CoreConfig {
 #[derive(Debug, Clone, PartialEq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 pub enum Command {
-    Transition { session_id: String, to: SessionStatus },
+    Transition {
+        session_id: String,
+        to: SessionStatus,
+    },
     LoadFleet,
-    SaveProject { project: CoreProjectRecord },
-    DeleteProject { project_id: String },
-    SaveSession { session: CoreSessionRecord },
+    SaveProject {
+        project: CoreProjectRecord,
+    },
+    DeleteProject {
+        project_id: String,
+    },
+    SaveSession {
+        session: CoreSessionRecord,
+    },
     CreateSession {
         id: Option<String>,
         title: String,
@@ -59,17 +68,43 @@ pub enum Command {
         auto_start: bool,
         linked_issue: Option<CoreIssueLinkRecord>,
     },
-    StartSession { session_id: String, cols: u16, rows: u16, reattaching: bool, deliver_goal: bool },
-    StopSession { session_id: String, including_detached: bool },
-    DeliverMessage { session_id: String, text: String },
-    EnablePolling { home: String },
+    StartSession {
+        session_id: String,
+        cols: u16,
+        rows: u16,
+        reattaching: bool,
+        deliver_goal: bool,
+    },
+    StopSession {
+        session_id: String,
+        including_detached: bool,
+    },
+    DeliverMessage {
+        session_id: String,
+        text: String,
+    },
+    EnablePolling {
+        home: String,
+    },
     RestoreAll,
     RestoreExistingPanes,
-    ReattachLiveSession { session_id: String },
-    PollHooks { session_id: String },
-    ObserveHookLine { session_id: String, line: String },
-    PollScreen { session_id: String },
-    ObserveScreen { session_id: String, screen_text: String },
+    ReattachLiveSession {
+        session_id: String,
+    },
+    PollHooks {
+        session_id: String,
+    },
+    ObserveHookLine {
+        session_id: String,
+        line: String,
+    },
+    PollScreen {
+        session_id: String,
+    },
+    ObserveScreen {
+        session_id: String,
+        screen_text: String,
+    },
     ObserveAppServer {
         session_id: String,
         observation: CoreStatusObservation,
@@ -81,11 +116,30 @@ pub enum Command {
         antigravity_brain: Option<String>,
         allow_cli: bool,
     },
-    CaptureScrollback { session_id: String },
-    ProcessExited { session_id: String, exit_code: i32, screen_text: Option<String> },
-    RestartSession { session_id: String, fresh: bool },
-    DeleteSession { session_id: String, remove_worktree: Option<bool>, delete_branch: Option<bool> },
-    UpdateSettings { settings: CoreAppSettings },
+    CaptureScrollback {
+        session_id: String,
+    },
+    ProcessExited {
+        session_id: String,
+        exit_code: i32,
+        screen_text: Option<String>,
+    },
+    RestartSession {
+        session_id: String,
+        fresh: bool,
+    },
+    DeleteSession {
+        session_id: String,
+        remove_worktree: Option<bool>,
+        delete_branch: Option<bool>,
+    },
+    UpdateSettings {
+        settings: CoreAppSettings,
+    },
+    HandoffSession {
+        session_id: String,
+        agent: AgentKind,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -129,21 +183,65 @@ pub enum Event {
         to: SessionStatus,
         waiting_reason: Option<SessionWaitingReason>,
     },
-    TransitionRefused { session_id: String, from: Option<SessionStatus>, to: SessionStatus },
-    WaitingNotificationRequested { session_id: String, reason: Option<SessionWaitingReason>, cause: Option<String> },
-    FleetLoaded { session_count: u64, project_count: u64 },
-    ProjectSaved { project: CoreProjectRecord },
-    ProjectDeleted { project_id: String },
-    SessionCreated { session: CoreSessionRecord },
-    SessionStarted { session_id: String, tmux_session: Option<String> },
-    SessionRestored { session_id: String, reattached: bool },
-    MetadataUpdated { session_id: String, agent_session_id: Option<String>, title: String },
-    ScrollbackCaptured { session_id: String, bytes_len: u64 },
-    RestoreRetryFreshRecommended { session_id: String },
-    SessionDeleted { session_id: String },
-    ProcessExited { session_id: String, pane_exit: Option<TmuxPaneExit> },
-    OperationFailed { operation: String, session_id: Option<String>, message: String },
-    CommandCompleted { command_id: String, succeeded: bool },
+    TransitionRefused {
+        session_id: String,
+        from: Option<SessionStatus>,
+        to: SessionStatus,
+    },
+    WaitingNotificationRequested {
+        session_id: String,
+        reason: Option<SessionWaitingReason>,
+        cause: Option<String>,
+    },
+    FleetLoaded {
+        session_count: u64,
+        project_count: u64,
+    },
+    ProjectSaved {
+        project: CoreProjectRecord,
+    },
+    ProjectDeleted {
+        project_id: String,
+    },
+    SessionCreated {
+        session: CoreSessionRecord,
+    },
+    SessionStarted {
+        session_id: String,
+        tmux_session: Option<String>,
+    },
+    SessionRestored {
+        session_id: String,
+        reattached: bool,
+    },
+    MetadataUpdated {
+        session_id: String,
+        agent_session_id: Option<String>,
+        title: String,
+    },
+    ScrollbackCaptured {
+        session_id: String,
+        bytes_len: u64,
+    },
+    RestoreRetryFreshRecommended {
+        session_id: String,
+    },
+    SessionDeleted {
+        session_id: String,
+    },
+    ProcessExited {
+        session_id: String,
+        pane_exit: Option<TmuxPaneExit>,
+    },
+    OperationFailed {
+        operation: String,
+        session_id: Option<String>,
+        message: String,
+    },
+    CommandCompleted {
+        command_id: String,
+        succeeded: bool,
+    },
 }
 
 /// Implemented by each UI. Called on the core's worker thread; implementations
@@ -154,7 +252,10 @@ pub trait EventSink: Send + Sync {
 }
 
 enum WorkerMessage {
-    Cmd { command_id: Option<String>, command: Command },
+    Cmd {
+        command_id: Option<String>,
+        command: Command,
+    },
     GetSession(String, mpsc::Sender<Option<CoreSessionRecord>>),
     ListSessions(mpsc::Sender<Vec<CoreSessionRecord>>),
     GetFleet(mpsc::Sender<FleetSnapshot>),
@@ -177,7 +278,10 @@ impl Core {
     }
 
     #[cfg_attr(feature = "ffi", uniffi::constructor)]
-    pub fn with_config(config: CoreConfig, sink: Arc<dyn EventSink>) -> Result<Arc<Self>, StoreError> {
+    pub fn with_config(
+        config: CoreConfig,
+        sink: Arc<dyn EventSink>,
+    ) -> Result<Arc<Self>, StoreError> {
         let settings = match &config.settings_path {
             Some(path) if std::path::Path::new(path).exists() => {
                 load_settings_file(path.clone(), config.default_worktree_dir.clone()).settings
@@ -208,7 +312,12 @@ impl Core {
     /// Queues a command. Returns false once the core has shut down.
     pub fn send(&self, command: Command) -> bool {
         match &*self.messages.lock().unwrap_or_else(|e| e.into_inner()) {
-            Some(tx) => tx.send(WorkerMessage::Cmd { command_id: None, command }).is_ok(),
+            Some(tx) => tx
+                .send(WorkerMessage::Cmd {
+                    command_id: None,
+                    command,
+                })
+                .is_ok(),
             None => false,
         }
     }
@@ -227,13 +336,17 @@ impl Core {
         }
     }
 
-    pub fn session_snapshot(&self, session_id: String) -> Result<Option<CoreSessionRecord>, CoreError> {
+    pub fn session_snapshot(
+        &self,
+        session_id: String,
+    ) -> Result<Option<CoreSessionRecord>, CoreError> {
         let (reply_tx, reply_rx) = mpsc::channel();
         let sent = {
             let guard = self.messages.lock().unwrap_or_else(|e| e.into_inner());
-            guard
-                .as_ref()
-                .is_some_and(|tx| tx.send(WorkerMessage::GetSession(session_id, reply_tx)).is_ok())
+            guard.as_ref().is_some_and(|tx| {
+                tx.send(WorkerMessage::GetSession(session_id, reply_tx))
+                    .is_ok()
+            })
         };
         if !sent {
             return Err(CoreError::Unavailable);
@@ -271,7 +384,10 @@ impl Core {
 
     /// Stops accepting commands, drains the queue, and waits for the worker.
     pub fn shutdown(&self) {
-        self.messages.lock().unwrap_or_else(|e| e.into_inner()).take();
+        self.messages
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take();
         if let Some(worker) = self.worker.lock().unwrap_or_else(|e| e.into_inner()).take() {
             // Called from inside `on_event` (the worker itself): joining would deadlock.
             if worker.thread().id() != std::thread::current().id() {
@@ -282,7 +398,10 @@ impl Core {
 }
 
 impl Core {
-    pub fn with_runtime_config(config: SessionRuntimeConfig, sink: Arc<dyn EventSink>) -> Result<Arc<Self>, StoreError> {
+    pub fn with_runtime_config(
+        config: SessionRuntimeConfig,
+        sink: Arc<dyn EventSink>,
+    ) -> Result<Arc<Self>, StoreError> {
         Ok(Self::spawn_with_engine(SessionEngine::open(config)?, sink))
     }
 
@@ -297,13 +416,23 @@ impl Core {
                 let mut next_poll = Instant::now() + interval;
                 let mut next_metadata = Instant::now();
                 loop {
-                    let msg = if let Some(home) = poll_home.as_deref() {
+                    let msg = if poll_home.is_some() || engine.has_pending_handoffs() {
                         if Instant::now() >= next_poll {
                             let discover = Instant::now() >= next_metadata;
-                            if discover { next_metadata = Instant::now() + Duration::from_secs(5); }
-                            for event in translate_events(engine.poll_active_sessions(home, discover)) {
+                            if discover {
+                                next_metadata = Instant::now() + Duration::from_secs(5);
+                            }
+                            let mut events = engine.poll_handoffs();
+                            if let Some(home) = poll_home.as_deref() {
+                                events.extend(engine.poll_active_sessions(home, discover));
+                            }
+                            for event in translate_events(events) {
                                 seq += 1;
-                                sink.on_event(CoreEvent { seq, command_id: None, event });
+                                sink.on_event(CoreEvent {
+                                    seq,
+                                    command_id: None,
+                                    event,
+                                });
                             }
                             next_poll = Instant::now() + interval;
                         }
@@ -319,7 +448,10 @@ impl Core {
                         }
                     };
                     match msg {
-                        WorkerMessage::Cmd { command_id, command } => {
+                        WorkerMessage::Cmd {
+                            command_id,
+                            command,
+                        } => {
                             let events = match command {
                                 Command::EnablePolling { home } => {
                                     poll_home = Some(home);
@@ -371,7 +503,10 @@ impl Core {
                 }
             })
             .expect("spawn core worker");
-        Arc::new(Self { messages: Mutex::new(Some(tx)), worker: Mutex::new(Some(worker)) })
+        Arc::new(Self {
+            messages: Mutex::new(Some(tx)),
+            worker: Mutex::new(Some(worker)),
+        })
     }
 }
 
@@ -402,47 +537,72 @@ fn execute_command(engine: &mut SessionEngine, command: Command) -> Vec<Lifecycl
             starting_mode,
             auto_start,
             linked_issue,
-        } => engine.create_session_with_issue(CreateSessionInput {
-            id,
-            title,
-            goal,
-            agent,
-            model,
-            effort,
-            project_id,
-            working_directory,
-            use_new_worktree,
-            branch_name,
-            starting_mode,
-            auto_start,
-        }, linked_issue),
-        Command::StartSession { session_id, cols, rows, reattaching, deliver_goal } => {
-            engine.start_session_with_goal(&session_id, cols, rows, reattaching, deliver_goal)
-        }
-        Command::StopSession { session_id, including_detached } => engine.stop_session(&session_id, including_detached),
+        } => engine.create_session_with_issue(
+            CreateSessionInput {
+                id,
+                title,
+                goal,
+                agent,
+                model,
+                effort,
+                project_id,
+                working_directory,
+                use_new_worktree,
+                branch_name,
+                starting_mode,
+                auto_start,
+            },
+            linked_issue,
+        ),
+        Command::StartSession {
+            session_id,
+            cols,
+            rows,
+            reattaching,
+            deliver_goal,
+        } => engine.start_session_with_goal(&session_id, cols, rows, reattaching, deliver_goal),
+        Command::StopSession {
+            session_id,
+            including_detached,
+        } => engine.stop_session(&session_id, including_detached),
         Command::DeliverMessage { session_id, text } => engine.deliver_message(&session_id, &text),
         Command::EnablePolling { .. } => unreachable!("poll scheduling is handled by the worker"),
         Command::RestoreAll => engine.restore_all(),
         Command::RestoreExistingPanes => engine.restore_existing_panes(),
         Command::ReattachLiveSession { session_id } => engine.reattach_live_session(&session_id),
         Command::PollHooks { session_id } => engine.poll_hooks(&session_id),
-        Command::ObserveHookLine { session_id, line } => engine.observe_hook_line(&session_id, &line),
+        Command::ObserveHookLine { session_id, line } => {
+            engine.observe_hook_line(&session_id, &line)
+        }
         Command::PollScreen { session_id } => engine.poll_screen(&session_id),
-        Command::ObserveScreen { session_id, screen_text } => engine.observe_screen_text(&session_id, &screen_text),
-        Command::ObserveAppServer { session_id, observation, reported_agent_session_id } => {
-            engine.observe_app_server(&session_id, observation, reported_agent_session_id)
-        }
-        Command::DiscoverMetadata { session_id, home, antigravity_brain, allow_cli } => {
-            engine.discover_metadata(&session_id, home, antigravity_brain, allow_cli)
-        }
+        Command::ObserveScreen {
+            session_id,
+            screen_text,
+        } => engine.observe_screen_text(&session_id, &screen_text),
+        Command::ObserveAppServer {
+            session_id,
+            observation,
+            reported_agent_session_id,
+        } => engine.observe_app_server(&session_id, observation, reported_agent_session_id),
+        Command::DiscoverMetadata {
+            session_id,
+            home,
+            antigravity_brain,
+            allow_cli,
+        } => engine.discover_metadata(&session_id, home, antigravity_brain, allow_cli),
         Command::CaptureScrollback { session_id } => engine.capture_scrollback(&session_id),
-        Command::ProcessExited { session_id, exit_code, screen_text } => {
-            engine.handle_process_exit(&session_id, exit_code, screen_text)
-        }
+        Command::ProcessExited {
+            session_id,
+            exit_code,
+            screen_text,
+        } => engine.handle_process_exit(&session_id, exit_code, screen_text),
         Command::RestartSession { session_id, fresh } => engine.restart_session(&session_id, fresh),
-        Command::DeleteSession { session_id, remove_worktree, delete_branch } => {
-            engine.delete_session(&session_id, remove_worktree, delete_branch)
-        }
+        Command::DeleteSession {
+            session_id,
+            remove_worktree,
+            delete_branch,
+        } => engine.delete_session(&session_id, remove_worktree, delete_branch),
+        Command::HandoffSession { session_id, agent } => engine.handoff_session(&session_id, agent),
         Command::UpdateSettings { settings } => {
             engine.update_settings(settings);
             Vec::new()
@@ -454,7 +614,10 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
     let mut out = Vec::new();
     for ev in events {
         match ev {
-            LifecycleEvent::FleetLoaded { session_count, project_count } => out.push(Event::FleetLoaded {
+            LifecycleEvent::FleetLoaded {
+                session_count,
+                project_count,
+            } => out.push(Event::FleetLoaded {
                 session_count: session_count as u64,
                 project_count: project_count as u64,
             }),
@@ -480,33 +643,88 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
                     });
                 }
             }
-            LifecycleEvent::TransitionRefused { session_id, from, to, .. } => {
-                out.push(Event::TransitionRefused { session_id, from, to });
+            LifecycleEvent::TransitionRefused {
+                session_id,
+                from,
+                to,
+                ..
+            } => {
+                out.push(Event::TransitionRefused {
+                    session_id,
+                    from,
+                    to,
+                });
             }
-            LifecycleEvent::SessionCreated { session } => out.push(Event::SessionCreated { session }),
-            LifecycleEvent::SessionStarted { session_id, tmux_session } => {
-                out.push(Event::SessionStarted { session_id, tmux_session });
+            LifecycleEvent::SessionCreated { session } => {
+                out.push(Event::SessionCreated { session })
             }
-            LifecycleEvent::SessionRestored { session_id, reattached } => {
-                out.push(Event::SessionRestored { session_id, reattached });
+            LifecycleEvent::SessionStarted {
+                session_id,
+                tmux_session,
+            } => {
+                out.push(Event::SessionStarted {
+                    session_id,
+                    tmux_session,
+                });
             }
-            LifecycleEvent::MetadataUpdated { session_id, agent_session_id, title } => {
-                out.push(Event::MetadataUpdated { session_id, agent_session_id, title });
+            LifecycleEvent::SessionRestored {
+                session_id,
+                reattached,
+            } => {
+                out.push(Event::SessionRestored {
+                    session_id,
+                    reattached,
+                });
             }
-            LifecycleEvent::ScrollbackCaptured { session_id, bytes_len } => {
-                out.push(Event::ScrollbackCaptured { session_id, bytes_len: bytes_len as u64 });
+            LifecycleEvent::MetadataUpdated {
+                session_id,
+                agent_session_id,
+                title,
+            } => {
+                out.push(Event::MetadataUpdated {
+                    session_id,
+                    agent_session_id,
+                    title,
+                });
+            }
+            LifecycleEvent::ScrollbackCaptured {
+                session_id,
+                bytes_len,
+            } => {
+                out.push(Event::ScrollbackCaptured {
+                    session_id,
+                    bytes_len: bytes_len as u64,
+                });
             }
             LifecycleEvent::RestoreRetryFreshRecommended { session_id } => {
                 out.push(Event::RestoreRetryFreshRecommended { session_id });
             }
             LifecycleEvent::ProjectSaved { project } => out.push(Event::ProjectSaved { project }),
-            LifecycleEvent::ProjectDeleted { project_id } => out.push(Event::ProjectDeleted { project_id }),
-            LifecycleEvent::ProcessExited { session_id, pane_exit } => {
-                out.push(Event::ProcessExited { session_id, pane_exit });
+            LifecycleEvent::ProjectDeleted { project_id } => {
+                out.push(Event::ProjectDeleted { project_id })
             }
-            LifecycleEvent::SessionDeleted { session_id } => out.push(Event::SessionDeleted { session_id }),
-            LifecycleEvent::OperationFailed { operation, session_id, message } => {
-                out.push(Event::OperationFailed { operation, session_id, message });
+            LifecycleEvent::ProcessExited {
+                session_id,
+                pane_exit,
+            } => {
+                out.push(Event::ProcessExited {
+                    session_id,
+                    pane_exit,
+                });
+            }
+            LifecycleEvent::SessionDeleted { session_id } => {
+                out.push(Event::SessionDeleted { session_id })
+            }
+            LifecycleEvent::OperationFailed {
+                operation,
+                session_id,
+                message,
+            } => {
+                out.push(Event::OperationFailed {
+                    operation,
+                    session_id,
+                    message,
+                });
             }
         }
     }
@@ -521,12 +739,18 @@ mod tests {
     struct Recorder(Mutex<Vec<CoreEvent>>);
 
     impl Recorder {
-        fn new() -> Arc<Self> { Arc::new(Self(Mutex::new(Vec::new()))) }
-        fn take(&self) -> Vec<CoreEvent> { std::mem::take(&mut *self.0.lock().unwrap()) }
+        fn new() -> Arc<Self> {
+            Arc::new(Self(Mutex::new(Vec::new())))
+        }
+        fn take(&self) -> Vec<CoreEvent> {
+            std::mem::take(&mut *self.0.lock().unwrap())
+        }
     }
 
     impl EventSink for Recorder {
-        fn on_event(&self, event: CoreEvent) { self.0.lock().unwrap().push(event); }
+        fn on_event(&self, event: CoreEvent) {
+            self.0.lock().unwrap().push(event);
+        }
     }
 
     #[test]
@@ -534,38 +758,128 @@ mod tests {
         let sink = Recorder::new();
         let core = Core::new(sink.clone());
 
-        assert!(core.send(Command::Transition { session_id: "s1".into(), to: Working }));
-        assert!(core.send(Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
-        assert!(core.send(Command::Transition { session_id: "s1".into(), to: Crashed }));
-        assert!(core.send_tracked("cmd-refused".into(), Command::Transition { session_id: "s1".into(), to: ReadyForReview }));
-        assert!(core.send_tracked("cmd-restart".into(), Command::Transition { session_id: "s1".into(), to: Working }));
+        assert!(core.send(Command::Transition {
+            session_id: "s1".into(),
+            to: Working
+        }));
+        assert!(core.send(Command::Transition {
+            session_id: "s1".into(),
+            to: WaitingForInput
+        }));
+        assert!(core.send(Command::Transition {
+            session_id: "s1".into(),
+            to: Crashed
+        }));
+        assert!(core.send_tracked(
+            "cmd-refused".into(),
+            Command::Transition {
+                session_id: "s1".into(),
+                to: ReadyForReview
+            }
+        ));
+        assert!(core.send_tracked(
+            "cmd-restart".into(),
+            Command::Transition {
+                session_id: "s1".into(),
+                to: Working
+            }
+        ));
         core.shutdown();
 
-        assert!(!core.send(Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
-        assert!(!core.send_tracked("cmd-after".into(), Command::Transition { session_id: "s1".into(), to: WaitingForInput }));
+        assert!(!core.send(Command::Transition {
+            session_id: "s1".into(),
+            to: WaitingForInput
+        }));
+        assert!(!core.send_tracked(
+            "cmd-after".into(),
+            Command::Transition {
+                session_id: "s1".into(),
+                to: WaitingForInput
+            }
+        ));
         assert_eq!(core.fleet_snapshot(), Err(CoreError::Unavailable));
         assert_eq!(core.sessions_snapshot(), Err(CoreError::Unavailable));
-        assert_eq!(core.session_snapshot("s1".into()), Err(CoreError::Unavailable));
+        assert_eq!(
+            core.session_snapshot("s1".into()),
+            Err(CoreError::Unavailable)
+        );
 
         let recorded = sink.take();
         let seqs: Vec<u64> = recorded.iter().map(|e| e.seq).collect();
         assert_eq!(seqs, vec![1, 2, 3, 4, 5, 6, 7, 8]);
 
         assert_eq!(
-            recorded.into_iter().map(|e| (e.command_id, e.event)).collect::<Vec<_>>(),
+            recorded
+                .into_iter()
+                .map(|e| (e.command_id, e.event))
+                .collect::<Vec<_>>(),
             vec![
-                (None, Event::StatusChanged { session_id: "s1".into(), from: None, to: Working, waiting_reason: None }),
-                (None, Event::StatusChanged { session_id: "s1".into(), from: Some(Working), to: WaitingForInput, waiting_reason: None }),
-                (None, Event::WaitingNotificationRequested {
-                    session_id: "s1".into(),
-                    reason: None,
-                    cause: Some("direct transition".into()),
-                }),
-                (None, Event::StatusChanged { session_id: "s1".into(), from: Some(WaitingForInput), to: Crashed, waiting_reason: None }),
-                (Some("cmd-refused".into()), Event::TransitionRefused { session_id: "s1".into(), from: Some(Crashed), to: ReadyForReview }),
-                (Some("cmd-refused".into()), Event::CommandCompleted { command_id: "cmd-refused".into(), succeeded: false }),
-                (Some("cmd-restart".into()), Event::StatusChanged { session_id: "s1".into(), from: Some(Crashed), to: Working, waiting_reason: None }),
-                (Some("cmd-restart".into()), Event::CommandCompleted { command_id: "cmd-restart".into(), succeeded: true }),
+                (
+                    None,
+                    Event::StatusChanged {
+                        session_id: "s1".into(),
+                        from: None,
+                        to: Working,
+                        waiting_reason: None
+                    }
+                ),
+                (
+                    None,
+                    Event::StatusChanged {
+                        session_id: "s1".into(),
+                        from: Some(Working),
+                        to: WaitingForInput,
+                        waiting_reason: None
+                    }
+                ),
+                (
+                    None,
+                    Event::WaitingNotificationRequested {
+                        session_id: "s1".into(),
+                        reason: None,
+                        cause: Some("direct transition".into()),
+                    }
+                ),
+                (
+                    None,
+                    Event::StatusChanged {
+                        session_id: "s1".into(),
+                        from: Some(WaitingForInput),
+                        to: Crashed,
+                        waiting_reason: None
+                    }
+                ),
+                (
+                    Some("cmd-refused".into()),
+                    Event::TransitionRefused {
+                        session_id: "s1".into(),
+                        from: Some(Crashed),
+                        to: ReadyForReview
+                    }
+                ),
+                (
+                    Some("cmd-refused".into()),
+                    Event::CommandCompleted {
+                        command_id: "cmd-refused".into(),
+                        succeeded: false
+                    }
+                ),
+                (
+                    Some("cmd-restart".into()),
+                    Event::StatusChanged {
+                        session_id: "s1".into(),
+                        from: Some(Crashed),
+                        to: Working,
+                        waiting_reason: None
+                    }
+                ),
+                (
+                    Some("cmd-restart".into()),
+                    Event::CommandCompleted {
+                        command_id: "cmd-restart".into(),
+                        succeeded: true
+                    }
+                ),
             ]
         );
     }
@@ -587,7 +901,12 @@ mod tests {
             icon: None,
             accent_color: None,
         };
-        assert!(core.send_tracked("save-p1".into(), Command::SaveProject { project: project.clone() }));
+        assert!(core.send_tracked(
+            "save-p1".into(),
+            Command::SaveProject {
+                project: project.clone()
+            }
+        ));
         let after = core.fleet_snapshot().expect("fleet after save");
         assert!(after.version >= 2);
         assert_eq!(after.projects, vec![project]);

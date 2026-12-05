@@ -1,6 +1,6 @@
 use super::*;
-use flotilla_core::project::knowledge::Kind;
 use flotilla_core::present::sidebar::{session_group_chips, FleetGroup};
+use flotilla_core::project::knowledge::Kind;
 use layout::shell::{BAR_HEIGHT, GROUP_BAR_HEIGHT, NAVIGATOR_WIDTH, RAIL_WIDTH};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -149,16 +149,34 @@ pub(super) fn global_bar(s: &AppState) -> El {
                             control(s, "global-command-palette", "Command Palette", "command")
                                 .on_press_tx(AppState::open_palette),
                         )
-                        .child(deferred("settings", "Settings", "settings")),
+                        .child(
+                            control(s, "settings", "Settings", "settings")
+                                .on_press_tx(AppState::open_settings),
+                        ),
                 ),
         )
 }
 
 pub(super) fn rail(s: &AppState) -> El {
     let rail_button = |key, label, glyph| {
-        control(s, key, label, glyph)
-            .size(48.0, 40.0)
-            .radius(radii::SMALL)
+        if s.settings.values.workspace.sidebar_rail_labels {
+            col()
+                .key(key)
+                .label(label)
+                .role("button")
+                .help(label)
+                .size(48.0, 40.0)
+                .center()
+                .focusable(true)
+                .radius(radii::SMALL)
+                .focus_border(color(dark::accent::OCEAN))
+                .child(icon(s, glyph, 15.0))
+                .child(caption(label).max_w(46.0).truncate())
+        } else {
+            control(s, key, label, glyph)
+                .size(48.0, 40.0)
+                .radius(radii::SMALL)
+        }
     };
     let mut rail = col()
         .key("project-tool-rail")
@@ -272,11 +290,7 @@ pub(super) fn destination(s: &AppState) -> El {
 
 pub(super) fn session_group_bar(s: &AppState) -> El {
     let chips = session_group_chips(&s.projects, &s.sessions);
-    let mut chip_row = row()
-        .center_y()
-        .gap(spacing::X_SMALL)
-        .grow(1.0)
-        .min_w(0.0);
+    let mut chip_row = row().center_y().gap(spacing::X_SMALL).grow(1.0).min_w(0.0);
     for chip in chips {
         let is_active = s.session_group == chip.group;
         let group = chip.group.clone();

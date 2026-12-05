@@ -94,23 +94,7 @@ pub(super) fn view(s: &AppState) -> El {
         .min_w(0.0)
         .grow(1.0)
         .child(badge(session, true))
-        .child(
-            row()
-                .center_y()
-                .gap(5.0)
-                .px(6.0)
-                .py(3.0)
-                .radius(radii::SMALL)
-                .fill(color(dark::surfaces::ELEVATED))
-                .border(borders::THIN, color(dark::stroke::SUBTLE))
-                .child(logo(s, session.agent, 13.0))
-                .child(
-                    caption(agent_label)
-                        .color(color(dark::text::PRIMARY))
-                        .max_w(160.0)
-                        .truncate(),
-                ),
-        )
+        .child(handoff::trigger(s, session, &agent_label))
         .child(
             row()
                 .center_y()
@@ -184,15 +168,13 @@ pub(super) fn view(s: &AppState) -> El {
     let actions = row()
         .center_y()
         .gap(2.0)
-        .child(
-            bar_action("reattach-session", "Reattach", "plug").on_press(
-                move |s: &mut AppState| {
-                    s.request(Request::Reattach {
-                        id: reattach_id.clone(),
-                    })
-                },
-            ),
-        )
+        .child(bar_action("reattach-session", "Reattach", "plug").on_press(
+            move |s: &mut AppState| {
+                s.request(Request::Reattach {
+                    id: reattach_id.clone(),
+                })
+            },
+        ))
         .child(
             bar_action("restart-session", "Restart", "rotate-ccw").on_press(
                 move |s: &mut AppState| {
@@ -338,8 +320,14 @@ mod tests {
         let service = SessionService::start_with_config(cfg);
 
         let mut sessions = Vec::new();
-        while let Ok(update) = service.updates.recv_timeout(std::time::Duration::from_secs(2)) {
-            if let Update::Ready { sessions: ready, .. } = update {
+        while let Ok(update) = service
+            .updates
+            .recv_timeout(std::time::Duration::from_secs(2))
+        {
+            if let Update::Ready {
+                sessions: ready, ..
+            } = update
+            {
                 sessions = ready;
                 break;
             }
@@ -364,7 +352,10 @@ mod tests {
             .unwrap();
 
         let mut created = None;
-        while let Ok(update) = service.updates.recv_timeout(std::time::Duration::from_secs(5)) {
+        while let Ok(update) = service
+            .updates
+            .recv_timeout(std::time::Duration::from_secs(5))
+        {
             if let Update::Batch {
                 action: Some(Action::Create),
                 sessions,
@@ -380,7 +371,10 @@ mod tests {
         service.send(Request::Rename(record)).unwrap();
 
         let mut renamed = None;
-        while let Ok(update) = service.updates.recv_timeout(std::time::Duration::from_secs(5)) {
+        while let Ok(update) = service
+            .updates
+            .recv_timeout(std::time::Duration::from_secs(5))
+        {
             if let Update::Batch {
                 action: Some(Action::Rename),
                 sessions,
@@ -424,4 +418,3 @@ mod tests {
         let _ = view(&state);
     }
 }
-
