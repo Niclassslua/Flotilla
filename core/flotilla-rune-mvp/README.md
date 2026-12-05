@@ -6,6 +6,20 @@ From the repository root, build and launch with:
 cargo run --manifest-path core/Cargo.toml --locked -p flotilla-rune-mvp
 ```
 
+Files, Skills, and Rules use the same Monaco Editor version and Flotilla theme as
+the Mac app. The Debian package includes a pinned Electron offscreen host and
+offline Monaco assets. For a source checkout, prepare those assets once and
+point the app at them:
+
+```sh
+Scripts/prepare-rune-monaco.sh build/linux/monaco
+FLOTILLA_MONACO_DIR="$PWD/build/linux/monaco" cargo run --manifest-path core/Cargo.toml --locked -p flotilla-rune-mvp
+```
+
+The first preparation downloads Electron 45.2.3 and Monaco Editor 0.45.0,
+verifies their SHA-256 digests, and caches the archives under
+`~/.cache/flotilla-rune/monaco`. Monaco itself runs offline after preparation.
+
 Rune uses the shared Rust Core for sessions, worktrees, hook observation, metadata discovery, and tmux pane recovery. The default profile is `$XDG_DATA_HOME/flotilla-rune` (or `~/.local/share/flotilla-rune`) and the tmux socket is `flotilla-rune`. Set `FLOTILLA_RUNE_DATA_DIR` and `FLOTILLA_RUNE_TMUX_SOCKET` for an isolated profile. On reopening, Rune resumes observation of live panes and reconciles exited panes. Restart and Restart Fresh are explicit actions.
 
 The Create Session sheet offers installed Claude Code, Codex CLI, OpenCode, and Antigravity executables. Leaving Model and Effort on Default preserves the selected provider's defaults. Ctrl+N opens New Session, Ctrl+/ focuses Navigator search, and Ctrl+W returns to Home. Alt+Left and Alt+Right move through workspace history. Ctrl+click extends Navigator selection. Shift while dragging selects terminal text even when the running app uses mouse reporting. Ctrl+Shift+C/V copy and paste. OSC 52 writes are supported. To allow escape-sequence clipboard reads in the focused terminal, launch with `FLOTILLA_RUNE_ALLOW_OSC52_READ=1`.

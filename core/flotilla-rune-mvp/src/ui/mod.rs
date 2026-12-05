@@ -1,6 +1,10 @@
 mod create;
 pub(crate) mod inspector;
+pub(crate) mod monaco;
 pub(crate) mod palette;
+pub(crate) mod project_files;
+pub(crate) mod project_issues;
+pub(crate) mod project_knowledge;
 mod session;
 pub(crate) mod shell;
 mod sidebar;
@@ -228,6 +232,9 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
         .h_full()
         .fill(color(dark::surfaces::CANVAS))
         .on_paste(|s: &mut AppState, text: &str, tx| {
+            if monaco::paste(s, text, tx) {
+                return;
+            }
             if !s.creating
                 && s.confirmation.is_none()
                 && !s.palette.open

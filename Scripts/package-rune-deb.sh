@@ -15,6 +15,7 @@ cargo build --manifest-path "$repo/core/Cargo.toml" --locked --release \
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 install -Dsm755 "$target/release/flotilla-rune-mvp" "$stage/usr/bin/flotilla-rune"
+"$repo/Scripts/prepare-rune-monaco.sh" "$stage/usr/lib/flotilla-rune/monaco" "$arch"
 install -d "$stage/DEBIAN" "$stage/usr/share/doc/flotilla-rune"
 install -m644 "$repo/core/flotilla-rune-mvp/assets/"*-OFL.txt "$stage/usr/share/doc/flotilla-rune/"
 install -m644 "$repo/core/flotilla-rune-mvp/assets/lucide/LICENSE" "$stage/usr/share/doc/flotilla-rune/Lucide-LICENSE"
@@ -25,7 +26,7 @@ Architecture: $arch
 Maintainer: Flotilla contributors
 Section: devel
 Priority: optional
-Depends: git (>= 2.43), tmux (>= 3.4), libc6 (>= 2.39), libgcc-s1, libxkbcommon0, libfontconfig1, libfreetype6, libvulkan1, libwayland-client0, libx11-6, libxcursor1, libxi6, libxrandr2, libxkbcommon-x11-0
+Depends: git (>= 2.43), tmux (>= 3.4), libc6 (>= 2.39), libgcc-s1, libxkbcommon0, libfontconfig1, libfreetype6, libvulkan1, libwayland-client0, libx11-6, libxcursor1, libxi6, libxrandr2, libxkbcommon-x11-0, libgtk-3-0, libnss3, libatk-bridge2.0-0, libxss1, libxtst6, libgbm1, libasound2t64
 Recommends: mesa-vulkan-drivers
 Description: Desktop workspace for local coding agents
  Run and observe coding-agent sessions and their Git worktrees on Linux.
