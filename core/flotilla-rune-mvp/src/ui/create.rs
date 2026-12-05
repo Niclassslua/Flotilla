@@ -33,38 +33,46 @@ pub(super) fn view(s: &AppState) -> El {
         },
         |project| project.name.as_str(),
     );
-    workspace = workspace
-        .child(picker(
-            s,
-            "project",
-            "Workspace",
-            workspace_label,
-            workspace_options,
-            |s, id| {
-                let project = id.as_ref().and_then(|id| {
-                    s.projects
-                        .iter()
-                        .find(|project| &project.id == id)
-                        .cloned()
-                });
-                s.draft.select_project(project.as_ref());
-                if let Some(project) = project {
-                    s.directory = TextEdit::new(&project.root_path);
-                } else {
-                    s.directory = TextEdit::new(&s.general_directory_string());
-                }
-            },
-        ))
-        .child(
-            field(&s.directory, "directory", "Working directory")
-                .single_line()
-                .on_edit(|s: &mut AppState| {
-                    if s.draft.project_id.is_some() {
-                        s.draft.select_project(None);
-                    }
-                    &mut s.directory
-                }),
+    if let Some((issue, _)) = &s.issue_draft {
+        workspace = workspace.child(caption(workspace_label)).child(
+            caption(format!("Linked issue #{} · {}", issue.number, issue.title))
+                .key("launcher-linked-issue")
+                .wrap(),
         );
+    } else {
+        workspace = workspace
+            .child(picker(
+                s,
+                "project",
+                "Workspace",
+                workspace_label,
+                workspace_options,
+                |s, id| {
+                    let project = id.as_ref().and_then(|id| {
+                        s.projects
+                            .iter()
+                            .find(|project| &project.id == id)
+                            .cloned()
+                    });
+                    s.draft.select_project(project.as_ref());
+                    if let Some(project) = project {
+                        s.directory = TextEdit::new(&project.root_path);
+                    } else {
+                        s.directory = TextEdit::new(&s.general_directory_string());
+                    }
+                },
+            ))
+            .child(
+                field(&s.directory, "directory", "Working directory")
+                    .single_line()
+                    .on_edit(|s: &mut AppState| {
+                        if s.draft.project_id.is_some() {
+                            s.draft.select_project(None);
+                        }
+                        &mut s.directory
+                    }),
+            );
+    }
     if !is_worktree && supports_worktree {
         workspace = workspace.child(
             caption("Shared checkout — concurrent sessions can conflict.")

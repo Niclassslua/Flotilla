@@ -1,4 +1,5 @@
 use super::*;
+use flotilla_core::project::knowledge::Kind;
 use flotilla_core::present::sidebar::{session_group_chips, FleetGroup};
 use layout::shell::{BAR_HEIGHT, GROUP_BAR_HEIGHT, NAVIGATOR_WIDTH, RAIL_WIDTH};
 
@@ -252,18 +253,18 @@ pub(super) fn destination(s: &AppState) -> El {
             )
         }
         Destination::ProjectTool(id, tool) => {
-            let project = s
-                .projects
-                .iter()
-                .find(|project| project.id == *id)
-                .map_or("Project", |project| project.name.as_str());
-            let title = match tool {
-                ProjectTool::Git => "Commits",
-                tool => tool.control().1,
+            let Some(project) = s.projects.iter().find(|project| project.id == *id) else {
+                return detail_heading("project-tool-view", "Project unavailable");
             };
-            return detail_heading("project-tool-view", title)
-                .child(caption(project))
-                .child(caption("This project tool is planned for a later release."));
+            return match tool {
+                ProjectTool::Files => project_files::view(s, &project.root_path),
+                ProjectTool::Issues => project_issues::view(s, id),
+                ProjectTool::Skills => project_knowledge::view(s, &project.root_path, Kind::Skills),
+                ProjectTool::Rules => project_knowledge::view(s, &project.root_path, Kind::Rules),
+                ProjectTool::Git => detail_heading("project-tool-view", "Commits")
+                    .child(caption(&project.name))
+                    .child(caption("This project tool is planned for a later release.")),
+            };
         }
     };
     detail_heading(key, title).child(caption(description))

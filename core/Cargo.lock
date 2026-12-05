@@ -1135,6 +1135,7 @@ dependencies = [
  "alacritty_terminal",
  "flotilla-core",
  "rune",
+ "serde",
  "serde_json",
 ]
 

@@ -11,7 +11,8 @@ use flotilla_core::{
         draft::SessionDraft,
         sidebar::{FleetGroup, FleetSmartList, SessionScope, SidebarState},
     },
-    store::{CoreProjectRecord, CoreSessionRecord},
+    project::knowledge::Kind as KnowledgeKind,
+    store::{CoreIssueLinkRecord, CoreProjectRecord, CoreSessionRecord},
 };
 use flotilla_rune_mvp::terminal::Terminal;
 use rune::{AppSpec, Ime, Key, KeyEvent, TextEdit, Tx};
@@ -88,6 +89,11 @@ struct AppState {
     overlay_origin: Option<Option<String>>,
     message: Option<String>,
     changes: ui::inspector::Changes,
+    project_files: HashMap<String, ui::project_files::Files>,
+    project_issues: HashMap<String, ui::project_issues::Issues>,
+    project_knowledge: HashMap<(String, KnowledgeKind), ui::project_knowledge::Knowledge>,
+    issue_draft: Option<(CoreIssueLinkRecord, TextEdit)>,
+    monaco: ui::monaco::Monaco,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -140,6 +146,11 @@ impl AppState {
             overlay_origin: None,
             message: Some("Opening session storage…".into()),
             changes: ui::inspector::Changes::default(),
+            project_files: HashMap::new(),
+            project_issues: HashMap::new(),
+            project_knowledge: HashMap::new(),
+            issue_draft: None,
+            monaco: ui::monaco::Monaco::default(),
         }
     }
     fn request(&mut self, request: Request) {
@@ -184,7 +195,13 @@ impl AppState {
 
     fn create(&mut self) {
         match self.draft.launch(&self.directory.text, &self.goal.text) {
-            Ok(input) => self.request(Request::Create(input)),
+            Ok(input) => {
+                let request = match &self.issue_draft {
+                    Some((issue, _)) => Request::CreateLinked(input, issue.clone()),
+                    None => Request::Create(input),
+                };
+                self.request(request);
+            }
             Err(error) => {
                 self.stay_on_create = false;
                 self.message = Some(error);
@@ -236,6 +253,35 @@ impl AppState {
         }
     }
 
+    fn open_issue_create(
+        &mut self,
+        project_id: &str,
+        issue: CoreIssueLinkRecord,
+        goal: &str,
+        tx: &mut Tx,
+    ) {
+        if !matches!(&self.destination, Destination::ProjectTool(id, ui::shell::ProjectTool::Issues) if id == project_id)
+        {
+            return;
+        }
+        let Some(project) = self
+            .projects
+            .iter()
+            .find(|project| project.id == project_id)
+            .cloned()
+        else {
+            return;
+        };
+        let was_creating = self.creating;
+        self.open_create(tx);
+        if !was_creating && self.creating {
+            self.draft.select_project(Some(&project));
+            self.directory = TextEdit::new(&project.root_path);
+            let previous_goal = std::mem::replace(&mut self.goal, TextEdit::new(goal));
+            self.issue_draft = Some((issue, previous_goal));
+        }
+    }
+
     fn remember_overlay_focus(&mut self, tx: &Tx) {
         self.overlay_origin
             .get_or_insert_with(|| tx.focused().map(str::to_owned));
@@ -258,6 +304,9 @@ impl AppState {
     fn dismiss_overlay(&mut self, tx: &mut Tx) {
         if !self.busy {
             self.creating = false;
+            if let Some((_, previous_goal)) = self.issue_draft.take() {
+                self.goal = previous_goal;
+            }
             self.stay_on_create = false;
             self.picker = None;
             self.confirmation = None;
@@ -513,6 +562,7 @@ impl AppState {
             Destination::Home | Destination::Project(_) | Destination::ProjectTool(_, _) => None,
         };
         self.destination = destination;
+        self.enter_project_tool();
         self.rename_session = None;
         self.show_output = false;
         self.terminal = None;
@@ -527,6 +577,54 @@ impl AppState {
         if self.inspector_open {
             self.refresh_diff();
         }
+    }
+
+    fn enter_project_tool(&mut self) {
+        use ui::shell::ProjectTool;
+        let Destination::ProjectTool(id, tool) = &self.destination else {
+            return;
+        };
+        let Some(project) = self
+            .projects
+            .iter()
+            .find(|project| &project.id == id)
+            .cloned()
+        else {
+            return;
+        };
+        match tool {
+            ProjectTool::Files => ui::project_files::enter(self, &project.root_path),
+            ProjectTool::Issues => ui::project_issues::enter(self, &project),
+            ProjectTool::Skills => {
+                ui::project_knowledge::enter(self, &project.root_path, KnowledgeKind::Skills)
+            }
+            ProjectTool::Rules => {
+                ui::project_knowledge::enter(self, &project.root_path, KnowledgeKind::Rules)
+            }
+            ProjectTool::Git => {}
+        }
+    }
+
+    fn save_project_document(&mut self) -> bool {
+        use ui::shell::ProjectTool;
+        let Destination::ProjectTool(id, tool) = &self.destination else {
+            return false;
+        };
+        let Some(root) = self
+            .projects
+            .iter()
+            .find(|project| &project.id == id)
+            .map(|project| project.root_path.clone())
+        else {
+            return false;
+        };
+        match tool {
+            ProjectTool::Files => ui::project_files::save(self, &root),
+            ProjectTool::Skills => ui::project_knowledge::save(self, &root, KnowledgeKind::Skills),
+            ProjectTool::Rules => ui::project_knowledge::save(self, &root, KnowledgeKind::Rules),
+            _ => return false,
+        }
+        true
     }
 
     fn refresh_diff(&mut self) {
@@ -579,6 +677,7 @@ impl AppState {
             Update::Catalog { projects, agents } => {
                 self.projects = projects;
                 self.prune_scope();
+                self.enter_project_tool();
                 if !agents.contains(&self.draft.agent) {
                     if let Some(agent) = agents.first() {
                         self.draft.select_agent(*agent);
@@ -657,7 +756,10 @@ impl AppState {
                     self.message = Some(success.into());
                 }
                 if let Some(id) = created {
-                    self.goal = TextEdit::new("");
+                    self.goal = self.issue_draft.take().map_or_else(
+                        || TextEdit::new(""),
+                        |(_, previous_goal)| if self.stay_on_create { TextEdit::new("") } else { previous_goal },
+                    );
                     self.draft.clear_goal();
                     if self.stay_on_create {
                         self.stay_on_create = false;
@@ -728,6 +830,9 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
         tx.wake_after(Duration::from_millis(33));
     }
     changed |= ui::inspector::poll(s);
+    changed |= ui::project_issues::poll(s);
+    changed |= ui::project_knowledge::poll(s);
+    changed |= ui::monaco::poll(s, tx);
     if let Some(rx) = &s.stats_rx {
         match rx.try_recv() {
             Ok(stats) => {
@@ -831,10 +936,12 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
             tx.focus("session-terminal", true);
         }
         moved
+    } else if ev.is_command('s') && !ev.mods.shift && s.save_project_document() {
+        true
     } else if ev.is_command('w') {
         s.navigate(Destination::Home);
         true
-    } else if ev.is_command('/') || ev.is_command('f') {
+    } else if (ev.is_command('/') || ev.is_command('f')) && tx.focused() != Some(ui::monaco::FOCUS_KEY) {
         s.navigator_visible = true;
         tx.focus("search", true);
         true
@@ -1207,6 +1314,9 @@ mod tests {
     }
 }
 fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
+    if ui::monaco::ime(s, ime, tx) {
+        return true;
+    }
     if tx.focused() != Some("session-terminal") {
         return false;
     }

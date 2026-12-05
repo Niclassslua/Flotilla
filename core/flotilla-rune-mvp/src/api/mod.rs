@@ -18,11 +18,12 @@ use flotilla_core::{
         tmux::{TmuxConfig, TmuxServerLifetime},
     },
     session::lifecycle::{CreateSessionInput, SessionRuntimeConfig},
-    store::{CoreProjectRecord, CoreSessionRecord},
+    store::{CoreIssueLinkRecord, CoreProjectRecord, CoreSessionRecord},
 };
 
 pub enum Request {
     Create(CreateSessionInput),
+    CreateLinked(CreateSessionInput, CoreIssueLinkRecord),
     Reattach {
         id: String,
     },
@@ -302,67 +303,8 @@ fn handle(
     execute: &mut impl FnMut(Command) -> Result<Vec<Event>, String>,
 ) -> Result<(Action, Vec<Event>), String> {
     let (action, command) = match request {
-        Request::Create(input) => {
-            if !std::path::Path::new(&input.working_directory).is_dir() {
-                return Ok((
-                    Action::Create,
-                    vec![Event::OperationFailed {
-                        operation: "create_session".into(),
-                        session_id: None,
-                        message: "Enter an existing directory.".into(),
-                    }],
-                ));
-            }
-            let deliver_goal = !input.goal.trim().is_empty();
-            let agent = input.agent;
-            let mut events = execute(Command::CreateSession {
-                id: input.id,
-                title: input.title,
-                goal: input.goal,
-                agent,
-                model: input.model,
-                effort: input.effort,
-                project_id: input.project_id,
-                working_directory: input.working_directory,
-                use_new_worktree: input.use_new_worktree,
-                branch_name: input.branch_name,
-                starting_mode: input.starting_mode,
-                auto_start: false,
-                linked_issue: None,
-            })?;
-            let created = events.iter().find_map(|event| match event {
-                Event::SessionCreated { session } => Some(session.id.clone()),
-                _ => None,
-            });
-            if let Some(id) = created {
-                if agents.contains(&agent) {
-                    events.extend(execute(Command::StartSession {
-                        session_id: id.clone(),
-                        cols: 120,
-                        rows: 40,
-                        reattaching: false,
-                        deliver_goal,
-                    })?);
-                } else {
-                    events.push(Event::OperationFailed {
-                        operation: "start_session".into(),
-                        session_id: Some(id.clone()),
-                        message: format!(
-                            "{} executable not found",
-                            if agent == AgentKind::CodexCli {
-                                "Codex"
-                            } else {
-                                agent.display_name()
-                            }
-                        ),
-                    });
-                }
-                if !events.iter().any(|event| matches!(event, Event::SessionStarted { session_id, tmux_session: Some(_) } if session_id == &id)) {
-                    events.extend(execute(Command::Transition { session_id: id, to: SessionStatus::Crashed })?);
-                }
-            }
-            return Ok((Action::Create, events));
-        }
+        Request::Create(input) => return create(input, None, agents, execute),
+        Request::CreateLinked(input, issue) => return create(input, Some(issue), agents, execute),
         Request::Reattach { id } => (
             Action::Reattach,
             Command::ReattachLiveSession { session_id: id },
@@ -394,6 +336,76 @@ fn handle(
     };
     Ok((action, execute(command)?))
 }
+fn create(
+    input: CreateSessionInput,
+    linked_issue: Option<CoreIssueLinkRecord>,
+    agents: &[AgentKind],
+    execute: &mut impl FnMut(Command) -> Result<Vec<Event>, String>,
+) -> Result<(Action, Vec<Event>), String> {
+    if !std::path::Path::new(&input.working_directory).is_dir() {
+        return Ok((
+            Action::Create,
+            vec![Event::OperationFailed {
+                operation: "create_session".into(),
+                session_id: None,
+                message: "Enter an existing directory.".into(),
+            }],
+        ));
+    }
+    let deliver_goal = !input.goal.trim().is_empty();
+    let agent = input.agent;
+    let mut events = execute(Command::CreateSession {
+        id: input.id,
+        title: linked_issue.as_ref().map_or_else(
+            || input.title,
+            |issue| format!("#{} {}", issue.number, issue.title),
+        ),
+        goal: input.goal,
+        agent,
+        model: input.model,
+        effort: input.effort,
+        project_id: input.project_id,
+        working_directory: input.working_directory,
+        use_new_worktree: input.use_new_worktree,
+        branch_name: input.branch_name,
+        starting_mode: input.starting_mode,
+        auto_start: false,
+        linked_issue,
+    })?;
+    let created = events.iter().find_map(|event| match event {
+        Event::SessionCreated { session } => Some(session.id.clone()),
+        _ => None,
+    });
+    if let Some(id) = created {
+        if agents.contains(&agent) {
+            events.extend(execute(Command::StartSession {
+                session_id: id.clone(),
+                cols: 120,
+                rows: 40,
+                reattaching: false,
+                deliver_goal,
+            })?);
+        } else {
+            events.push(Event::OperationFailed {
+                operation: "start_session".into(),
+                session_id: Some(id.clone()),
+                message: format!(
+                    "{} executable not found",
+                    if agent == AgentKind::CodexCli {
+                        "Codex"
+                    } else {
+                        agent.display_name()
+                    }
+                ),
+            });
+        }
+        if !events.iter().any(|event| matches!(event, Event::SessionStarted { session_id, tmux_session: Some(_) } if session_id == &id)) {
+            events.extend(execute(Command::Transition { session_id: id, to: SessionStatus::Crashed })?);
+        }
+    }
+    Ok((Action::Create, events))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
