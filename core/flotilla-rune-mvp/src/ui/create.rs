@@ -49,12 +49,9 @@ pub(super) fn view(s: &AppState) -> El {
                 workspace_options,
                 |s, id| {
                     let project = id.as_ref().and_then(|id| {
-                        s.projects
-                            .iter()
-                            .find(|project| &project.id == id)
-                            .cloned()
+                        s.projects.iter().find(|project| &project.id == id).cloned()
                     });
-                    s.draft.select_project(project.as_ref());
+                    s.select_draft_project(project.as_ref());
                     if let Some(project) = project {
                         s.directory = TextEdit::new(&project.root_path);
                     } else {
@@ -67,7 +64,7 @@ pub(super) fn view(s: &AppState) -> El {
                     .single_line()
                     .on_edit(|s: &mut AppState| {
                         if s.draft.project_id.is_some() {
-                            s.draft.select_project(None);
+                            s.select_draft_project(None);
                         }
                         &mut s.directory
                     }),
@@ -114,19 +111,20 @@ pub(super) fn view(s: &AppState) -> El {
         AgentKind::Antigravity,
     ] {
         let enabled = s.agents.contains(&agent);
-        let mut segment = button_content(format!("agent-{}", agent.case_name()), agent.display_name())
-            .grow(1.0)
-            .center()
-            .padding(spacing::X_SMALL)
-            .border(
-                borders::THIN,
-                color(if s.draft.agent == agent {
-                    dark::accent::OCEAN
-                } else {
-                    dark::stroke::SUBTLE
-                }),
-            )
-            .child(logo(s, agent, layout::sidebar::ICON_SIZE));
+        let mut segment =
+            button_content(format!("agent-{}", agent.case_name()), agent.display_name())
+                .grow(1.0)
+                .center()
+                .padding(spacing::X_SMALL)
+                .border(
+                    borders::THIN,
+                    color(if s.draft.agent == agent {
+                        dark::accent::OCEAN
+                    } else {
+                        dark::stroke::SUBTLE
+                    }),
+                )
+                .child(logo(s, agent, layout::sidebar::ICON_SIZE));
         if enabled {
             segment = segment.on_press(move |s: &mut AppState| {
                 s.draft.select_agent(agent);
@@ -230,11 +228,7 @@ pub(super) fn view(s: &AppState) -> El {
                     .w_full()
                     .gap(4.0)
                     .child(text(checkout_title).font(theme::LABEL))
-                    .child(
-                        caption(dir_preview)
-                            .font(theme::MONO_CAPTION)
-                            .truncate(),
-                    )
+                    .child(caption(dir_preview).font(theme::MONO_CAPTION).truncate())
                     .child(
                         caption(format!("$ {cmd_preview}"))
                             .font(theme::MONO_CAPTION)
@@ -301,7 +295,9 @@ pub(super) fn view(s: &AppState) -> El {
                 .w_full()
                 .center_y()
                 .gap(spacing::SMALL)
-                .child(caption("Cmd/Ctrl+Enter launch  ·  Cmd/Ctrl+Shift+Enter launch & stay  ·  Esc cancel"))
+                .child(caption(
+                    "Cmd/Ctrl+Enter launch  ·  Cmd/Ctrl+Shift+Enter launch & stay  ·  Esc cancel",
+                ))
                 .child(el().grow(1.0))
                 .child(
                     button("cancel-create-session", "Cancel")
@@ -330,10 +326,7 @@ fn tile(title: &str, content: El) -> El {
         .fill(color(dark::surfaces::PANEL).alpha(0.65))
         .radius(radii::MEDIUM)
         .border(borders::THIN, color(dark::stroke::SUBTLE))
-        .child(
-            caption(title.to_uppercase())
-                .color(color(dark::text::SECONDARY)),
-        )
+        .child(caption(title.to_uppercase()).color(color(dark::text::SECONDARY)))
         .child(content)
 }
 

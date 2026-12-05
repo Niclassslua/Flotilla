@@ -1,4 +1,5 @@
 mod create;
+mod handoff;
 pub(crate) mod inspector;
 pub(crate) mod monaco;
 pub(crate) mod palette;
@@ -6,6 +7,7 @@ pub(crate) mod project_files;
 pub(crate) mod project_issues;
 pub(crate) mod project_knowledge;
 mod session;
+pub(crate) mod settings;
 pub(crate) mod shell;
 mod sidebar;
 
@@ -16,8 +18,9 @@ use flotilla_core::{
     present::status::{present_status, StatusColor},
     store::CoreSessionRecord,
 };
-use flotilla_rune_mvp::theme::{self, borders, color, colors::dark, layout, radii, spacing};
+use flotilla_rune_mvp::theme::{self, borders, colors::dark, layout, radii, spacing};
 use rune::{col, el, row, text_input, Cx, El, Image, ImageCache, TextEdit, Waker};
+use settings::color;
 use std::collections::HashMap;
 
 pub(crate) struct Assets {
@@ -226,7 +229,8 @@ fn diff_badge(stat: Option<&GitDiffStat>) -> El {
     badge
 }
 
-pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
+pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    settings::apply_appearance(&s.settings.values.appearance, cx.system_dark(), s.fixture);
     let mut root = col()
         .w_full()
         .h_full()
@@ -238,6 +242,8 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             if !s.creating
                 && s.confirmation.is_none()
                 && !s.palette.open
+                && !s.settings.open
+                && s.handoff.is_none()
                 && tx.focused() == Some("session-terminal")
             {
                 if let Some((_, terminal)) = &s.terminal {
@@ -275,15 +281,27 @@ pub(crate) fn view(s: &AppState, _: &mut Cx<AppState>) -> El {
             ),
         )
         .child(shell::rail(s));
-    if s.creating || s.confirmation.is_some() || s.palette.open {
-        let modal = if s.creating {
+    if s.creating
+        || s.confirmation.is_some()
+        || s.palette.open
+        || s.settings.open
+        || s.handoff.is_some()
+    {
+        let modal = if s.settings.open {
+            settings::view(s)
+        } else if s.handoff.is_some() {
+            handoff::view(s)
+        } else if s.creating {
             create::view(s)
         } else if s.palette.open {
             palette::view(s)
         } else {
             confirmation(s).role("dialog")
         };
-        let modal = modal.modal_tx(s.creating || s.palette.open, AppState::dismiss_overlay);
+        let modal = modal.modal_tx(
+            s.creating || s.palette.open || s.settings.open || s.handoff.is_some(),
+            AppState::dismiss_overlay,
+        );
         root = root.child(
             col()
                 .key("modal-backdrop")
@@ -346,26 +364,41 @@ fn confirmation(s: &AppState) -> El {
                     });
                 })
             };
-            let mut buttons = col().gap(spacing::SMALL).child(action(
+            let git = &s.settings.values.git;
+            let keep = action(
                 "confirm-delete-session",
                 "Delete session, keep files",
                 false,
                 false,
-            ));
+            );
+            let mut buttons = col().gap(spacing::SMALL);
             if has_worktree {
-                buttons = buttons
-                    .child(action(
-                        "confirm-delete-worktree",
-                        "Delete session and worktree",
-                        true,
-                        false,
-                    ))
-                    .child(action(
-                        "confirm-delete-branch",
-                        "Delete session, worktree and branch",
-                        true,
-                        true,
-                    ));
+                let worktree = action(
+                    "confirm-delete-worktree",
+                    "Delete session and worktree",
+                    true,
+                    false,
+                );
+                let branch = action(
+                    "confirm-delete-branch",
+                    "Delete session, worktree and branch",
+                    true,
+                    true,
+                );
+                let (first, second) = if git.delete_branch_with_worktree {
+                    (branch, worktree)
+                } else {
+                    (worktree, branch)
+                };
+                if git.worktree_on_session_delete
+                    == flotilla_core::settings::CoreWorktreeOnSessionDelete::Remove
+                {
+                    buttons = buttons.child(first).child(second).child(keep);
+                } else {
+                    buttons = buttons.child(keep).child(first).child(second);
+                }
+            } else {
+                buttons = buttons.child(keep);
             }
             panel
                 .key("delete-confirmation")
