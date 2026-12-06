@@ -325,7 +325,7 @@ fn projects_by_activity<'a>(
 
 pub(super) fn heading(label: &str, size: f32) -> El {
     text(label)
-        .font(rune::TextStyle::new(size, 650.0).family(theme::BODY.family))
+        .font(rune::TextStyle::new(size, 600.0).family(theme::BODY.family))
         .wrap()
 }
 
@@ -446,7 +446,7 @@ fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActi
                         .child(
                             text(&project.name)
                                 .font(rune::TextStyle {
-                                    weight: 700.0,
+                                    weight: 600.0,
                                     ..theme::BODY
                                 })
                                 .min_w(0.0)

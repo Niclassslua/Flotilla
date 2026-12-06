@@ -74,18 +74,22 @@ pub(super) fn global_bar(s: &AppState) -> El {
         .center_y()
         .padding(spacing::X_SMALL)
         .gap(spacing::SMALL)
-        .child(icon(s, "sailboat", 22.0).pixels_tint(color(dark::accent::OCEAN)))
+        .child(icon(s, "sailboat", 18.0).pixels_tint(color(dark::accent::OCEAN)))
         .child(
             row()
                 .center_y()
                 .child(text("flotilla").font(rune::TextStyle {
+                    size: 17.0,
                     weight: 800.0,
+                    tracking: -1.0,
                     ..theme::BODY
                 }))
                 .child(
                     text(".")
                         .font(rune::TextStyle {
+                            size: 17.0,
                             weight: 800.0,
+                            tracking: -1.0,
                             ..theme::BODY
                         })
                         .color(color(dark::accent::OCEAN)),

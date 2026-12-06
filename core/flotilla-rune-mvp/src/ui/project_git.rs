@@ -186,7 +186,9 @@ fn load_detail(s: &mut AppState, sha: &str) {
 fn read_changes(git: &Git, path: &str) -> Result<BTreeMap<String, ChangeEntry>, String> {
     let status = git.status(path.to_owned()).map_err(|e| e.to_string())?;
     let staged_diffs = git.diff(path.to_owned(), true).map_err(|e| e.to_string())?;
-    let unstaged_diffs = git.diff(path.to_owned(), false).map_err(|e| e.to_string())?;
+    let unstaged_diffs = git
+        .diff(path.to_owned(), false)
+        .map_err(|e| e.to_string())?;
 
     let mut files = BTreeMap::new();
     for entry in status {
@@ -379,21 +381,16 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
         .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE))
         .child(super::project_overview::return_to_overview(&project.id))
         .child(
-            button("project-git-scope", &format!("Scope: {scope_label}"))
-                .on_press({
-                    let id = project.id.clone();
-                    move |s: &mut AppState| {
-                        if let Some(st) = s.project_git.get_mut(&id) {
-                            st.scope_picker_open = !st.scope_picker_open;
-                        }
+            button("project-git-scope", &format!("Scope: {scope_label}")).on_press({
+                let id = project.id.clone();
+                move |s: &mut AppState| {
+                    if let Some(st) = s.project_git.get_mut(&id) {
+                        st.scope_picker_open = !st.scope_picker_open;
                     }
-                }),
+                }
+            }),
         )
-        .child(
-            el().w(1.0)
-                .h(16.0)
-                .fill(color(dark::stroke::SUBTLE)),
-        )
+        .child(el().w(1.0).h(16.0).fill(color(dark::stroke::SUBTLE)))
         .child(subtab_button(
             &project.id,
             "project-git-subtab-commits",
@@ -409,12 +406,10 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
             state.subtab == SubTab::Changes,
         ))
         .child(el().grow(1.0))
-        .child(
-            button("project-git-refresh", "Refresh").on_press({
-                let id = project.id.clone();
-                move |s: &mut AppState| refresh(s, &id)
-            }),
-        );
+        .child(button("project-git-refresh", "Refresh").on_press({
+            let id = project.id.clone();
+            move |s: &mut AppState| refresh(s, &id)
+        }));
 
     if state.subtab == SubTab::Changes {
         top = top.child(
@@ -460,8 +455,10 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
             .gap(spacing::SMALL)
             .fill(color(dark::surfaces::ELEVATED))
             .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE));
-        let mut choices: Vec<(String, String)> =
-            vec![(project.root_path.clone(), format!("Main · {}", project.name))];
+        let mut choices: Vec<(String, String)> = vec![(
+            project.root_path.clone(),
+            format!("Main · {}", project.name),
+        )];
         for wt in &state.worktrees {
             if wt.path != project.root_path {
                 choices.push((wt.path.clone(), format!("Worktree · {}", wt.branch)));
@@ -571,10 +568,7 @@ fn commits_view(
         );
 
     let list = match &state.commits {
-        None => col()
-            .grow(1.0)
-            .center()
-            .child(caption("Loading commits…")),
+        None => col().grow(1.0).center().child(caption("Loading commits…")),
         Some(Err(err)) => col()
             .grow(1.0)
             .center()
@@ -679,21 +673,17 @@ fn commits_view(
                                 .color(color(dark::accent::OCEAN)),
                         )
                         .child(el().grow(1.0))
-                        .child(
-                            button("project-git-copy-sha", "Copy SHA").on_press({
-                                let sha = detail.commit.sha.clone();
-                                move |s: &mut AppState| {
-                                    s.message = Some(format!("SHA: {sha}"));
-                                }
-                            }),
-                        ),
+                        .child(button("project-git-copy-sha", "Copy SHA").on_press({
+                            let sha = detail.commit.sha.clone();
+                            move |s: &mut AppState| {
+                                s.message = Some(format!("SHA: {sha}"));
+                            }
+                        })),
                 )
-                .child(
-                    text(&detail.commit.subject).font(rune::TextStyle {
-                        weight: 650.0,
-                        ..theme::BODY
-                    }),
-                )
+                .child(text(&detail.commit.subject).font(rune::TextStyle {
+                    weight: 600.0,
+                    ..theme::BODY
+                }))
                 .child(caption(format!(
                     "{} <{}>",
                     detail.commit.author_name, detail.commit.author_email
@@ -804,7 +794,9 @@ fn changes_view(
                                 .grow(1.0)
                                 .on_press(move |s: &mut AppState| {
                                     if let Some(st) = s.project_git.get_mut(&pid_expand) {
-                                        st.expanded_file = if st.expanded_file.as_deref() == Some(&path_for_expand) {
+                                        st.expanded_file = if st.expanded_file.as_deref()
+                                            == Some(&path_for_expand)
+                                        {
                                             None
                                         } else {
                                             Some(path_for_expand.clone())
@@ -816,7 +808,8 @@ fn changes_view(
                 );
                 if expanded {
                     for diff in &entry.diffs {
-                        scroll = scroll.child(super::inspector::diff_file(diff, None).padding(spacing::SMALL));
+                        scroll = scroll
+                            .child(super::inspector::diff_file(diff, None).padding(spacing::SMALL));
                     }
                 }
             }
@@ -834,50 +827,45 @@ fn changes_view(
     let pid_commit = pid.clone();
     let message = state.commit_message.text.clone();
 
-    col()
-        .grow(1.0)
-        .min_h(0.0)
-        .w_full()
-        .child(list)
-        .child(
-            row()
-                .w_full()
-                .padding(spacing::MEDIUM)
-                .gap(spacing::SMALL)
-                .fill(color(dark::surfaces::PANEL))
-                .border_sides([borders::THIN, 0.0, 0.0, 0.0], color(dark::stroke::SUBTLE))
-                .child(
-                    text_input(&state.commit_message, theme::BODY)
-                        .placeholder("Commit message…", color(dark::text::MUTED))
-                        .key("project-git-commit-message")
-                        .grow(1.0)
-                        .padding(spacing::SMALL)
-                        .fill(color(dark::surfaces::ELEVATED))
-                        .radius(radii::SMALL)
-                        .on_edit(move |s: &mut AppState| {
-                            &mut s
-                                .project_git
-                                .get_mut(&pid_msg)
-                                .expect("project_git exists when editing commit message")
-                                .commit_message
-                        }),
-                )
-                .child(
-                    button("project-git-commit", "Commit")
-                        .disabled(!can_commit)
-                        .on_press(move |s: &mut AppState| {
-                            let msg = message.clone();
-                            run_git_action(
-                                s,
-                                &pid_commit,
-                                move |git, repo| {
-                                    git.commit(msg, repo.to_owned(), HashMap::new())
-                                        .map(|()| Some("Committed staged changes.".into()))
-                                        .map_err(|e| e.to_string())
-                                },
-                                true,
-                            );
-                        }),
-                ),
-        )
+    col().grow(1.0).min_h(0.0).w_full().child(list).child(
+        row()
+            .w_full()
+            .padding(spacing::MEDIUM)
+            .gap(spacing::SMALL)
+            .fill(color(dark::surfaces::PANEL))
+            .border_sides([borders::THIN, 0.0, 0.0, 0.0], color(dark::stroke::SUBTLE))
+            .child(
+                text_input(&state.commit_message, theme::BODY)
+                    .placeholder("Commit message…", color(dark::text::MUTED))
+                    .key("project-git-commit-message")
+                    .grow(1.0)
+                    .padding(spacing::SMALL)
+                    .fill(color(dark::surfaces::ELEVATED))
+                    .radius(radii::SMALL)
+                    .on_edit(move |s: &mut AppState| {
+                        &mut s
+                            .project_git
+                            .get_mut(&pid_msg)
+                            .expect("project_git exists when editing commit message")
+                            .commit_message
+                    }),
+            )
+            .child(
+                button("project-git-commit", "Commit")
+                    .disabled(!can_commit)
+                    .on_press(move |s: &mut AppState| {
+                        let msg = message.clone();
+                        run_git_action(
+                            s,
+                            &pid_commit,
+                            move |git, repo| {
+                                git.commit(msg, repo.to_owned(), HashMap::new())
+                                    .map(|()| Some("Committed staged changes.".into()))
+                                    .map_err(|e| e.to_string())
+                            },
+                            true,
+                        );
+                    }),
+            ),
+    )
 }
