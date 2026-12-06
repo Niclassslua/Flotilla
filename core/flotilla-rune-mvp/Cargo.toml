@@ -10,6 +10,7 @@ flotilla-core = { path = "../flotilla-core" }
 alacritty_terminal = "=0.26.0"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+uuid = { version = "1", features = ["v4"] }
 
 [build-dependencies]
 serde_json = "1"

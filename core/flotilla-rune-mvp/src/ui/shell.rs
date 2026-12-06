@@ -106,7 +106,6 @@ pub(super) fn global_bar(s: &AppState) -> El {
         .on_press(|s: &mut AppState| {
             s.travel(true);
         });
-    let deferred = |key, label, glyph| control(s, key, label, glyph).disabled(true).opacity(0.5);
     row()
         .key("global-bar")
         .label("Global bar")
@@ -137,11 +136,28 @@ pub(super) fn global_bar(s: &AppState) -> El {
             row()
                 .center_y()
                 .gap(spacing::SMALL)
-                .child(capsule().child(deferred("keep-awake", "Keep Awake", "coffee")))
                 .child(
                     capsule()
-                        .child(deferred("show-grid", "Grid", "grid"))
-                        .child(deferred("show-board", "Board", "board")),
+                        .child(
+                            control(s, "show-grid", "Grid", "grid")
+                                .checked(
+                                    s.destination.is_collection()
+                                        && s.presentation == Presentation::Grid,
+                                )
+                                .on_press(|s: &mut AppState| {
+                                    s.toggle_presentation(Presentation::Grid);
+                                }),
+                        )
+                        .child(
+                            control(s, "show-board", "Board", "board")
+                                .checked(
+                                    s.destination.is_collection()
+                                        && s.presentation == Presentation::Board,
+                                )
+                                .on_press(|s: &mut AppState| {
+                                    s.toggle_presentation(Presentation::Board);
+                                }),
+                        ),
                 )
                 .child(
                     capsule()
@@ -213,7 +229,9 @@ pub(super) fn rail(s: &AppState) -> El {
             .opacity(if project.is_some() { 1.0 } else { 0.4 });
         if let Some(project) = project {
             let destination = Destination::ProjectTool(project.id.clone(), tool);
-            let active = s.destination == destination;
+            let active = s.destination == destination
+                || matches!(&s.destination, Destination::ProjectGitContext(id, _)
+                    if tool == ProjectTool::Git && id == &project.id);
             button = button
                 .checked(active)
                 .fill(active_tool_fill(active))
@@ -233,14 +251,14 @@ fn active_tool_fill(active: bool) -> rune::Color {
 }
 
 pub(super) fn destination(s: &AppState) -> El {
-    let (key, title, description) = match &s.destination {
-        Destination::Session(_) => return session::view(s),
+    match &s.destination {
+        Destination::Session(_) => session::view(s),
         Destination::AllSessions | Destination::SmartList(_) => {
             let title = match &s.destination {
                 Destination::SmartList(list) => list.title(),
                 _ => "Sessions",
             };
-            return match s.presentation {
+            match s.presentation {
                 Presentation::Focus => {
                     if s.selected.is_some() {
                         session::view(s)
@@ -249,43 +267,38 @@ pub(super) fn destination(s: &AppState) -> El {
                             .child(caption(s.session_scope().empty_description()))
                     }
                 }
-                Presentation::Grid | Presentation::Board => col()
+                Presentation::Grid => col()
                     .grow(1.0)
                     .min_w(0.0)
                     .h_full()
                     .child(session_group_bar(s))
-                    .child(collection_placeholder(s, title)),
-            };
+                    .child(grid::view(s)),
+                Presentation::Board => col()
+                    .grow(1.0)
+                    .min_w(0.0)
+                    .h_full()
+                    .child(session_group_bar(s))
+                    .child(board::view(s)),
+            }
         }
-        Destination::Home => ("session-view", "Home", "Select a session"),
-        Destination::Project(id) => {
-            let title = s
-                .projects
-                .iter()
-                .find(|project| project.id == *id)
-                .map_or("Project", |project| project.name.as_str());
-            (
-                "project-overview",
-                title,
-                "Select a session in the Navigator.",
-            )
-        }
-        Destination::ProjectTool(id, tool) => {
-            let Some(project) = s.projects.iter().find(|project| project.id == *id) else {
-                return detail_heading("project-tool-view", "Project unavailable");
-            };
-            return match tool {
-                ProjectTool::Files => project_files::view(s, &project.root_path),
-                ProjectTool::Issues => project_issues::view(s, id),
-                ProjectTool::Skills => project_knowledge::view(s, &project.root_path, Kind::Skills),
-                ProjectTool::Rules => project_knowledge::view(s, &project.root_path, Kind::Rules),
-                ProjectTool::Git => detail_heading("project-tool-view", "Commits")
-                    .child(caption(&project.name))
-                    .child(caption("This project tool is planned for a later release.")),
-            };
-        }
+        Destination::Home => home::view(s),
+        Destination::Project(id) => project_overview::view(s, id),
+        Destination::ProjectGitContext(id, _) => project_tool(s, id, ProjectTool::Git),
+        Destination::ProjectTool(id, tool) => project_tool(s, id, *tool),
+    }
+}
+
+fn project_tool(s: &AppState, id: &str, tool: ProjectTool) -> El {
+    let Some(project) = s.projects.iter().find(|project| project.id == *id) else {
+        return detail_heading("project-tool-view", "Project unavailable");
     };
-    detail_heading(key, title).child(caption(description))
+    match tool {
+        ProjectTool::Files => project_files::view(s, &project.root_path),
+        ProjectTool::Issues => project_issues::view(s, id),
+        ProjectTool::Skills => project_knowledge::view(s, &project.root_path, Kind::Skills),
+        ProjectTool::Rules => project_knowledge::view(s, &project.root_path, Kind::Rules),
+        ProjectTool::Git => project_git::view(s, project),
+    }
 }
 
 pub(super) fn session_group_bar(s: &AppState) -> El {
@@ -376,24 +389,9 @@ pub(super) fn session_group_bar(s: &AppState) -> El {
         )
         .child(chip_row);
     if s.presentation == Presentation::Grid {
-        bar = bar.child(row().key("grid-controls").center_y().gap(spacing::SMALL));
+        bar = bar.child(grid::controls(s));
     }
     bar
-}
-
-fn collection_placeholder(s: &AppState, title: &str) -> El {
-    let key = match s.presentation {
-        Presentation::Grid => "grid-view",
-        Presentation::Board => "board-view",
-        Presentation::Focus => "session-view",
-    };
-    let scoped = s.scoped_sessions();
-    let summary = if scoped.is_empty() {
-        s.session_scope().empty_description()
-    } else {
-        format!("{} sessions in scope", scoped.len())
-    };
-    detail_heading(key, title).child(caption(summary))
 }
 
 fn detail_heading(key: &str, title: &str) -> El {

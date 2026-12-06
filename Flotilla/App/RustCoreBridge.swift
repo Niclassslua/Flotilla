@@ -6,7 +6,7 @@ import SessionKit
 import SettingsKit
 
 extension SessionStatusMachine {
-    /// Legality decided by the Rust core (docs/rust-core.md, M1).
+    /// Legality decided by the Rust core (docs/rust-core.md).
     static let rustCore = SessionStatusMachine { from, to in
         // Convert SessionKit types to FlotillaCore types for the Rust call
         let ffiFfrom: FlotillaCore.SessionStatus? = from.map { s in

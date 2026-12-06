@@ -1,8 +1,5 @@
 use super::*;
-use flotilla_core::{
-    present::sidebar::{relative_activity, FleetSmartList},
-    session::lifecycle::now_unix_ms,
-};
+use flotilla_core::{present::sidebar::relative_activity, session::lifecycle::now_unix_ms};
 
 pub(super) fn view(s: &AppState) -> El {
     let mut search = row()
@@ -45,6 +42,19 @@ pub(super) fn view(s: &AppState) -> El {
                 }),
         );
     }
+    if s.projects.len() > 1 {
+        search = search.child(
+            button_content("project-disclosure-menu", "Project disclosure")
+                .center()
+                .size(20.0, 20.0)
+                .fill(rune::Color::TRANSPARENT)
+                .help("Expand or collapse projects")
+                .on_press(|s: &mut AppState| {
+                    s.sidebar_disclosure_menu = !s.sidebar_disclosure_menu;
+                })
+                .child(icon(s, "chevron-down", 11.0)),
+        );
+    }
     let groups = s.sidebar.groups(&s.projects, &s.sessions, &s.search.text);
     let mut list = col()
         .key("sidebar-list")
@@ -54,28 +64,8 @@ pub(super) fn view(s: &AppState) -> El {
         .min_h(0.0)
         .scroll(rune::ScrollSpec::default())
         .px(spacing::LARGE)
-        .pb(layout::toolbar::HEIGHT + spacing::LARGE)
+        .pb(spacing::SMALL)
         .gap(2.0);
-    if s.search.text.trim().is_empty() {
-        list = list.child(scope_row(
-            "all-sessions",
-            "All Sessions",
-            s.sessions.len(),
-            Destination::AllSessions,
-            s.destination == Destination::AllSessions,
-        ));
-        for smart_list in FleetSmartList::ALL {
-            let destination = Destination::SmartList(smart_list);
-            let count = smart_list.filter(&s.sessions, &s.ci_needs_you).len();
-            list = list.child(scope_row(
-                format!("smart-list-{}", smart_list.slug()),
-                smart_list.title(),
-                count,
-                destination.clone(),
-                s.destination == destination,
-            ));
-        }
-    }
     if groups.is_empty() {
         let label = if s.search.text.trim().is_empty() {
             "No sessions yet"
@@ -105,7 +95,21 @@ pub(super) fn view(s: &AppState) -> El {
             }
         }
     }
-    col()
+    let toolbar = row().w_full().px(10.0).center_y().child(search.grow(1.0));
+    let footer = row()
+        .key("navigator-footer")
+        .w_full()
+        .padding(spacing::SMALL)
+        .child(
+            button_content("new-session", "New Session")
+                .size(layout::toolbar::HEIGHT, layout::toolbar::HEIGHT)
+                .center()
+                .radius(layout::toolbar::HEIGHT / 2.0)
+                .help("New Session")
+                .child(icon(s, "plus", 17.0))
+                .on_press_tx(AppState::open_create),
+        );
+    let mut sidebar = col()
         .key("sidebar")
         .label("Navigator")
         .w(layout::shell::NAVIGATOR_WIDTH)
@@ -113,18 +117,45 @@ pub(super) fn view(s: &AppState) -> El {
         .pt(10.0)
         .gap(5.0)
         .fill(color(dark::surfaces::SIDEBAR))
-        .child(row().w_full().px(10.0).child(search))
-        .child(list)
-        .child(
-            button_content("new-session", "New Session")
-                .pin(Some(10.0), None, None, Some(10.0))
-                .size(layout::toolbar::HEIGHT, layout::toolbar::HEIGHT)
-                .center()
-                .radius(layout::toolbar::HEIGHT / 2.0)
-                .keyboard_focus_only()
-                .child(icon(s, "plus", theme::typography::body::SIZE))
-                .on_press_tx(AppState::open_create),
-        )
+        .child(toolbar);
+    if s.sidebar_disclosure_menu && s.projects.len() > 1 {
+        let mut menu = col()
+            .key("project-disclosure-menu-list")
+            .w_full()
+            .px(10.0)
+            .gap(2.0);
+        for (collapsed, key, label) in [
+            (false, "expand-all-projects", "Expand All"),
+            (true, "collapse-all-projects", "Collapse All"),
+        ] {
+            menu = menu.child(
+                button_content(key, label)
+                    .w_full()
+                    .px(spacing::SMALL)
+                    .py(spacing::X_SMALL)
+                    .radius(radii::SMALL)
+                    .fill(color(dark::surfaces::ELEVATED))
+                    .hover_fill(color(dark::surfaces::PANEL))
+                    .on_press(move |s: &mut AppState| {
+                        s.sidebar.set_projects_collapsed(&s.projects, collapsed);
+                        s.sidebar_disclosure_menu = false;
+                        save(s);
+                    })
+                    .child(caption(label).color(color(dark::text::PRIMARY))),
+            );
+        }
+        sidebar = sidebar.child(menu);
+    }
+    sidebar.child(list).child(footer)
+}
+
+fn save(s: &mut AppState) {
+    if !s.fixture {
+        let path = std::path::Path::new(&s.service.tmux.support_dir);
+        if let Err(error) = s.sidebar.save(path) {
+            s.message = Some(format!("Could not save sidebar state: {error}"));
+        }
+    }
 }
 
 fn project_row(
@@ -137,7 +168,7 @@ fn project_row(
     let destination = Destination::Project(id.clone());
     let selected = if s.marks.is_empty() {
         s.destination == destination
-            || matches!(&s.destination, Destination::ProjectTool(current, _) if current == &id)
+            || matches!(&s.destination, Destination::ProjectTool(current, _) | Destination::ProjectGitContext(current, _) if current == &id)
     } else {
         s.marks.contains(&destination)
     };
@@ -146,6 +177,16 @@ fn project_row(
     } else {
         ("Collapse", theme::icon_map::CHEVRON_DOWN)
     };
+    let path_label = std::env::var_os("HOME")
+        .and_then(|home| {
+            std::path::Path::new(&project.root_path)
+                .strip_prefix(home)
+                .ok()
+        })
+        .map_or_else(
+            || project.root_path.clone(),
+            |relative| format!("~/{}", relative.display()),
+        );
     row()
         .w_full()
         .h(layout::shell::NAVIGATOR_PROJECT_HEIGHT)
@@ -164,12 +205,7 @@ fn project_row(
             .child(icon(s, chevron, 12.0))
             .on_press(move |s: &mut AppState| {
                 s.sidebar.toggle_project(&id);
-                if !s.fixture {
-                    let path = std::path::Path::new(&s.service.tmux.support_dir);
-                    if let Err(error) = s.sidebar.save(path) {
-                        s.message = Some(format!("Could not save sidebar state: {error}"));
-                    }
-                }
+                save(s);
             }),
         )
         .child(
@@ -187,27 +223,22 @@ fn project_row(
                 .gap(spacing::SMALL)
                 .px(spacing::X_SMALL)
                 .hover_fill(color(dark::surfaces::ELEVATED))
+                .child(home::project_mark(s, project, 26.0))
                 .child(
-                    el().size(20.0, 20.0)
-                        .center()
-                        .radius(5.0)
-                        .fill(color(dark::text::INTERACTIVE).alpha(0.2))
-                        .child(caption(
-                            project
-                                .name
-                                .chars()
-                                .next()
-                                .unwrap_or('?')
-                                .to_uppercase()
-                                .to_string(),
-                        )),
-                )
-                .child(
-                    text(&project.name)
-                        .font(theme::LABEL)
+                    col()
                         .min_w(0.0)
                         .grow(1.0)
-                        .truncate_middle(),
+                        .gap(2.0)
+                        .child(
+                            text(&project.name)
+                                .font(rune::TextStyle {
+                                    weight: 700.0,
+                                    ..theme::LABEL
+                                })
+                                .w_full()
+                                .truncate(),
+                        )
+                        .child(caption(path_label).w_full().truncate_middle()),
                 )
                 .child(caption(count.to_string()))
                 .on_press_tx(move |s: &mut AppState, tx| {
@@ -218,43 +249,10 @@ fn project_row(
 
 fn selection_fill(selected: bool) -> rune::Color {
     if selected {
-        color(dark::surfaces::ELEVATED)
+        color(dark::accent::OCEAN).alpha(0.09)
     } else {
         rune::Color::TRANSPARENT
     }
-}
-
-fn scope_row(
-    key: impl Into<String>,
-    title: &str,
-    count: usize,
-    destination: Destination,
-    selected: bool,
-) -> El {
-    row()
-        .key(key)
-        .label(title)
-        .role("button")
-        .checked(selected)
-        .focusable(true)
-        .focus_border(color(dark::accent::OCEAN))
-        .w_full()
-        .h(layout::sidebar::ROW_HEIGHT)
-        .px(spacing::SMALL)
-        .center_y()
-        .gap(spacing::SMALL)
-        .radius(radii::SMALL)
-        .fill(selection_fill(selected))
-        .hover_fill(color(dark::surfaces::ELEVATED))
-        .child(
-            text(title)
-                .font(theme::LABEL)
-                .min_w(0.0)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(caption(count.to_string()))
-        .on_press(move |s: &mut AppState| s.navigate(destination.clone()))
 }
 
 fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
@@ -270,6 +268,20 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
         || agent.to_owned(),
         |worktree| format!("{agent} · {}", worktree.branch_name),
     );
+    let grid_active =
+        s.destination.is_collection() && s.presentation == super::shell::Presentation::Grid;
+    let grid_member = grid_active && grid::is_member(s, id);
+    let grid_id = id.clone();
+    let open_id = id.clone();
+    let menu_id = id.clone();
+    let footer = row()
+        .center_y()
+        .gap(spacing::SMALL)
+        .w_full()
+        .child(badge(session, true))
+        .children(super::inspector_checks::badge(s, id))
+        .child(diff_badge(s.diff_stats.get(id)))
+        .child(el().grow(1.0));
     col()
         .key(format!("session-row-{id}"))
         .label(&session.title)
@@ -283,6 +295,10 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
         .justify_center()
         .gap(2.0)
         .radius(radii::SMALL)
+        .border(
+            if grid_member { borders::MEDIUM } else { 0.0 },
+            color(dark::accent::OCEAN),
+        )
         .fill(selection_fill(selected))
         .hover_fill(color(dark::surfaces::ELEVATED))
         .child(
@@ -300,18 +316,29 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
         .child(
             text(&session.title)
                 .font(rune::TextStyle {
-                    weight: 650.0,
+                    weight: 725.0,
                     ..theme::LABEL
                 })
                 .w_full()
                 .truncate(),
         )
-        .child(
-            row()
-                .center_y()
-                .gap(spacing::SMALL)
-                .child(badge(session, true))
-                .child(diff_badge(s.diff_stats.get(id))),
-        )
-        .on_press_tx(move |s: &mut AppState, tx| s.click_destination(destination.clone(), tx))
+        .child(footer)
+        .on_press_tx(move |s: &mut AppState, tx| {
+            if s.destination.is_collection() && s.presentation == super::shell::Presentation::Grid {
+                grid::toggle_membership(s, &grid_id);
+            } else {
+                s.click_destination(destination.clone(), tx);
+            }
+        })
+        .on_double_press_tx(move |s: &mut AppState, _| {
+            if s.destination.is_collection() && s.presentation == super::shell::Presentation::Grid {
+                s.presentation = super::shell::Presentation::Focus;
+                s.select(open_id.clone());
+            }
+        })
+        .on_secondary_press(move |s: &mut AppState, _, tx| {
+            s.remember_overlay_focus(tx);
+            s.session_actions = Some(menu_id.clone());
+            tx.focus("session-actions-close", true);
+        })
 }

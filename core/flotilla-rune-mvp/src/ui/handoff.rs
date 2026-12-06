@@ -7,11 +7,29 @@ pub(super) fn trigger(s: &AppState, session: &CoreSessionRecord, agent_label: &s
         "session-handoff",
         &format!("Agent: {}", session.agent.display_name()),
     )
-    .help("Move this conversation to another agent")
+    .help(format!(
+        "{agent_label} · Move this conversation to another agent"
+    ))
+    .h(23.0)
+    .px(spacing::SMALL)
     .gap(5.0)
+    .radius(11.5)
+    .fill(color(dark::text::INTERACTIVE).alpha(0.10))
+    .border(
+        borders::HAIRLINE,
+        color(dark::text::INTERACTIVE).alpha(0.32),
+    )
     .disabled(s.busy)
     .child(logo(s, session.agent, 13.0))
-    .child(caption(agent_label).max_w(160.0).truncate())
+    .child(
+        text(session.agent.display_name())
+            .font(rune::TextStyle {
+                weight: 650.0,
+                ..theme::CAPTION
+            })
+            .max_w(132.0)
+            .truncate(),
+    )
     .child(icon(s, "chevron-down", 10.0))
     .on_press_tx(move |s: &mut AppState, tx| {
         s.remember_overlay_focus(tx);
@@ -66,20 +84,18 @@ pub(super) fn view(s: &AppState) -> El {
     }
 
     panel = panel.child(caption("Move the conversation and keep the same session and worktree. The new agent uses its own model and effort defaults.").wrap());
-    for agent in DESTINATIONS
+    let destinations: Vec<_> = DESTINATIONS
         .into_iter()
-        .filter(|agent| *agent != session.agent)
-    {
+        .filter(|agent| *agent != session.agent && (s.fixture || s.agents.contains(agent)))
+        .collect();
+    if destinations.is_empty() {
+        return panel.child(caption("No other supported agent is installed.").wrap());
+    }
+    for agent in destinations {
         let id = session.id.clone();
-        let installed = s.fixture || s.agents.contains(&agent);
-        let label = if installed {
-            agent.display_name().to_owned()
-        } else {
-            format!("{} · executable unavailable", agent.display_name())
-        };
+        let label = agent.display_name().to_owned();
         panel = panel.child(
             button_content(format!("session-handoff-{}", agent.case_name()), &label)
-                .disabled(!installed)
                 .child(logo(s, agent, 16.0))
                 .child(caption(label))
                 .on_press_tx(move |s: &mut AppState, tx| {

@@ -301,7 +301,7 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             ],
             at=2.5,
         )
-        assert "Select a session" in focused_shortcuts and "Terminal output" not in focused_shortcuts, (
+        assert "Home" in focused_shortcuts and "Terminal output" not in focused_shortcuts, (
             "Ctrl+W did not deselect while terminal was focused"
         )
 

@@ -2,7 +2,7 @@
 //!
 //! Consolidated single source of truth for agent CLI behavior (launch plans,
 //! model catalogs, effort levels, session discovery, workspace trust, titles).
-//! See `docs/rust-core-agents.md` and `docs/providers/`.
+//! See `docs/rust-core.md` and `docs/providers/`.
 
 pub mod descriptor;
 pub mod discovery;

@@ -58,7 +58,7 @@ final class AppStore {
     private let nameGenerator: (any SessionNameGenerating)?
     private let supportDirectory: URL
     var namingSource: SessionNamingSource { settingsProvider().sessionDefaults.namingSource }
-    /// Legality is decided by the Rust core (docs/rust-core.md, M1).
+    /// Legality is decided by the Rust core (docs/rust-core.md).
     private let statusMachine = SessionStatusMachine.rustCore
     private let handoffService: HandoffService
     /// Sessions whose handoff destination has not yet proved it can run.

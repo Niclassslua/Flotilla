@@ -30,13 +30,10 @@ impl PaletteSection {
 pub(crate) enum PaletteAction {
     NewSession,
     Navigate(Destination),
-    ToggleNavigator,
-    Travel(bool),
     FocusTerminal,
-    ToggleChanges,
     SelectSession(String),
     OpenSettings,
-    Deferred,
+    Presentation(super::shell::Presentation),
 }
 
 pub(crate) struct PaletteItem {
@@ -56,10 +53,7 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
     };
 
     let active_project_id = s.active_project().map(|project| project.id.clone());
-    let has_back = s.history_entry(false).is_some();
-    let has_forward = s.history_entry(true).is_some();
-    let has_session = s.selected.is_some();
-    let has_terminal = s.selected.is_some() && s.terminal.is_some();
+    let has_terminal = s.selected_terminal().is_some();
 
     let mut items = Vec::new();
 
@@ -99,33 +93,23 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
         PaletteAction::Navigate(Destination::Home),
     );
     push_cmd(
-        "toggle-navigator",
-        if s.navigator_visible {
-            "Hide Navigator"
-        } else {
-            "Show Navigator"
-        },
-        "Toggle the left workspace sidebar",
-        "panel-left",
+        "all-sessions",
+        "All Sessions",
+        "Show the entire fleet",
+        "grid",
         true,
-        PaletteAction::ToggleNavigator,
+        PaletteAction::Navigate(Destination::AllSessions),
     );
-    push_cmd(
-        "back",
-        "Back",
-        "Return to the previous workspace destination",
-        "chevron-left",
-        has_back,
-        PaletteAction::Travel(false),
-    );
-    push_cmd(
-        "forward",
-        "Forward",
-        "Move forward in workspace history",
-        "chevron-right",
-        has_forward,
-        PaletteAction::Travel(true),
-    );
+    for list in flotilla_core::present::sidebar::FleetSmartList::ALL {
+        push_cmd(
+            list.slug(),
+            list.title(),
+            "Show matching sessions",
+            "grid",
+            true,
+            PaletteAction::Navigate(Destination::SmartList(list)),
+        );
+    }
     push_cmd(
         "open-terminal",
         "Open Terminal",
@@ -134,15 +118,6 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
         has_terminal,
         PaletteAction::FocusTerminal,
     );
-    push_cmd(
-        "toggle-changes",
-        "Toggle Changes",
-        "Show or hide the session git sidebar",
-        "panel-right",
-        has_session,
-        PaletteAction::ToggleChanges,
-    );
-
     for (key, title, subtitle, icon, tool) in [
         (
             "open-git",
@@ -197,18 +172,18 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
     push_cmd(
         "show-grid",
         "Show session grid",
-        "Tile every live terminal (unavailable in this release)",
+        "Tile every live terminal",
         "grid",
-        false,
-        PaletteAction::Deferred,
+        true,
+        PaletteAction::Presentation(super::shell::Presentation::Grid),
     );
     push_cmd(
         "show-board",
         "Show Kanban board",
-        "Visualize sessions on a Kanban board (unavailable in this release)",
+        "Visualize sessions on a Kanban board",
         "board",
-        false,
-        PaletteAction::Deferred,
+        true,
+        PaletteAction::Presentation(super::shell::Presentation::Board),
     );
     push_cmd(
         "open-settings",
@@ -313,29 +288,10 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
             s.dismiss_overlay(tx);
             s.navigate(destination);
         }
-        PaletteAction::ToggleNavigator => {
-            s.dismiss_overlay(tx);
-            s.navigator_visible = !s.navigator_visible;
-        }
-        PaletteAction::Travel(forward) => {
-            s.dismiss_overlay(tx);
-            if s.travel(forward) && s.terminal.is_some() {
-                tx.focus("session-terminal", true);
-            }
-        }
         PaletteAction::FocusTerminal => {
             s.dismiss_overlay(tx);
-            if s.terminal.is_some() {
+            if s.selected_terminal().is_some() {
                 tx.focus("session-terminal", true);
-            }
-        }
-        PaletteAction::ToggleChanges => {
-            s.dismiss_overlay(tx);
-            if s.selected.is_some() {
-                s.inspector_open = !s.inspector_open;
-                if s.inspector_open {
-                    s.refresh_diff();
-                }
             }
         }
         PaletteAction::SelectSession(id) => {
@@ -343,13 +299,17 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
             s.dismiss_overlay(tx);
             if exists {
                 s.select(id);
-                if s.terminal.is_some() {
+                if s.selected_terminal().is_some() {
                     tx.focus("session-terminal", true);
                 }
             }
         }
         PaletteAction::OpenSettings => s.open_settings(tx),
-        PaletteAction::Deferred => {}
+        PaletteAction::Presentation(presentation) => {
+            s.dismiss_overlay(tx);
+            s.navigate(Destination::AllSessions);
+            s.presentation = presentation;
+        }
     }
 }
 

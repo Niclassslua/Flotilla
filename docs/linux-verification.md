@@ -27,7 +27,7 @@ This document records the Linux test inventory, isolated scripted harness, inter
 - **`FlotillaUnitTests/RuntimeFixtures/`**: `tmux-matrix.json`
 - **`FlotillaUnitTests/SessionFixtures/`**: `db/` (S0 upgrade fixtures), `hook-corpus.json`, `provider-config-matrix.json`, `resume-missing-errors.json`, `settings-fixtures.json`.
 - **`fixtures/fleet/`**: Shared, bundled fleet fixtures used by Rune and the Mac Ephemeral app.
-- **Terminal corpus status (`docs/rust-core-linux.md`)**: `L0-TERMINAL-CORPUS-PLAN.md` and `scripts/record-terminal-corpus.py` referenced by `docs/rust-core-linux.md` do not exist in the repository. Terminal grid coverage is instead provided by `terminal::tests::terminal_corpus_renders_expected_grids` in `core/flotilla-rune-mvp/src/terminal/mod.rs`.
+- **Terminal corpus**: Rune and SwiftTerm share terminal-grid fixtures. Rune exercises them in `terminal::tests::terminal_corpus_renders_expected_grids`; SwiftTerm exercises them in `TerminalCorpusParityTests`.
 
 ## 2. Scripted Harness (`Scripts/test-rune-headless.py`)
 

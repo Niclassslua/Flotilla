@@ -1,5 +1,5 @@
 //! Process execution, PATH lookup, and tmux control.
-//! See `docs/rust-core-runtime.md`.
+//! See `docs/rust-core.md`.
 
 pub mod command;
 pub mod path;

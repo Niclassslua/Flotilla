@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Provisions the OrbStack Ubuntu machine used for the Rust core's Linux work
-# (docs/rust-core.md, M0 Spike B). Run from the Mac:
+# (docs/linux-verification.md). Run from the Mac:
 #
 #   orb create ubuntu:noble flotilla-linux
 #   orb -m flotilla-linux sudo bash Scripts/linux-dev-vm.sh

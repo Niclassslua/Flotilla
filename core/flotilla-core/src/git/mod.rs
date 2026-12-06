@@ -1,5 +1,5 @@
 //! Git parsing, commands, and worktree management.
-//! See `docs/rust-core-runtime.md`.
+//! See `docs/rust-core.md`.
 
 pub mod commands;
 pub mod parsers;

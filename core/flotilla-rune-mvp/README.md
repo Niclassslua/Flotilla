@@ -56,4 +56,6 @@ python3 Scripts/rune-gallery.py --compare --output build/rune-gallery
 
 The gallery pairs each macOS screenshot with its headless Rune render. For native display diagnostics, run the Linux command inside the target display session with `--display x11` or `--display wayland` (Sway).
 
+See the [desktop parity gallery](../../docs/plans/desktop-ui-parity-gallery.md) for whole-window captures and custom cases.
+
 The comparison reports missing AXIDs/widget keys and deviations over 2 points. The debug headless harness exercises live session behavior with isolated scripted providers, independent of gallery rendering.

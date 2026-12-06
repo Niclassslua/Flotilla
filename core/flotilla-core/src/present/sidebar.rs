@@ -44,6 +44,14 @@ impl SidebarState {
         }
     }
 
+    pub fn set_projects_collapsed(&mut self, projects: &[CoreProjectRecord], collapsed: bool) {
+        self.collapsed.clear();
+        if collapsed {
+            self.collapsed
+                .extend(projects.iter().map(|project| project.id.clone()));
+        }
+    }
+
     pub fn groups<'a>(
         &self,
         projects: &'a [CoreProjectRecord],

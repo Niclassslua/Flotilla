@@ -70,8 +70,18 @@ pub(crate) struct BoardState {
     pub column_rects: HashMap<SessionStatus, [f32; 4]>,
     pub drag: Option<BoardDragState>,
     pub context_menu: Option<BoardContextMenu>,
+    pub card_rects: HashMap<String, [f32; 4]>,
+    pub card_order: HashMap<String, usize>,
 }
 
+impl BoardState {
+    pub(crate) fn load_order(&mut self, directory: &std::path::Path) {
+        self.card_order = std::fs::read(directory.join("board-order.json"))
+            .ok()
+            .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+            .unwrap_or_default();
+    }
+}
 /// Pure attention-ordering projection mirroring Mac `FleetAttention`.
 ///
 /// Groups sessions into mutually exclusive buckets (`waiting`, `ready_for_review`,
@@ -181,7 +191,10 @@ pub(crate) fn lane_sessions<'a>(
         .into_iter()
         .filter(|session| session.status == Some(status))
         .collect();
-    if matches!(s.destination, Destination::SmartList(FleetSmartList::NeedsYou)) {
+    if matches!(
+        s.destination,
+        Destination::SmartList(FleetSmartList::NeedsYou)
+    ) {
         sessions.sort_by(|a, b| {
             attention_since(a)
                 .cmp(&attention_since(b))
@@ -190,6 +203,13 @@ pub(crate) fn lane_sessions<'a>(
     } else if s.fixture {
         sessions.sort_by(|a, b| a.id.cmp(&b.id));
     }
+    sessions.sort_by_key(|session| {
+        s.board
+            .card_order
+            .get(&session.id)
+            .copied()
+            .unwrap_or(usize::MAX)
+    });
     sessions
 }
 
@@ -287,13 +307,6 @@ pub(crate) fn view(s: &AppState) -> El {
         HashMap::new()
     };
 
-    let hover_target = s
-        .board
-        .drag
-        .as_ref()
-        .filter(|drag| drag.active)
-        .and_then(|drag| column_at_point(&s.board.column_rects, drag.pointer));
-
     let mut columns_row = row()
         .key("board-columns")
         .h_full()
@@ -301,19 +314,12 @@ pub(crate) fn view(s: &AppState) -> El {
         .gap(COLUMN_SPACING);
 
     for (col_spec, sessions) in grouped {
-        let drag_highlight = s
-            .board
-            .drag
-            .as_ref()
-            .filter(|drag| drag.active && hover_target == Some(col_spec.status))
-            .map(|drag| can_move_to_lane(Some(drag.origin), col_spec.status));
         columns_row = columns_row.child(column_view(
             s,
             col_spec,
             sessions,
             col_width,
             &project_names,
-            drag_highlight,
         ));
     }
 
@@ -351,46 +357,44 @@ fn column_view(
     sessions: Vec<&CoreSessionRecord>,
     width: f32,
     project_names: &HashMap<&str, &str>,
-    drag_highlight: Option<bool>,
 ) -> El {
     let accent = color(col_spec.accent);
     let count = sessions.len();
-    let header = row()
-        .key(format!("board-column-{}-header", col_spec.slug))
-        .label(col_spec.title)
-        .w_full()
-        .px(4.0)
-        .pb(2.0)
-        .center_y()
-        .gap(7.0)
-        .child(el().size(7.0, 7.0).radius(3.5).fill(accent))
-        .child(
-            text(col_spec.title)
-                .font(rune::TextStyle {
-                    weight: 600.0,
-                    ..theme::LABEL
-                })
-                .color(color(dark::text::PRIMARY))
-                .min_w(0.0)
-                .grow(1.0)
-                .truncate(),
-        )
-        .child(
-            row()
-                .px(6.0)
-                .py(2.0)
-                .radius(999.0)
-                .fill(accent.alpha(if count == 0 { 0.06 } else { 0.14 }))
-                .child(
-                    caption(count.to_string())
-                        .font(theme::MONO_CAPTION)
-                        .color(if count == 0 {
+    let header =
+        row()
+            .key(format!("board-column-{}-header", col_spec.slug))
+            .label(col_spec.title)
+            .w_full()
+            .px(4.0)
+            .pb(2.0)
+            .center_y()
+            .gap(7.0)
+            .child(el().size(7.0, 7.0).radius(3.5).fill(accent))
+            .child(
+                text(col_spec.title)
+                    .font(rune::TextStyle {
+                        weight: 600.0,
+                        ..theme::LABEL
+                    })
+                    .color(color(dark::text::PRIMARY))
+                    .min_w(0.0)
+                    .grow(1.0)
+                    .truncate(),
+            )
+            .child(
+                row()
+                    .px(6.0)
+                    .py(2.0)
+                    .radius(999.0)
+                    .fill(accent.alpha(if count == 0 { 0.06 } else { 0.14 }))
+                    .child(caption(count.to_string()).font(theme::MONO_CAPTION).color(
+                        if count == 0 {
                             color(dark::text::MUTED)
                         } else {
                             accent
-                        }),
-                ),
-        );
+                        },
+                    )),
+            );
 
     let body = if sessions.is_empty() {
         col()
@@ -418,11 +422,7 @@ fn column_view(
         list
     };
 
-    let border_color = match drag_highlight {
-        Some(true) => color(dark::accent::OCEAN).alpha(0.8),
-        Some(false) => color(dark::status::CRASHED).alpha(0.65),
-        None => color(dark::stroke::SUBTLE).alpha(0.8),
-    };
+    let border_color = color(dark::stroke::SUBTLE).alpha(0.8);
 
     let status = col_spec.status;
     col()
@@ -468,7 +468,17 @@ fn card_view(
         .drag
         .as_ref()
         .is_some_and(|drag| drag.active && drag.session_id == *id);
+    let insert_before = s.board.drag.as_ref().is_some_and(|drag| {
+        drag.active
+            && drag.origin == column_status
+            && drag.session_id != *id
+            && column_at_point(&s.board.column_rects, drag.pointer) == Some(column_status)
+            && s.board.card_rects.get(id).is_some_and(|rect| {
+                drag.pointer[1] >= rect[1] - 10.0 && drag.pointer[1] < rect[1] + rect[3] / 2.0
+            })
+    });
 
+    let layout_id = id.clone();
     let mut card = col()
         .key(format!("board-card-{id}"))
         .label(&session.title)
@@ -485,7 +495,27 @@ fn card_view(
             borders::THIN,
             status_ink.alpha(if is_blocking { 0.65 } else { 0.45 }),
         )
+        .border_sides(
+            [
+                if insert_before {
+                    borders::THICK
+                } else {
+                    borders::THIN
+                },
+                borders::THIN,
+                borders::THIN,
+                borders::THIN,
+            ],
+            if insert_before {
+                color(dark::accent::OCEAN)
+            } else {
+                status_ink.alpha(if is_blocking { 0.65 } else { 0.45 })
+            },
+        )
         .opacity(if is_dragging { 0.45 } else { 1.0 });
+    card = card.on_layout(move |s: &mut AppState, rect| {
+        s.board.card_rects.insert(layout_id.clone(), rect);
+    });
 
     if let Some(project) = project_name {
         card = card.child(
@@ -623,14 +653,48 @@ fn card_view(
                 return;
             };
             if !drag.cancelled() && state.active {
-                if let Some(target) = column_at_point(&s.board.column_rects, drag.window_point()) {
-                    if target != state.origin {
-                        move_session_to_lane(s, &state.session_id, target);
-                    }
+                if column_at_point(&s.board.column_rects, drag.window_point()) == Some(state.origin)
+                {
+                    reorder(s, &state.session_id, state.origin, drag.window_point()[1]);
                 }
             }
         }
     })
+}
+
+fn reorder(s: &mut AppState, session_id: &str, status: SessionStatus, y: f32) {
+    let mut ids: Vec<String> = lane_sessions(s, status)
+        .iter()
+        .map(|session| session.id.clone())
+        .collect();
+    let Some(original) = ids.iter().position(|id| id == session_id) else {
+        return;
+    };
+    ids.remove(original);
+    let index = ids
+        .iter()
+        .position(|id| {
+            s.board
+                .card_rects
+                .get(id)
+                .is_some_and(|rect| y < rect[1] + rect[3] / 2.0)
+        })
+        .unwrap_or(ids.len());
+    ids.insert(index, session_id.to_owned());
+    for (index, id) in ids.into_iter().enumerate() {
+        s.board.card_order.insert(id, index);
+    }
+    if !s.fixture {
+        let path = std::path::Path::new(&s.service.tmux.support_dir).join("board-order.json");
+        let temp = path.with_extension("tmp");
+        let result = serde_json::to_vec(&s.board.card_order)
+            .map_err(std::io::Error::other)
+            .and_then(|bytes| std::fs::write(&temp, bytes))
+            .and_then(|()| std::fs::rename(&temp, &path));
+        if let Err(error) = result {
+            s.message = Some(format!("Could not save board order: {error}"));
+        }
+    }
 }
 
 fn context_menu_overlay(s: &AppState, menu: &BoardContextMenu) -> El {
@@ -671,9 +735,11 @@ fn context_menu_overlay(s: &AppState, menu: &BoardContextMenu) -> El {
         .border(borders::THIN, color(dark::stroke::SUBTLE))
         .on_press(|_: &mut AppState| {})
         .child(
-            menu_item("board-menu-open", "Open Session", false).on_press(move |s: &mut AppState| {
-                open_session(s, open_id.clone());
-            }),
+            menu_item("board-menu-open", "Open Session", false).on_press(
+                move |s: &mut AppState| {
+                    open_session(s, open_id.clone());
+                },
+            ),
         )
         .child(
             menu_item("board-menu-restart", "Restart Session", false).on_press(
@@ -716,9 +782,8 @@ mod tests {
     use flotilla_core::domain::{AgentKind, SessionMode};
 
     fn fixture_state() -> AppState {
-        let fleet =
-            flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
-                .unwrap();
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
         let mut state = AppState::with_service(SessionService::fixture(fleet));
         state.fixture = true;
         while let Ok(update) = state.service.updates.try_recv() {
@@ -835,8 +900,18 @@ mod tests {
     #[test]
     fn needs_you_attention_orders_oldest_first_and_promotes_ci_failing() {
         let sessions = vec![
-            make_session("w-new", Some(SessionStatus::WaitingForInput), Some(500), 900),
-            make_session("w-old", Some(SessionStatus::WaitingForInput), Some(100), 800),
+            make_session(
+                "w-new",
+                Some(SessionStatus::WaitingForInput),
+                Some(500),
+                900,
+            ),
+            make_session(
+                "w-old",
+                Some(SessionStatus::WaitingForInput),
+                Some(100),
+                800,
+            ),
             make_session("r-ci", Some(SessionStatus::ReadyForReview), None, 200),
             make_session("r-ok", Some(SessionStatus::ReadyForReview), Some(50), 50),
             make_session("crashed", Some(SessionStatus::Crashed), Some(300), 300),
@@ -885,7 +960,7 @@ mod tests {
     }
 
     #[test]
-    fn pointer_drag_preserves_lane_on_refused_move_and_applies_legal_move() {
+    fn pointer_drag_does_not_change_session_status() {
         let mut s = fixture_state();
         s.destination = Destination::AllSessions;
         s.presentation = Presentation::Board;
@@ -925,7 +1000,7 @@ mod tests {
             Some(SessionStatus::Crashed)
         );
 
-        // Drag Crashed -> Working (legal): must move to Working.
+        // A cross-column drop must not change session status.
         let card_pos = rt.find(&format!("board-card-{crashed_id}")).unwrap();
         rt.pointer_down(card_pos.0, card_pos.1);
         rt.pointer_move(working_col_pos.0, working_col_pos.1);
@@ -938,7 +1013,30 @@ mod tests {
                 .find(|row| row.id == crashed_id)
                 .unwrap()
                 .status,
-            Some(SessionStatus::Working)
+            Some(SessionStatus::Crashed)
         );
+    }
+
+    #[test]
+    fn reorder_persists_order_without_changing_status() {
+        let mut state = fixture_state();
+        state.destination = Destination::AllSessions;
+        let ids: Vec<_> = lane_sessions(&state, SessionStatus::Working)
+            .iter()
+            .take(2)
+            .map(|session| session.id.clone())
+            .collect();
+        assert_eq!(ids.len(), 2);
+        state
+            .board
+            .card_rects
+            .insert(ids[0].clone(), [0.0, 0.0, 200.0, 100.0]);
+        reorder(&mut state, &ids[1], SessionStatus::Working, 0.0);
+        let reordered: Vec<_> = lane_sessions(&state, SessionStatus::Working)
+            .iter()
+            .take(2)
+            .map(|session| session.id.clone())
+            .collect();
+        assert_eq!(reordered, vec![ids[1].clone(), ids[0].clone()]);
     }
 }

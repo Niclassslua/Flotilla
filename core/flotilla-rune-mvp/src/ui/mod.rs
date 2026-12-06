@@ -1,11 +1,20 @@
+pub(crate) mod board;
 mod create;
+pub(crate) mod grid;
 mod handoff;
+pub(crate) mod home;
 pub(crate) mod inspector;
+pub(crate) mod inspector_branches;
+pub(crate) mod inspector_checks;
+pub(crate) mod inspector_log;
 pub(crate) mod monaco;
 pub(crate) mod palette;
 pub(crate) mod project_files;
+pub(crate) mod project_git;
 pub(crate) mod project_issues;
 pub(crate) mod project_knowledge;
+pub(crate) mod project_overview;
+pub(crate) mod review;
 mod session;
 pub(crate) mod settings;
 pub(crate) mod shell;
@@ -174,15 +183,17 @@ fn field(edit: &TextEdit, key: &'static str, label: &'static str) -> El {
         .placeholder(label, color(dark::text::SECONDARY))
 }
 
-fn badge(session: &CoreSessionRecord, compact: bool) -> El {
-    let status = present_status(session.status, session.waiting_reason);
-    let ink = color(match status.color {
+fn status_ink(status: StatusColor) -> rune::Color {
+    color(match status {
         StatusColor::Working => dark::status::WORKING,
         StatusColor::Waiting => dark::status::WAITING,
         StatusColor::Review => dark::status::REVIEW,
         StatusColor::Crashed => dark::status::CRASHED,
         StatusColor::Unstarted => dark::status::UNSTARTED,
-    });
+    })
+}
+
+fn status_dot(session: &CoreSessionRecord, ink: rune::Color) -> El {
     let dot = layout::badge::STATUS_DOT_SIZE;
     let mut indicator = el().w(dot).h(dot).radius(dot / 2.0).fill(ink);
     if session.status == Some(SessionStatus::Working) {
@@ -193,10 +204,16 @@ fn badge(session: &CoreSessionRecord, compact: bool) -> El {
             1.0,
         ));
     }
+    indicator
+}
+
+fn badge(session: &CoreSessionRecord, compact: bool) -> El {
+    let status = present_status(session.status, session.waiting_reason);
+    let ink = status_ink(status.color);
     let mut badge = row()
         .center_y()
         .gap(spacing::X_SMALL)
-        .child(indicator)
+        .child(status_dot(session, ink))
         .child(caption(status.label).color(ink));
     if !compact {
         badge = badge
@@ -243,10 +260,10 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 && s.confirmation.is_none()
                 && !s.palette.open
                 && !s.settings.open
+                && !s.review.open
                 && s.handoff.is_none()
-                && tx.focused() == Some("session-terminal")
             {
-                if let Some((_, terminal)) = &s.terminal {
+                if let Some(terminal) = s.focused_terminal(tx.focused()) {
                     terminal.paste(text);
                 }
             }
@@ -285,12 +302,18 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         || s.confirmation.is_some()
         || s.palette.open
         || s.settings.open
+        || s.review.open
         || s.handoff.is_some()
+        || s.session_actions.is_some()
     {
         let modal = if s.settings.open {
             settings::view(s)
+        } else if s.review.open {
+            review::view(s)
         } else if s.handoff.is_some() {
             handoff::view(s)
+        } else if s.session_actions.is_some() {
+            session::actions(s)
         } else if s.creating {
             create::view(s)
         } else if s.palette.open {
@@ -299,7 +322,12 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             confirmation(s).role("dialog")
         };
         let modal = modal.modal_tx(
-            s.creating || s.palette.open || s.settings.open || s.handoff.is_some(),
+            s.creating
+                || s.palette.open
+                || s.settings.open
+                || s.review.open
+                || s.handoff.is_some()
+                || s.session_actions.is_some(),
             AppState::dismiss_overlay,
         );
         root = root.child(
@@ -375,27 +403,20 @@ fn confirmation(s: &AppState) -> El {
             if has_worktree {
                 let worktree = action(
                     "confirm-delete-worktree",
-                    "Delete session and worktree",
+                    if git.delete_branch_with_worktree {
+                        "Delete session, worktree and branch"
+                    } else {
+                        "Delete session and worktree"
+                    },
                     true,
-                    false,
+                    git.delete_branch_with_worktree,
                 );
-                let branch = action(
-                    "confirm-delete-branch",
-                    "Delete session, worktree and branch",
-                    true,
-                    true,
-                );
-                let (first, second) = if git.delete_branch_with_worktree {
-                    (branch, worktree)
-                } else {
-                    (worktree, branch)
-                };
                 if git.worktree_on_session_delete
                     == flotilla_core::settings::CoreWorktreeOnSessionDelete::Remove
                 {
-                    buttons = buttons.child(first).child(second).child(keep);
+                    buttons = buttons.child(worktree).child(keep);
                 } else {
-                    buttons = buttons.child(keep).child(first).child(second);
+                    buttons = buttons.child(keep).child(worktree);
                 }
             } else {
                 buttons = buttons.child(keep);

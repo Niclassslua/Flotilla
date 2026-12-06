@@ -30,9 +30,13 @@ impl TestRepo {
 
         let mut env = HashMap::from([
             ("GIT_TERMINAL_PROMPT".into(), "0".into()),
-            ("GIT_CONFIG_COUNT".into(), "1".into()),
+            ("GIT_CONFIG_COUNT".into(), "3".into()),
             ("GIT_CONFIG_KEY_0".into(), "core.hooksPath".into()),
             ("GIT_CONFIG_VALUE_0".into(), "/dev/null".into()),
+            ("GIT_CONFIG_KEY_1".into(), "user.name".into()),
+            ("GIT_CONFIG_VALUE_1".into(), "Flotilla Tests".into()),
+            ("GIT_CONFIG_KEY_2".into(), "user.email".into()),
+            ("GIT_CONFIG_VALUE_2".into(), "flotilla-tests@example.com".into()),
         ]);
         env.extend(extra_env);
         let git = Git::new(executable, env);
