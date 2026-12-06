@@ -41,6 +41,21 @@ pub enum Request {
         id: String,
     },
     Rename(CoreSessionRecord),
+    Transition {
+        id: String,
+        to: SessionStatus,
+    },
+    DeliverCiFix {
+        id: String,
+        text: String,
+    },
+    DeliverReview {
+        id: String,
+        text: String,
+    },
+    ImportProject {
+        path: String,
+    },
     Handoff {
         id: String,
         agent: AgentKind,
@@ -51,11 +66,15 @@ pub enum Request {
 #[derive(Debug)]
 pub enum Action {
     Create,
+    ImportProject,
     Reattach,
     Restart,
     Delete,
     Capture,
     Rename,
+    Transition,
+    DeliverCiFix(String),
+    DeliverReview,
     Handoff,
     SaveSettings,
 }
@@ -87,6 +106,7 @@ pub struct SessionService {
     pub updates: Receiver<Update>,
     pub tmux: TmuxConfig,
     pub tmux_executable: String,
+    pub show_ci_before_session_commits: bool,
 }
 
 struct Events(Sender<CoreEvent>);
@@ -119,6 +139,13 @@ fn profile_config() -> SessionRuntimeConfig {
     });
     config.tmux_executable = Some("tmux".into());
     config.host_bundle_identifier = None;
+    config.settings.git.show_ci_before_session_commits = flotilla_core::settings::load_settings_file(
+        root.join("settings.json").to_string_lossy().into_owned(),
+        config.settings.worktree_base_directory.clone(),
+    )
+    .settings
+    .git
+    .show_ci_before_session_commits;
     config
 }
 
@@ -140,6 +167,7 @@ impl SessionService {
             updates,
             tmux: config.tmux.unwrap(),
             tmux_executable: config.tmux_executable.unwrap(),
+            show_ci_before_session_commits: false,
         }
     }
 
@@ -159,6 +187,7 @@ impl SessionService {
             .tmux_executable
             .clone()
             .unwrap_or_else(|| "tmux".into());
+        let show_ci_before_session_commits = config.settings.git.show_ci_before_session_commits;
         let (request_tx, request_rx) = mpsc::channel();
         let (update_tx, update_rx) = mpsc::channel();
         thread::Builder::new()
@@ -174,6 +203,7 @@ impl SessionService {
             updates: update_rx,
             tmux,
             tmux_executable,
+            show_ci_before_session_commits,
         }
     }
 
@@ -332,6 +362,18 @@ fn run(
                 }
                 (Some(Action::Rename), events)
             }
+            Ok(Request::ImportProject { path }) => {
+                let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
+                let events = match import_project(&path, &fleet.projects) {
+                    Ok(project) => execute(Command::SaveProject { project })?,
+                    Err(message) => vec![Event::OperationFailed {
+                        operation: "import_project".into(),
+                        session_id: None,
+                        message,
+                    }],
+                };
+                (Some(Action::ImportProject), events)
+            }
             Ok(request) => {
                 let (action, events) = handle(request, &agents, &mut execute)?;
                 (Some(action), events)
@@ -362,6 +404,45 @@ fn run(
             return Ok(());
         }
     }
+}
+
+fn import_project(path: &str, projects: &[CoreProjectRecord]) -> Result<CoreProjectRecord, String> {
+    let path = if let Some(relative) = path.strip_prefix("~/") {
+        std::env::var_os("HOME")
+            .map(PathBuf::from)
+            .ok_or("Could not resolve your home directory.")?
+            .join(relative)
+    } else {
+        PathBuf::from(path)
+    };
+    let root = path
+        .canonicalize()
+        .map_err(|error| format!("Could not open project folder: {error}"))?;
+    if !root.is_dir() {
+        return Err("Choose an existing folder.".into());
+    }
+    if projects.iter().any(|project| {
+        let path = PathBuf::from(&project.root_path);
+        path == root || path.canonicalize().is_ok_and(|path| path == root)
+    }) {
+        return Err("That folder is already in Projects.".into());
+    }
+    let name = root
+        .file_name()
+        .unwrap_or(root.as_os_str())
+        .to_string_lossy()
+        .into_owned();
+    let root_path = root
+        .into_os_string()
+        .into_string()
+        .map_err(|_| "The folder path is not valid UTF-8.")?;
+    Ok(CoreProjectRecord {
+        id: uuid::Uuid::new_v4().to_string(),
+        name,
+        root_path,
+        icon: None,
+        accent_color: None,
+    })
 }
 
 fn apply_live(live: &mut HashSet<String>, events: &[Event]) {
@@ -420,6 +501,24 @@ fn handle(
             Action::Capture,
             Command::CaptureScrollback { session_id: id },
         ),
+        Request::Transition { id, to } => (
+            Action::Transition,
+            Command::Transition { session_id: id, to },
+        ),
+        Request::DeliverCiFix { id, text } => (
+            Action::DeliverCiFix(id.clone()),
+            Command::DeliverMessage {
+                session_id: id,
+                text,
+            },
+        ),
+        Request::DeliverReview { id, text } => (
+            Action::DeliverReview,
+            Command::DeliverMessage {
+                session_id: id,
+                text,
+            },
+        ),
         Request::Handoff { id, agent } => (
             Action::Handoff,
             Command::HandoffSession {
@@ -427,7 +526,7 @@ fn handle(
                 agent,
             },
         ),
-        Request::SaveSettings(_) | Request::Rename(_) => {
+        Request::SaveSettings(_) | Request::Rename(_) | Request::ImportProject { .. } => {
             unreachable!("handled by the service worker")
         }
     };

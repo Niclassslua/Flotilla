@@ -11,7 +11,7 @@ import XCTest
 @testable import PersistenceKit
 @testable import Flotilla
 
-/// S0 characterization and bug-reproduction tests (`docs/rust-core-sessions.md`).
+/// Compatibility and regression tests for session persistence and orchestration.
 ///
 /// Pins current Swift behavior across:
 /// - Hook event parsing (`SessionFixtures/hook-corpus.json`)

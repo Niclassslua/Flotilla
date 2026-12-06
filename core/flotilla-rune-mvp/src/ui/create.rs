@@ -203,19 +203,15 @@ pub(super) fn view(s: &AppState) -> El {
         s.directory.text.trim().to_owned()
     };
     let cmd_preview = command_preview(s);
-    let mode = row()
-        .w_full()
-        .gap(spacing::X_SMALL)
-        .child(
-            choice("mode-act", "Act", s.draft.mode == SessionMode::Act)
-                .grow(1.0)
-                .on_press(|s: &mut AppState| s.draft.mode = SessionMode::Act),
-        )
-        .child(
-            choice("mode-plan", "Plan", s.draft.mode == SessionMode::Plan)
-                .grow(1.0)
-                .on_press(|s: &mut AppState| s.draft.mode = SessionMode::Plan),
-        );
+    let mode = choice("mode-plan", "Plan", s.draft.mode == SessionMode::Plan)
+        .checked(s.draft.mode == SessionMode::Plan)
+        .on_press(|s: &mut AppState| {
+            s.draft.mode = if s.draft.mode == SessionMode::Plan {
+                SessionMode::Act
+            } else {
+                SessionMode::Plan
+            };
+        });
     let launch_tile = tile(
         "Launch",
         col()
@@ -288,29 +284,22 @@ pub(super) fn view(s: &AppState) -> El {
         .fill(color(dark::surfaces::ELEVATED))
         .radius(radii::LARGE)
         .border(borders::THIN, color(dark::stroke::SUBTLE))
-        .child(text("New Session").font(theme::LABEL))
         .child(body)
         .child(
             row()
                 .w_full()
                 .center_y()
                 .gap(spacing::SMALL)
-                .child(caption(
-                    "Cmd/Ctrl+Enter launch  ·  Cmd/Ctrl+Shift+Enter launch & stay  ·  Esc cancel",
-                ))
                 .child(el().grow(1.0))
                 .child(
-                    button("cancel-create-session", "Cancel")
-                        .disabled(s.busy)
-                        .on_press_tx(AppState::dismiss_overlay),
-                )
-                .child(
                     choice("create-session-stay", "Launch & Stay", false)
+                        .help("Launch & Stay (Cmd/Ctrl+Shift+Enter)")
                         .disabled(s.busy)
                         .on_press(|s: &mut AppState| s.create_with_stay(true)),
                 )
                 .child(
                     choice("create-session", "Launch", true)
+                        .help("Launch (Cmd/Ctrl+Enter)")
                         .disabled(s.busy)
                         .on_press(|s: &mut AppState| s.create_with_stay(false)),
                 ),

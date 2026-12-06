@@ -8,7 +8,7 @@ import SQLite3
 import TranscriptKit
 @testable import Flotilla
 
-/// P0 characterization tests (`docs/rust-core-agents.md`).
+/// Compatibility tests for agent launch and discovery behavior.
 ///
 /// Pins the current Swift behavior (launch plans, `SessionProcessManager` final
 /// argv, and two-session-per-worktree discovery behavior) in JSON fixtures

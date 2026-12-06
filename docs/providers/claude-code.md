@@ -200,4 +200,4 @@ held request can be denied with `interrupt`.
 
 ## Linux M3 smoke check (2026-12-02)
 
-Ubuntu 24.04 arm64, CLI 2.1.333. A fresh HOME reached theme onboarding in a 120×40 tmux pane. An earlier isolated run reached the folder-trust prompt with No preselected. Authenticated lifecycle hooks remain unverified on this environment. See [Linux verification](../linux-verification.md).
+Ubuntu 24.04 arm64, CLI 2.1.333. A fresh HOME reached theme onboarding in a 120×40 tmux pane. An earlier isolated run reached the folder-trust prompt with No preselected. A later authenticated 2.1.335 run confirmed live hook status and captured the native session ID. See [Linux verification](../linux-verification.md).

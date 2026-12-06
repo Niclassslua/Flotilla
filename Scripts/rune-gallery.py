@@ -176,7 +176,7 @@ def compare(output, fixture):
     rune_search_y_h = [rune["search"][1] - rune_sidebar[1], rune["search"][3]]
     failures += check_rect(fixture, "Sidebar.Search / search (y_rel, height)", rune_search_y_h, mac_search_y_h)
 
-    # Rune shell invariants against design/tokens.json and docs/screens/*.
+    # Rune shell invariants against the shared tokens in design/tokens.json.
     failures += check_rect(fixture, "sidebar", rune_sidebar, [0.0, 0.0, 280.0, 820.0])
     if first is not None:
         failures += check_rect(fixture, "session-header", rune["session-header"], [280.0, 0.0, 1000.0, 44.0])

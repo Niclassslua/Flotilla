@@ -12,17 +12,15 @@ enum Tab {
     Sessions,
     Terminal,
     Git,
-    Notifications,
     Agents,
 }
 
-const TABS: [(Tab, &str, &str); 7] = [
+const TABS: [(Tab, &str, &str); 6] = [
     (Tab::General, "general", "General"),
     (Tab::Appearance, "appearance", "Appearance"),
     (Tab::Sessions, "sessions", "Sessions"),
     (Tab::Terminal, "terminal", "Terminal"),
     (Tab::Git, "git", "Git & Worktrees"),
-    (Tab::Notifications, "notifications", "Notifications"),
     (Tab::Agents, "agents", "Agents"),
 ];
 
@@ -110,6 +108,12 @@ fn save_path(s: &mut AppState) {
     save(s, |settings| settings.worktree_base_directory = directory);
 }
 
+fn save_path_if_changed(s: &mut AppState) {
+    if s.settings.path.text.trim() != s.settings.values.worktree_base_directory {
+        save_path(s);
+    }
+}
+
 fn save_agent(s: &mut AppState) {
     let key = s.settings.agent.case_name().to_owned();
     let executable = s.settings.executable.text.trim().to_owned();
@@ -136,6 +140,37 @@ fn save_agent(s: &mut AppState) {
             settings.agent_overrides.arguments.insert(key, args);
         }
     });
+}
+
+fn save_agent_if_changed(s: &mut AppState) {
+    let key = s.settings.agent.case_name();
+    let executable = s.settings.executable.text.trim();
+    let saved_exec = s
+        .settings
+        .values
+        .agent_overrides
+        .paths
+        .get(key)
+        .map(String::as_str)
+        .unwrap_or("");
+    let args: Vec<&str> = s
+        .settings
+        .arguments
+        .text
+        .lines()
+        .filter(|arg| !arg.trim().is_empty())
+        .collect();
+    let saved_args: Vec<&str> = s
+        .settings
+        .values
+        .agent_overrides
+        .arguments
+        .get(key)
+        .map(|list| list.iter().map(String::as_str).collect())
+        .unwrap_or_default();
+    if executable != saved_exec || args != saved_args {
+        save_agent(s);
+    }
 }
 
 fn option(key: impl Into<String>, label: &str, selected: bool, busy: bool) -> El {
@@ -249,30 +284,27 @@ fn content(s: &AppState) -> El {
     match state.tab {
         Tab::General => section
             .child(
-                group("Worktree base directory")
-                    .child(
-                        field(
-                            &state.path,
-                            "Settings.WorktreeBaseDirectory",
-                            "Absolute directory path",
-                        )
-                        .single_line()
-                        .on_edit(|s: &mut AppState| &mut s.settings.path)
-                        .on_input_key(|s: &mut AppState, event, _| {
-                            if event.key != rune::Key::Enter {
-                                return false;
-                            }
-                            save_path(s);
-                            true
-                        }),
+                group("Worktree base directory").child(
+                    field(
+                        &state.path,
+                        "Settings.WorktreeBaseDirectory",
+                        "Absolute directory path",
                     )
-                    .child(
-                        row().justify_end().child(
-                            button("settings-save-worktree", "Save directory")
-                                .disabled(busy)
-                                .on_press(save_path),
-                        ),
-                    ),
+                    .single_line()
+                    .on_edit(|s: &mut AppState| &mut s.settings.path)
+                    .on_input_key(|s: &mut AppState, event, _| {
+                        if event.key != rune::Key::Enter {
+                            return false;
+                        }
+                        save_path(s);
+                        true
+                    })
+                    .on_focus_change(|s: &mut AppState, focused, _| {
+                        if !focused {
+                            save_path_if_changed(s);
+                        }
+                    }),
+                ),
             )
             .child(setting_toggle(
                 "settings-rail-labels",
@@ -403,8 +435,6 @@ fn content(s: &AppState) -> El {
                     |settings, value| settings.git.fetch_before_creating_worktree = value,
                 ))
         }
-        Tab::Notifications => section
-            .child(caption("Desktop notification delivery is unavailable in this build.").wrap()),
         Tab::Agents => {
             let mut agents = col().gap(spacing::X_SMALL);
             for descriptor in all_agent_descriptors() {
@@ -429,7 +459,19 @@ fn content(s: &AppState) -> El {
                             "Default executable",
                         )
                         .single_line()
-                        .on_edit(|s: &mut AppState| &mut s.settings.executable),
+                        .on_edit(|s: &mut AppState| &mut s.settings.executable)
+                        .on_input_key(|s: &mut AppState, event, _| {
+                            if event.key != rune::Key::Enter {
+                                return false;
+                            }
+                            save_agent(s);
+                            true
+                        })
+                        .on_focus_change(|s: &mut AppState, focused, _| {
+                            if !focused {
+                                save_agent_if_changed(s);
+                            }
+                        }),
                     ),
                 )
                 .child(
@@ -440,14 +482,12 @@ fn content(s: &AppState) -> El {
                             "Additional arguments",
                         )
                         .h(78.0)
-                        .on_edit(|s: &mut AppState| &mut s.settings.arguments),
-                    ),
-                )
-                .child(
-                    row().justify_end().child(
-                        button("settings-save-agent", "Save agent")
-                            .disabled(busy)
-                            .on_press(save_agent),
+                        .on_edit(|s: &mut AppState| &mut s.settings.arguments)
+                        .on_focus_change(|s: &mut AppState, focused, _| {
+                            if !focused {
+                                save_agent_if_changed(s);
+                            }
+                        }),
                     ),
                 )
         }

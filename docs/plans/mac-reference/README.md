@@ -27,7 +27,7 @@ Captured December 4, 2026 on **Flotilla Ephemeral** at `db02ef755015e26ec715e26e
 
 ## Shared gallery
 
-Agent 2 and L1 agreed on dark appearance with default Liquid Glass and icons-only rail, Navigator visible, empty search and Changes closed. The named fixture opens the lexicographically lowest session UUID, with project context inferred from that session. Empty opens Home after dismissing onboarding. The starting size is **1280 × 820 logical points including the 52 pt Mac toolbar band**. The frame excludes shadow. Axes start at the full window's top-left. Native traffic lights remain in frame. [L2 gallery contract](../desktop-ui-parity-gallery.md)
+The startup captures use dark appearance with default Liquid Glass and an icons-only rail, with the Navigator visible, search empty, and Changes closed. The named fixture opens the lexicographically lowest session UUID, with project context inferred from that session. Empty opens Home after dismissing onboarding. The starting size is **1280 × 820 logical points including the 52 pt Mac toolbar band**. The frame excludes shadow. Axes start at the full window's top-left. Native traffic lights remain in frame. [Gallery procedure](../desktop-ui-parity-gallery.md)
 
 | Fixture | Start and project context | Screenshot | AX |
 | --- | --- | --- | --- |
@@ -58,4 +58,4 @@ In the shared baseline the rail is `[0,0,56,820]`, the Navigator outline is `[56
 | L7 scope | Resolved: `changes-inspector` ships with stage, unstage, inline diff disclosure, and commit; per-file discard confirmation is tracked as follow-up work. |
 | Deferred destinations | Resolved: `keep-awake`, `show-grid`, `show-board`, and `settings` render disabled in `global-bar` and `command-palette-modal` until their respective S1–S8 slices land. |
 
-Agent 2 received all five normalized Mac pairs in `build/desktop-parity-l2/whole-window/` with flattened logical bounds and native toolbar/traffic-light anchors. L3–L7 implemented the missing Rune rail and bar, and L8 closed the visual and platform sign-off items in [Linux verification](../../linux-verification.md#5-l8-post-l7-installed-linux-acceptance-2026-12-04).
+The five startup captures include logical bounds for the native toolbar and traffic lights. See the recorded platform and visual acceptance in [Linux verification](../../linux-verification.md#5-l8-post-l7-installed-linux-acceptance-2026-12-04).

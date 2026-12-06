@@ -613,7 +613,6 @@ fn branch_row(
     let (has_working, has_active) = associated_active_session(s, name, repo_path);
 
     let checkout_disabled = is_current || entry.checked_out_elsewhere || pending;
-    let merge_disabled = is_current || pending;
     let delete_disabled = is_current || entry.checked_out_elsewhere || has_active || pending;
 
     let dot_color = if has_working {
@@ -659,7 +658,6 @@ fn branch_row(
 
     let name_commits = name.clone();
     let name_checkout = name.clone();
-    let name_merge = name.clone();
     let name_delete = name.clone();
 
     row()
@@ -709,16 +707,6 @@ fn branch_row(
                         })
                         .on_press(move |s: &mut AppState| {
                             spawn_mutation(s, BranchMutationKind::Checkout(name_checkout.clone()));
-                        }),
-                )
-                .child(
-                    button_content(format!("branches-merge-{name}"), "Merge into current")
-                        .disabled(merge_disabled)
-                        .focusable(!merge_disabled)
-                        .child(icon(s, "arrow-up", 11.0))
-                        .help("Merge into current branch")
-                        .on_press(move |s: &mut AppState| {
-                            spawn_mutation(s, BranchMutationKind::Merge(name_merge.clone()));
                         }),
                 )
                 .child(

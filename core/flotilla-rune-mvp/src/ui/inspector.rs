@@ -51,6 +51,15 @@ struct Mutation {
     rx: Receiver<Result<(), String>>,
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Tab {
+    #[default]
+    Changes,
+    Branches,
+    Log,
+    Checks,
+}
+
 pub(crate) struct Changes {
     target: Option<Target>,
     width: f32,
@@ -152,9 +161,8 @@ fn close(s: &mut AppState, tx: &mut Tx) {
 
 fn restore_focus(s: &AppState, tx: &mut Tx) {
     let live = s
-        .terminal
-        .as_ref()
-        .is_some_and(|(id, terminal)| s.selected.as_ref() == Some(id) && !terminal.disconnected());
+        .selected_terminal()
+        .is_some_and(|terminal| !terminal.disconnected());
     tx.focus(
         if live {
             "session-terminal"
@@ -425,7 +433,10 @@ pub(super) fn view(s: &AppState) -> El {
         .px(spacing::MEDIUM)
         .child(icon(s, "git", 13.0))
         .child(text("Git").font(theme::LABEL));
-    if let Some(branch) = snapshot.and_then(|snapshot| snapshot.branch.as_deref()) {
+    if let Some(branch) = snapshot
+        .and_then(|snapshot| snapshot.branch.as_deref())
+        .or_else(|| super::inspector_branches::current_branch(s))
+    {
         header = header.child(
             caption(branch)
                 .key("changes-branch")
@@ -441,26 +452,51 @@ pub(super) fn view(s: &AppState) -> El {
     );
 
     let mut tabs = row().key("git-tabs").w_full();
-    for (name, enabled) in [
-        ("Changes", true),
-        ("Branches", false),
-        ("Log", false),
-        ("Checks", false),
+    for (tab, key, name, enabled) in [
+        (Tab::Changes, "git-tab-changes", "Changes", true),
+        (Tab::Branches, "git-tab-branches", "Branches", true),
+        (Tab::Log, "git-tab-log", "Log", true),
+        (Tab::Checks, "git-tab-checks", "Checks", true),
     ] {
-        let ink = if enabled {
+        let active = s.inspector_tab == tab;
+        let ink = if active {
             dark::accent::OCEAN
         } else {
             dark::stroke::SUBTLE
         };
-        tabs = tabs.child(
-            row()
-                .grow(1.0)
-                .w(0.0)
-                .h(32.0)
-                .center()
-                .border_sides([0.0, 0.0, borders::THIN, 0.0], color(ink))
-                .child(caption(name)),
-        );
+        let mut tab_el = row()
+            .key(key)
+            .label(name)
+            .role("tab")
+            .grow(1.0)
+            .w(0.0)
+            .h(32.0)
+            .center()
+            .border_sides([0.0, 0.0, borders::THIN, 0.0], color(ink))
+            .child(caption(name).color(color(if active {
+                dark::text::PRIMARY
+            } else if enabled {
+                dark::text::SECONDARY
+            } else {
+                dark::text::MUTED
+            })));
+        if enabled {
+            tab_el = tab_el
+                .focusable(true)
+                .hover_fill(color(dark::stroke::SUBTLE))
+                .on_press(move |s: &mut AppState| {
+                    s.inspector_tab = tab;
+                    match tab {
+                        Tab::Changes => refresh(s),
+                        Tab::Branches => super::inspector_branches::refresh(s),
+                        Tab::Log => super::inspector_log::refresh(s),
+                        Tab::Checks => {}
+                    }
+                });
+        } else {
+            tab_el = tab_el.disabled(true);
+        }
+        tabs = tabs.child(tab_el);
     }
     let mut drawer = col()
         .key("changes-inspector")
@@ -472,100 +508,113 @@ pub(super) fn view(s: &AppState) -> El {
         .child(header)
         .child(rule())
         .child(tabs);
-    if let Some(error) = changes.action_error.as_deref().filter(|_| current) {
-        drawer = drawer.child(
-            row()
-                .key("changes-action-error")
-                .w_full()
-                .center_y()
-                .gap(spacing::SMALL)
-                .padding(spacing::SMALL)
-                .fill(color(dark::surfaces::ELEVATED))
-                .child(
-                    caption(error)
-                        .color(color(dark::diff::REMOVED))
-                        .min_w(0.0)
-                        .grow(1.0)
-                        .wrap_anywhere()
-                        .max_lines(3)
-                        .help(error),
-                )
-                .child(
-                    button_content("dismiss-git-error", "Dismiss error")
-                        .child(icon(s, theme::icon_map::XMARK, 11.0))
-                        .on_press(|s: &mut AppState| s.changes.action_error = None),
-                ),
-        );
-    }
-
-    let segment = |key, label: &str, compared| {
-        button(key, label)
-            .center()
-            .grow(1.0)
-            .w(0.0)
-            .checked(comparison == compared)
-            .fill(color(if comparison == compared {
-                dark::stroke::MEDIUM
-            } else {
-                dark::surfaces::ELEVATED
-            }))
-            .on_press(move |s: &mut AppState| set_mode(s, compared))
-    };
-    drawer = drawer
-        .child(
-            row().key("changes-mode").w_full().h(56.0).center().child(
-                row()
-                    .w(198.0)
-                    .fill(color(dark::surfaces::ELEVATED))
-                    .radius(radii::SMALL)
-                    .child(segment("changes-uncommitted", "Uncommitted", false))
-                    .child(segment("changes-vs-main", &format!("Vs {base}"), true)),
-            ),
-        )
-        .child(rule());
-
-    let list = col().key("changes-list").w_full().grow(1.0).min_h(0.0);
-    drawer = drawer.child(
-        match snapshot
-            .filter(|snapshot| snapshot.comparison == comparison)
-            .map(|snapshot| &snapshot.files)
-        {
-            Some(Ok(files)) if !files.is_empty() => {
-                let source = source.as_ref().expect("a snapshot has an active target");
-                let mut list = list.scroll(rune::ScrollSpec::default());
-                for (path, file) in files {
-                    list = list
-                        .child(file_row(s, source, path, file, comparison, pending))
-                        .child(rule());
-                    if changes.expanded.as_deref() == Some(path) {
-                        for diff in &file.diffs {
-                            list = list.child(diff_file(diff, None).padding(spacing::SMALL));
-                        }
-                    }
-                }
-                list
+    match s.inspector_tab {
+        Tab::Branches => {
+            drawer = drawer.child(super::inspector_branches::view(s));
+        }
+        Tab::Log => {
+            drawer = drawer.child(super::inspector_log::view(s));
+        }
+        Tab::Checks => {
+            drawer = drawer.child(super::inspector_checks::view(s));
+        }
+        Tab::Changes => {
+            if let Some(error) = changes.action_error.as_deref().filter(|_| current) {
+                drawer = drawer.child(
+                    row()
+                        .key("changes-action-error")
+                        .w_full()
+                        .center_y()
+                        .gap(spacing::SMALL)
+                        .padding(spacing::SMALL)
+                        .fill(color(dark::surfaces::ELEVATED))
+                        .child(
+                            caption(error)
+                                .color(color(dark::diff::REMOVED))
+                                .min_w(0.0)
+                                .grow(1.0)
+                                .wrap_anywhere()
+                                .max_lines(3)
+                                .help(error),
+                        )
+                        .child(
+                            button_content("dismiss-git-error", "Dismiss error")
+                                .child(icon(s, theme::icon_map::XMARK, 11.0))
+                                .on_press(|s: &mut AppState| s.changes.action_error = None),
+                        ),
+                );
             }
-            Some(Ok(_)) if comparison => list
-                .center()
-                .child(text("No Branch Changes"))
-                .child(caption(format!("This branch matches {base}."))),
-            Some(Ok(_)) => list
-                .center()
-                .child(text("Working Tree Clean"))
-                .child(caption("There are no uncommitted files.")),
-            Some(Err(error)) => list
-                .center()
-                .padding(spacing::MEDIUM)
-                .child(text("Couldn’t Read Changes"))
-                .child(caption(format!("Git error: {error}")).wrap_anywhere()),
-            None => list.center().child(caption("Reading changes…")),
-        },
-    );
-    if !comparison {
-        if let Some(source) = source {
+
+            let segment = |key, label: &str, compared| {
+                button(key, label)
+                    .center()
+                    .grow(1.0)
+                    .w(0.0)
+                    .checked(comparison == compared)
+                    .fill(color(if comparison == compared {
+                        dark::stroke::MEDIUM
+                    } else {
+                        dark::surfaces::ELEVATED
+                    }))
+                    .on_press(move |s: &mut AppState| set_mode(s, compared))
+            };
             drawer = drawer
-                .child(rule())
-                .child(composer(changes, source, current, pending));
+                .child(
+                    row().key("changes-mode").w_full().h(56.0).center().child(
+                        row()
+                            .w(198.0)
+                            .fill(color(dark::surfaces::ELEVATED))
+                            .radius(radii::SMALL)
+                            .child(segment("changes-uncommitted", "Uncommitted", false))
+                            .child(segment("changes-vs-main", &format!("Vs {base}"), true)),
+                    ),
+                )
+                .child(rule());
+
+            let list = col().key("changes-list").w_full().grow(1.0).min_h(0.0);
+            drawer = drawer.child(
+                match snapshot
+                    .filter(|snapshot| snapshot.comparison == comparison)
+                    .map(|snapshot| &snapshot.files)
+                {
+                    Some(Ok(files)) if !files.is_empty() => {
+                        let source = source.as_ref().expect("a snapshot has an active target");
+                        let mut list = list.scroll(rune::ScrollSpec::default());
+                        for (path, file) in files {
+                            list = list
+                                .child(file_row(s, source, path, file, comparison, pending))
+                                .child(rule());
+                            if changes.expanded.as_deref() == Some(path) {
+                                for diff in &file.diffs {
+                                    list = list.child(diff_file(diff, None).padding(spacing::SMALL));
+                                }
+                            }
+                        }
+                        list
+                    }
+                    Some(Ok(_)) if comparison => list
+                        .center()
+                        .child(text("No Branch Changes"))
+                        .child(caption(format!("This branch matches {base}."))),
+                    Some(Ok(_)) => list
+                        .center()
+                        .child(text("Working Tree Clean"))
+                        .child(caption("There are no uncommitted files.")),
+                    Some(Err(error)) => list
+                        .center()
+                        .padding(spacing::MEDIUM)
+                        .child(text("Couldn’t Read Changes"))
+                        .child(caption(format!("Git error: {error}")).wrap_anywhere()),
+                    None => list.center().child(caption("Reading changes…")),
+                },
+            );
+            if !comparison {
+                if let Some(source) = source {
+                    drawer = drawer
+                        .child(rule())
+                        .child(composer(changes, source, current, pending));
+                }
+            }
         }
     }
     drawer.child(
@@ -761,7 +810,7 @@ fn composer(changes: &Changes, source: Target, current: bool, pending: bool) -> 
         )
 }
 
-fn diff_file(file: &FileDiff, heading: Option<&str>) -> El {
+pub(super) fn diff_file(file: &FileDiff, heading: Option<&str>) -> El {
     let mut body = col().w_full().gap(spacing::X_SMALL);
     if let Some(heading) = heading {
         body = body.child(caption(heading).font(theme::LABEL));

@@ -112,7 +112,10 @@ pub(crate) fn resolve_grid_layout(
         };
     }
     let available_height = (container_height - PADDING * 2.0).max(1.0);
-    let column_count = dimensions.columns.clamp(1, MAX_DIMENSION).min(session_count);
+    let column_count = dimensions
+        .columns
+        .clamp(1, MAX_DIMENSION)
+        .min(session_count);
     let needed_rows = session_count.div_ceil(column_count);
     let row_count = needed_rows.clamp(1, dimensions.rows);
     let ideal_height = (available_height - (row_count - 1) as f32 * GUTTER) / row_count as f32;
@@ -336,22 +339,25 @@ pub(crate) fn controls(s: &AppState) -> El {
     });
 
     let dim_active = s.grid.dim_enabled || s.grid.picker == Some(GridPicker::Dim);
-    let dim_button = bar_chip("grid-dim-button", "Dim unfocused sessions", dim_active, true)
-        .checked(s.grid.dim_enabled)
-        .child(
-            caption("Dim").color(if s.grid.dim_enabled {
-                color(dark::accent::OCEAN)
-            } else {
-                color(dark::text::SECONDARY)
-            }),
-        )
-        .on_press(|s: &mut AppState| {
-            s.grid.picker = if s.grid.picker == Some(GridPicker::Dim) {
-                None
-            } else {
-                Some(GridPicker::Dim)
-            };
-        });
+    let dim_button = bar_chip(
+        "grid-dim-button",
+        "Dim unfocused sessions",
+        dim_active,
+        true,
+    )
+    .checked(s.grid.dim_enabled)
+    .child(caption("Dim").color(if s.grid.dim_enabled {
+        color(dark::accent::OCEAN)
+    } else {
+        color(dark::text::SECONDARY)
+    }))
+    .on_press(|s: &mut AppState| {
+        s.grid.picker = if s.grid.picker == Some(GridPicker::Dim) {
+            None
+        } else {
+            Some(GridPicker::Dim)
+        };
+    });
 
     let add_all_enabled = can_add_all(s);
     let add_all_button = bar_chip(
@@ -374,7 +380,12 @@ pub(crate) fn controls(s: &AppState) -> El {
         .gap(spacing::X_SMALL)
         .child(layout_picker)
         .child(dim_button)
-        .child(el().w(1.0).h(16.0).mx(2.0).fill(color(dark::stroke::SUBTLE)))
+        .child(
+            el().w(1.0)
+                .h(16.0)
+                .mx(2.0)
+                .fill(color(dark::stroke::SUBTLE)),
+        )
         .child(add_all_button)
         .child(empty_button)
 }
@@ -827,42 +838,71 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                 }
                 rows_col = rows_col.child(cells_row);
             }
-            card.key("grid-layout-popover")
-                .child(rows_col)
-                .child(
-                    row().w_full().center().child(
-                        caption(preview.label())
-                            .font(theme::MONO_CAPTION)
-                            .color(color(dark::text::SECONDARY)),
-                    ),
-                )
+            card.key("grid-layout-popover").child(rows_col).child(
+                row().w_full().center().child(
+                    caption(preview.label())
+                        .font(theme::MONO_CAPTION)
+                        .color(color(dark::text::SECONDARY)),
+                ),
+            )
         }
         GridPicker::Dim => {
             let enabled = s.grid.dim_enabled;
             let pct = (s.grid.dim_intensity * 100.0).round() as i32;
-            let mut presets = row().w_full().gap(spacing::X_SMALL);
-            for value_pct in [20, 40, 60, 80] {
-                let intensity = value_pct as f32 / 100.0;
-                let active = (s.grid.dim_intensity - intensity).abs() < 0.05;
-                presets = presets.child(
-                    button(
-                        format!("grid-dim-preset-{value_pct}"),
-                        &format!("{value_pct}%"),
-                    )
-                    .grow(1.0)
-                    .center()
-                    .disabled(!enabled)
-                    .opacity(if enabled { 1.0 } else { 0.45 })
-                    .fill(if active && enabled {
-                        color(dark::accent::OCEAN).alpha(0.2)
-                    } else {
-                        color(dark::surfaces::PANEL)
-                    })
-                    .on_press(move |s: &mut AppState| {
-                        s.grid.dim_intensity = intensity.clamp(0.0, MAX_DIM_INTENSITY);
-                    }),
+            let width = 184.0_f32;
+            let position = (s.grid.dim_intensity / MAX_DIM_INTENSITY).clamp(0.0, 1.0);
+            let slider = el()
+                .key("grid-dim-slider")
+                .role("slider")
+                .label("Dim intensity")
+                .focusable(enabled)
+                .disabled(!enabled)
+                .range_value(
+                    f64::from(s.grid.dim_intensity),
+                    0.0,
+                    f64::from(MAX_DIM_INTENSITY),
+                )
+                .range_step(0.05)
+                .a11y_value(format!("{pct}%"))
+                .size(width, 24.0)
+                .opacity(if enabled { 1.0 } else { 0.45 })
+                .on_step(|s: &mut AppState, steps, _| {
+                    s.grid.dim_intensity =
+                        (s.grid.dim_intensity + steps as f32 * 0.05).clamp(0.0, MAX_DIM_INTENSITY);
+                })
+                .on_set_value(|s: &mut AppState, value, _| {
+                    s.grid.dim_intensity = (value as f32).clamp(0.0, MAX_DIM_INTENSITY);
+                })
+                .on_drag(move |s: &mut AppState, drag, tx| match drag.phase {
+                    rune::Phase::Down => {
+                        drag.data = s.grid.dim_intensity;
+                        s.grid.dim_intensity = (drag.x / width).clamp(0.0, 1.0) * MAX_DIM_INTENSITY;
+                    }
+                    rune::Phase::Move => {
+                        s.grid.dim_intensity = (drag.x / width).clamp(0.0, 1.0) * MAX_DIM_INTENSITY;
+                        tx.instant();
+                    }
+                    rune::Phase::Up if drag.cancelled() => s.grid.dim_intensity = drag.data,
+                    rune::Phase::Up => {}
+                })
+                .child(
+                    el().size(width, 4.0)
+                        .absolute(0.0, 10.0)
+                        .radius(2.0)
+                        .fill(color(dark::stroke::MEDIUM)),
+                )
+                .child(
+                    el().size(width * position, 4.0)
+                        .absolute(0.0, 10.0)
+                        .radius(2.0)
+                        .fill(color(dark::accent::OCEAN)),
+                )
+                .child(
+                    el().size(14.0, 14.0)
+                        .absolute((width - 14.0) * position, 5.0)
+                        .radius(7.0)
+                        .fill(color(dark::text::PRIMARY)),
                 );
-            }
             card.key("grid-dim-popover")
                 .w(220.0)
                 .child(
@@ -872,19 +912,16 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                         .gap(spacing::SMALL)
                         .child(text("Dim unfocused").font(theme::LABEL).grow(1.0))
                         .child(
-                            button(
-                                "grid-dim-toggle",
-                                if enabled { "On" } else { "Off" },
-                            )
-                            .checked(enabled)
-                            .fill(if enabled {
-                                color(dark::accent::OCEAN).alpha(0.2)
-                            } else {
-                                color(dark::surfaces::PANEL)
-                            })
-                            .on_press(|s: &mut AppState| {
-                                s.grid.dim_enabled = !s.grid.dim_enabled;
-                            }),
+                            button("grid-dim-toggle", if enabled { "On" } else { "Off" })
+                                .checked(enabled)
+                                .fill(if enabled {
+                                    color(dark::accent::OCEAN).alpha(0.2)
+                                } else {
+                                    color(dark::surfaces::PANEL)
+                                })
+                                .on_press(|s: &mut AppState| {
+                                    s.grid.dim_enabled = !s.grid.dim_enabled;
+                                }),
                         ),
                 )
                 .child(
@@ -894,7 +931,7 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                         .child(caption("Intensity").grow(1.0))
                         .child(caption(format!("{pct}%")).font(theme::MONO_CAPTION)),
                 )
-                .child(presets)
+                .child(slider)
         }
     }
 }
@@ -1034,7 +1071,8 @@ mod tests {
             .duration_since(UNIX_EPOCH)
             .unwrap()
             .as_nanos();
-        let dir = std::path::PathBuf::from(format!("/tmp/rune-grid-{}-{nonce}", std::process::id()));
+        let dir =
+            std::path::PathBuf::from(format!("/tmp/rune-grid-{}-{nonce}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let tmux = TmuxConfig {
             socket_name: "grid-test".into(),
@@ -1077,7 +1115,11 @@ mod tests {
                 "/bin/sh",
                 script.to_str().unwrap(),
             ]);
-            assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
         }
         let _ = tmux_cmd(&["set-option", "-g", "status", "off"]);
 
@@ -1107,6 +1149,19 @@ mod tests {
             .focused_terminal(Some(&tile_terminal_key(&id2)))
             .unwrap()
             .resize(800.0, 400.0));
+        let wait_size = |id: &str, cols: &str| {
+            let name = tmux_session_name(id.to_owned());
+            let deadline = Instant::now() + Duration::from_secs(2);
+            while Instant::now() < deadline {
+                let out = tmux_cmd(&["display-message", "-t", &name, "-p", "#{pane_width}"]);
+                if String::from_utf8_lossy(&out.stdout).trim() == cols {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(25));
+            }
+        };
+        wait_size(&id1, "60");
+        wait_size(&id2, "100");
         state
             .focused_terminal(Some(&tile_terminal_key(&id1)))
             .unwrap()
@@ -1138,9 +1193,18 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         assert!(c1.contains("ECHO:hello-pane-one"), "pane 1 output: {c1}");
-        assert!(!c2.contains("ECHO:hello-pane-one"), "pane 2 leaked input: {c2}");
-        assert!(c1.contains("SIZE:12 60") || c1.contains("SIZE:11 60"), "pane 1 size: {c1}");
-        assert!(c2.contains("SIZE:20 100") || c2.contains("SIZE:19 100"), "pane 2 size: {c2}");
+        assert!(
+            !c2.contains("ECHO:hello-pane-one"),
+            "pane 2 leaked input: {c2}"
+        );
+        assert!(
+            c1.contains("SIZE:12 60") || c1.contains("SIZE:11 60"),
+            "pane 1 size: {c1}"
+        );
+        assert!(
+            c2.contains("SIZE:20 100") || c2.contains("SIZE:19 100"),
+            "pane 2 size: {c2}"
+        );
 
         // Switching from Grid to Focus preserves the focused tile's session.
         state.set_presentation(Presentation::Focus);

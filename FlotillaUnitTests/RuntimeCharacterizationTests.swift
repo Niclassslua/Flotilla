@@ -5,7 +5,7 @@ import ProcessKit
 import XCTest
 @testable import Flotilla
 
-/// R0 characterization and bug-reproduction tests (`docs/rust-core-runtime.md`).
+/// Compatibility and regression tests for process, Git, and tmux behavior.
 ///
 /// Pins current Swift tmux argv, script generation, and probe parsing as golden
 /// fixtures in `RuntimeFixtures/tmux-matrix.json`, and reproduces B1, B3, and B6

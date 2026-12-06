@@ -1,4 +1,4 @@
-//! M0 Spike B (docs/rust-core.md): a GPUI window hosting one terminal grid.
+//! Historical GPUI terminal spike. a GPUI window hosting one terminal grid.
 //!
 //!   cargo run -p flotilla-gpui -- [program [args…]]     (default: $SHELL)
 //!

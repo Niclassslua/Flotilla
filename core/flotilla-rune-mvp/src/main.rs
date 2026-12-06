@@ -37,6 +37,7 @@ enum Destination {
     Project(String),
     Session(String),
     ProjectTool(String, ui::shell::ProjectTool),
+    ProjectGitContext(String, ui::project_overview::GitContext),
 }
 
 impl Destination {
@@ -49,10 +50,12 @@ struct AppState {
     service: SessionService,
     settings: ui::settings::SettingsState,
     handoff: Option<String>,
+    session_actions: Option<String>,
     fixture: bool,
     live: HashSet<String>,
-    terminal: Option<(String, Terminal)>,
-    terminal_error: Option<String>,
+    terminals: HashMap<String, Terminal>,
+    terminal_errors: HashMap<String, String>,
+    exited_sessions: HashMap<String, Option<i32>>,
     sessions: Vec<CoreSessionRecord>,
     selected: Option<String>,
     focused_session_id: Option<String>,
@@ -60,17 +63,23 @@ struct AppState {
     presentation: ui::shell::Presentation,
     session_group: FleetGroup,
     grid_membership: Vec<String>,
+    grid: ui::grid::GridState,
+    board: ui::board::BoardState,
     ci_needs_you: HashSet<String>,
+    checks: ui::inspector_checks::Checks,
     back: Vec<Destination>,
     forward: Vec<Destination>,
     marks: HashSet<Destination>,
     navigator_visible: bool,
+    focus_bar_compact: bool,
     projects: Vec<CoreProjectRecord>,
     agents: Vec<AgentKind>,
     draft: SessionDraft,
     sidebar: SidebarState,
+    sidebar_disclosure_menu: bool,
     assets: Option<ui::Assets>,
     inspector_open: bool,
+    inspector_tab: ui::inspector::Tab,
     show_output: bool,
     picker: Option<&'static str>,
     diff_stats: HashMap<String, GitDiffStat>,
@@ -91,6 +100,12 @@ struct AppState {
     overlay_origin: Option<Option<String>>,
     message: Option<String>,
     changes: ui::inspector::Changes,
+    branches: ui::inspector_branches::BranchesState,
+    log: ui::inspector_log::LogState,
+    home: ui::home::Home,
+    project_overview: ui::project_overview::Overview,
+    project_git: HashMap<String, ui::project_git::ProjectGitState>,
+    review: ui::review::ReviewState,
     project_files: HashMap<String, ui::project_files::Files>,
     project_issues: HashMap<String, ui::project_issues::Issues>,
     project_knowledge: HashMap<(String, KnowledgeKind), ui::project_knowledge::Knowledge>,
@@ -113,11 +128,13 @@ impl AppState {
                 ),
             ),
             handoff: None,
+            session_actions: None,
             service,
             fixture: false,
             live: HashSet::new(),
-            terminal: None,
-            terminal_error: None,
+            terminals: HashMap::new(),
+            terminal_errors: HashMap::new(),
+            exited_sessions: HashMap::new(),
             sessions: Vec::new(),
             selected: None,
             focused_session_id: None,
@@ -125,17 +142,23 @@ impl AppState {
             presentation: ui::shell::Presentation::default(),
             session_group: FleetGroup::default(),
             grid_membership: Vec::new(),
+            grid: ui::grid::GridState::default(),
+            board: ui::board::BoardState::default(),
             ci_needs_you: HashSet::new(),
+            checks: ui::inspector_checks::Checks::default(),
             back: Vec::new(),
             forward: Vec::new(),
             marks: HashSet::new(),
             navigator_visible: true,
+            focus_bar_compact: true,
             projects: Vec::new(),
             agents: Vec::new(),
             draft: SessionDraft::modal(),
             sidebar: SidebarState::default(),
+            sidebar_disclosure_menu: false,
             assets: None,
             inspector_open: false,
+            inspector_tab: ui::inspector::Tab::default(),
             show_output: false,
             picker: None,
             diff_stats: HashMap::new(),
@@ -156,6 +179,12 @@ impl AppState {
             overlay_origin: None,
             message: Some("Opening session storage…".into()),
             changes: ui::inspector::Changes::default(),
+            branches: ui::inspector_branches::BranchesState::default(),
+            log: ui::inspector_log::LogState::default(),
+            home: ui::home::Home::default(),
+            project_overview: ui::project_overview::Overview::default(),
+            project_git: HashMap::new(),
+            review: ui::review::ReviewState::default(),
             project_files: HashMap::new(),
             project_issues: HashMap::new(),
             project_knowledge: HashMap::new(),
@@ -167,19 +196,15 @@ impl AppState {
         if self.fixture || !self.ready || self.busy {
             return;
         }
-        if matches!(request, Request::Restart { .. }) {
-            self.terminal = None;
-            self.terminal_error = None;
+        if let Request::Restart { id, .. } = &request {
+            self.terminals.remove(id);
+            self.terminal_errors.remove(id);
         }
-        if matches!(request, Request::Reattach { .. }) {
-            if self
-                .terminal
-                .as_ref()
-                .is_some_and(|(_, terminal)| terminal.disconnected())
-            {
-                self.terminal = None;
+        if let Request::Reattach { id } = &request {
+            if self.terminals.get(id).is_some_and(Terminal::disconnected) {
+                self.terminals.remove(id);
             }
-            self.terminal_error = None;
+            self.terminal_errors.remove(id);
         }
         match self.service.send(request) {
             Ok(()) => {
@@ -357,7 +382,9 @@ impl AppState {
             self.confirmation = None;
             self.palette.open = false;
             self.settings.open = false;
+            self.review.open = false;
             self.handoff = None;
+            self.session_actions = None;
             match self.overlay_origin.take() {
                 Some(Some(key)) => tx.focus(key, true),
                 Some(None) => tx.blur(),
@@ -395,7 +422,7 @@ impl AppState {
             }
         }
         tx.focus(
-            if self.terminal.is_some() {
+            if self.selected_terminal().is_some() {
                 "session-terminal"
             } else {
                 "session-title"
@@ -407,7 +434,7 @@ impl AppState {
     fn cancel_rename(&mut self, tx: &mut Tx) {
         if self.rename_session.take().is_some() {
             tx.focus(
-                if self.terminal.is_some() {
+                if self.selected_terminal().is_some() {
                     "session-terminal"
                 } else {
                     "session-title"
@@ -419,7 +446,9 @@ impl AppState {
 
     fn project_for<'a>(&'a self, destination: &'a Destination) -> Option<&'a str> {
         match destination {
-            Destination::Project(id) | Destination::ProjectTool(id, _) => Some(id),
+            Destination::Project(id)
+            | Destination::ProjectTool(id, _)
+            | Destination::ProjectGitContext(id, _) => Some(id),
             Destination::Session(id) => self
                 .sessions
                 .iter()
@@ -437,7 +466,9 @@ impl AppState {
                 group: self.session_group.clone(),
                 smart_list: Some(*list),
             },
-            Destination::Project(id) | Destination::ProjectTool(id, _) => SessionScope {
+            Destination::Project(id)
+            | Destination::ProjectTool(id, _)
+            | Destination::ProjectGitContext(id, _) => SessionScope {
                 group: FleetGroup::Project(id.clone()),
                 smart_list: None,
             },
@@ -461,32 +492,28 @@ impl AppState {
 
     pub(crate) fn set_presentation(&mut self, presentation: ui::shell::Presentation) {
         self.presentation = presentation;
-        if presentation == ui::shell::Presentation::Focus
-            && self.destination.is_collection()
-            && self.selected.is_some()
-            && !self.fixture
-        {
-            self.attach_terminal();
+        self.grid.picker = None;
+        self.board.context_menu = None;
+        self.board.drag = None;
+        if self.destination.is_collection() && !self.fixture {
+            self.attach_terminals();
         }
     }
 
-    #[allow(dead_code)]
     pub(crate) fn toggle_presentation(&mut self, presentation: ui::shell::Presentation) {
         if self.destination.is_collection() && self.presentation == presentation {
             self.set_presentation(ui::shell::Presentation::Focus);
         } else {
-            self.navigate(Destination::AllSessions);
+            if !self.destination.is_collection() {
+                self.navigate(Destination::AllSessions);
+            }
             self.set_presentation(presentation);
         }
     }
 
     #[allow(dead_code)]
     pub(crate) fn toggle_grid_membership(&mut self, session_id: &str) {
-        if let Some(pos) = self.grid_membership.iter().position(|id| id == session_id) {
-            self.grid_membership.remove(pos);
-        } else if self.sessions.iter().any(|row| row.id == session_id) {
-            self.grid_membership.push(session_id.to_owned());
-        }
+        ui::grid::toggle_membership(self, session_id);
     }
 
     fn prune_scope(&mut self) {
@@ -532,7 +559,9 @@ impl AppState {
     fn available(&self, destination: &Destination) -> bool {
         match destination {
             Destination::Home | Destination::AllSessions | Destination::SmartList(_) => true,
-            Destination::Project(id) | Destination::ProjectTool(id, _) => {
+            Destination::Project(id)
+            | Destination::ProjectTool(id, _)
+            | Destination::ProjectGitContext(id, _) => {
                 self.projects.iter().any(|project| project.id == *id)
             }
             Destination::Session(id) => self.sessions.iter().any(|session| session.id == *id),
@@ -570,7 +599,9 @@ impl AppState {
         }
         if self.marks.is_empty() {
             let current = match &self.destination {
-                Destination::ProjectTool(id, _) => Destination::Project(id.clone()),
+                Destination::ProjectTool(id, _) | Destination::ProjectGitContext(id, _) => {
+                    Destination::Project(id.clone())
+                }
                 current => current.clone(),
             };
             if current != destination {
@@ -610,18 +641,22 @@ impl AppState {
                 .focused_session_id
                 .clone()
                 .filter(|id| self.sessions.iter().any(|row| &row.id == id)),
-            Destination::Home | Destination::Project(_) | Destination::ProjectTool(_, _) => None,
+            Destination::Home
+            | Destination::Project(_)
+            | Destination::ProjectTool(_, _)
+            | Destination::ProjectGitContext(_, _) => None,
         };
         self.destination = destination;
         self.enter_project_tool();
         self.rename_session = None;
         self.show_output = false;
-        self.terminal = None;
-        self.terminal_error = None;
+        self.grid.picker = None;
+        if !self.fixture {
+            self.attach_terminals();
+        }
         let Some(id) = self.selected.clone().filter(|_| !self.fixture) else {
             return;
         };
-        self.attach_terminal();
         if let Err(error) = self.service.send(Request::Capture { id: id.clone() }) {
             self.message = Some(error);
         }
@@ -632,13 +667,17 @@ impl AppState {
 
     fn enter_project_tool(&mut self) {
         use ui::shell::ProjectTool;
-        let Destination::ProjectTool(id, tool) = &self.destination else {
-            return;
+        let (id, tool, context) = match &self.destination {
+            Destination::ProjectTool(id, tool) => (id.clone(), *tool, None),
+            Destination::ProjectGitContext(id, ctx) => {
+                (id.clone(), ProjectTool::Git, Some(ctx.clone()))
+            }
+            _ => return,
         };
         let Some(project) = self
             .projects
             .iter()
-            .find(|project| &project.id == id)
+            .find(|project| project.id == id)
             .cloned()
         else {
             return;
@@ -652,7 +691,9 @@ impl AppState {
             ProjectTool::Rules => {
                 ui::project_knowledge::enter(self, &project.root_path, KnowledgeKind::Rules)
             }
-            ProjectTool::Git => {}
+            ProjectTool::Git => {
+                ui::project_git::enter(self, &project.id, &project.root_path, context.as_ref())
+            }
         }
     }
 
@@ -680,30 +721,66 @@ impl AppState {
 
     fn refresh_diff(&mut self) {
         ui::inspector::refresh(self);
+        ui::inspector_branches::refresh(self);
+        ui::inspector_log::refresh(self);
     }
-    fn attach_terminal(&mut self) {
-        let Some(id) = self.selected.clone() else {
-            return;
+
+    pub(crate) fn selected_terminal(&self) -> Option<&Terminal> {
+        self.selected
+            .as_deref()
+            .and_then(|id| self.terminals.get(id))
+    }
+
+    pub(crate) fn focused_terminal(&self, focused_key: Option<&str>) -> Option<&Terminal> {
+        let id = if focused_key == Some("session-terminal") {
+            self.selected.as_deref()?
+        } else {
+            ui::grid::session_id_for_terminal_key(focused_key)?
         };
-        if !self.live.contains(&id)
-            || self
-                .terminal
-                .as_ref()
-                .is_some_and(|(current, _)| current == &id)
-        {
+        self.terminals.get(id)
+    }
+
+    fn focused_terminal_mut(&mut self, focused_key: Option<&str>) -> Option<&mut Terminal> {
+        let id = if focused_key == Some("session-terminal") {
+            self.selected.clone()?
+        } else {
+            ui::grid::session_id_for_terminal_key(focused_key)?.to_owned()
+        };
+        self.terminals.get_mut(&id)
+    }
+
+    pub(crate) fn attach_terminals(&mut self) {
+        if self.fixture {
             return;
         }
-        match Terminal::attach_with_font(
-            &id,
-            &self.service.tmux,
-            &self.service.tmux_executable,
-            self.settings.values.terminal.font_size as f32,
-        ) {
-            Ok(terminal) => {
-                self.terminal = Some((id, terminal));
-                self.terminal_error = None;
+        let targets: Vec<String> = if self.destination.is_collection()
+            && self.presentation == ui::shell::Presentation::Grid
+        {
+            ui::grid::visible_sessions(self)
+                .into_iter()
+                .map(|row| row.id.clone())
+                .collect()
+        } else {
+            self.selected.iter().cloned().collect()
+        };
+        for id in targets {
+            if !self.live.contains(&id) || self.terminals.contains_key(&id) {
+                continue;
             }
-            Err(error) => self.terminal_error = Some(error),
+            match Terminal::attach_with_font(
+                &id,
+                &self.service.tmux,
+                &self.service.tmux_executable,
+                self.settings.values.terminal.font_size as f32,
+            ) {
+                Ok(terminal) => {
+                    self.terminals.insert(id.clone(), terminal);
+                    self.terminal_errors.remove(&id);
+                }
+                Err(error) => {
+                    self.terminal_errors.insert(id, error);
+                }
+            }
         }
     }
     fn apply_update(&mut self, update: Update) {
@@ -712,6 +789,7 @@ impl AppState {
                 self.sessions = sessions;
                 self.live = live;
                 self.prune_scope();
+                ui::review::sync_session_status(self);
                 if self.fixture {
                     if let Some(id) = self
                         .sessions
@@ -726,6 +804,8 @@ impl AppState {
                 if !self.fixture {
                     let path = std::path::Path::new(&self.service.tmux.support_dir);
                     self.sidebar = SidebarState::load(path);
+                    self.home.load_widgets(path);
+                    self.board.load_order(path);
                 }
                 self.ready = true;
                 self.message = None;
@@ -747,8 +827,8 @@ impl AppState {
                 self.settings.values = values;
                 self.settings.error = error;
                 if font_changed {
-                    self.terminal = None;
-                    self.attach_terminal();
+                    self.terminals.clear();
+                    self.attach_terminals();
                 }
             }
             Update::Fatal(error) => {
@@ -762,26 +842,39 @@ impl AppState {
                 sessions,
                 live,
             } => {
-                if let Some((id, _)) = &self.terminal {
-                    let agent = |rows: &[CoreSessionRecord]| {
-                        rows.iter()
-                            .find(|session| &session.id == id)
-                            .map(|row| row.agent)
-                    };
-                    if agent(&self.sessions) != agent(&sessions) {
-                        self.terminal = None;
-                    }
-                }
+                let agent = |rows: &[CoreSessionRecord], id: &str| {
+                    rows.iter()
+                        .find(|session| session.id == id)
+                        .map(|row| row.agent)
+                };
+                let old_sessions = &self.sessions;
+                self.terminals
+                    .retain(|id, _| agent(old_sessions, id) == agent(&sessions, id));
                 self.sessions = sessions;
                 self.live = live;
                 self.prune_scope();
+                ui::review::sync_session_status(self);
                 if action
                     .as_ref()
                     .is_some_and(|a| !matches!(a, Action::Capture))
                 {
                     self.busy = false;
                 }
+                if let Some(Action::DeliverCiFix(id)) = &action {
+                    let error = events.iter().find_map(|event| match event {
+                        Event::OperationFailed {
+                            operation,
+                            session_id,
+                            message,
+                        } if operation == "deliver_message" && session_id.as_ref() == Some(id) => {
+                            Some(message.clone())
+                        }
+                        _ => None,
+                    });
+                    ui::inspector_checks::delivered(self, id, error);
+                }
                 let mut created = None;
+                let mut imported = false;
                 let mut deleted = None;
                 let mut errors = Vec::new();
                 let mut did_start = false;
@@ -789,10 +882,38 @@ impl AppState {
                 for event in events {
                     match event {
                         Event::SessionCreated { session } if matches!(action, Some(Action::Create)) => created = Some(session.id),
-                        Event::SessionStarted { tmux_session: Some(_), .. } => did_start = true,
-                        Event::ProcessExited { pane_exit: Some(flotilla_core::runtime::tmux::TmuxPaneExit::Status { code }), .. } => errors.push(format!("Agent exited with status {code}")),
-                        Event::SessionRestored { .. } => restored = true,
-                        Event::SessionDeleted { session_id } => deleted = Some(session_id),
+                        Event::ProjectSaved { project } => {
+                            if let Some(current) = self.projects.iter_mut().find(|row| row.id == project.id) {
+                                *current = project;
+                            } else {
+                                self.projects.push(project);
+                            }
+                            if matches!(action, Some(Action::ImportProject)) {
+                                self.home.finish_import();
+                                imported = true;
+                            }
+                        }
+                        Event::SessionStarted { session_id, tmux_session: Some(_) } => {
+                            self.exited_sessions.remove(&session_id);
+                            did_start = true;
+                        },
+                        Event::SessionRestored { ref session_id, .. } => {
+                            self.exited_sessions.remove(session_id);
+                            restored = true;
+                        },
+                        Event::ProcessExited { session_id, pane_exit } => {
+                            let code = match pane_exit {
+                                Some(flotilla_core::runtime::tmux::TmuxPaneExit::Status { code }) => Some(code),
+                                _ => None,
+                            };
+                            self.exited_sessions.insert(session_id, code);
+                        },
+                        Event::SessionDeleted { session_id } => {
+                            self.exited_sessions.remove(&session_id);
+                            deleted = Some(session_id);
+                        },
+                        Event::OperationFailed { operation, .. }
+                            if operation == "deliver_message" && matches!(action, Some(Action::DeliverCiFix(_))) => {}
                         Event::OperationFailed { message, .. } => errors.push(message),
                         Event::RestoreRetryFreshRecommended { .. } => errors.push("The saved agent conversation was not found. Use Restart fresh to begin a new one.".into()),
                         _ => {}
@@ -809,6 +930,7 @@ impl AppState {
                     self.confirmation = None;
                 }
                 let success = match action {
+                    Some(Action::ImportProject) if imported => Some("Project added."),
                     Some(Action::Create) if created.is_some() && did_start => {
                         Some("Session saved and tmux session started.")
                     }
@@ -822,6 +944,9 @@ impl AppState {
                         Some("Destination started. Checking the resumed conversation…")
                     }
                     Some(Action::SaveSettings) if errors.is_empty() => Some("Settings saved."),
+                    Some(Action::DeliverReview) if errors.is_empty() => {
+                        Some("Review comments sent to session.")
+                    }
                     Some(Action::Rename) if errors.is_empty() => None,
                     _ => None,
                 };
@@ -860,14 +985,9 @@ impl AppState {
                 } else if matches!(action, Some(Action::Create)) {
                     self.stay_on_create = false;
                 }
-                if self
-                    .selected
-                    .as_ref()
-                    .is_some_and(|id| !self.live.contains(id))
-                {
-                    self.terminal = None;
-                }
-                self.attach_terminal();
+                self.terminals.retain(|id, _| self.live.contains(id));
+                self.terminal_errors.retain(|id, _| self.live.contains(id));
+                self.attach_terminals();
             }
         }
     }
@@ -882,7 +1002,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
                 if was_creating && !s.creating {
                     s.overlay_origin = None;
                     s.picker = None;
-                    if s.terminal.is_some() {
+                    if s.selected_terminal().is_some() {
                         tx.focus("session-terminal", true);
                     }
                 } else if s.refocus_goal {
@@ -905,20 +1025,29 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
             }
         }
     }
-    if let Some((_, terminal)) = &mut s.terminal {
-        changed |= terminal.poll::<AppState>(tx);
-        if terminal.disconnected() && s.terminal_error.is_none() {
-            s.terminal_error = Some(
-                terminal
-                    .error()
-                    .unwrap_or("Terminal disconnected")
-                    .to_owned(),
-            );
-            changed = true;
+    if !s.terminals.is_empty() {
+        for (id, terminal) in &mut s.terminals {
+            changed |= terminal.poll::<AppState>(tx);
+            if terminal.disconnected() && !s.terminal_errors.contains_key(id) {
+                s.terminal_errors.insert(
+                    id.clone(),
+                    terminal
+                        .error()
+                        .unwrap_or("Terminal disconnected")
+                        .to_owned(),
+                );
+                changed = true;
+            }
         }
         tx.wake_after(Duration::from_millis(33));
     }
+    changed |= ui::home::poll(s);
     changed |= ui::inspector::poll(s);
+    changed |= ui::inspector_branches::poll(s);
+    changed |= ui::inspector_log::poll(s);
+    changed |= ui::inspector_checks::poll(s);
+    changed |= ui::project_git::poll(s);
+    changed |= ui::review::poll(s);
     changed |= ui::project_issues::poll(s);
     changed |= ui::project_knowledge::poll(s);
     changed |= ui::monaco::poll(s, tx);
@@ -975,7 +1104,11 @@ fn is_palette_shortcut(ev: &KeyEvent) -> bool {
 }
 
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
-    if s.settings.open || s.handoff.is_some() {
+    if s.session_actions.is_some() && matches!(ev.key, Key::Escape) {
+        s.dismiss_overlay(tx);
+        return true;
+    }
+    if s.settings.open || s.review.open || s.handoff.is_some() {
         if matches!(ev.key, Key::Escape) || (s.settings.open && ev.is_command(',')) {
             s.dismiss_overlay(tx);
             return true;
@@ -1019,12 +1152,32 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         } else {
             false
         }
+    } else if s.board.context_menu.is_some() && matches!(ev.key, Key::Escape) {
+        s.board.context_menu = None;
+        true
     } else if is_palette_shortcut(ev) {
         s.open_palette(tx);
         true
     } else if ev.is_command('n') && !ev.mods.shift {
         s.open_create(tx);
         true
+    } else if ev.is_command('g') && ev.mods.shift {
+        if let Some(project) = s.active_project().cloned() {
+            s.navigate(Destination::ProjectTool(
+                project.id,
+                ui::shell::ProjectTool::Git,
+            ));
+            true
+        } else {
+            false
+        }
+    } else if ev.is_command('r') && ev.mods.shift {
+        if let Some(id) = s.selected.clone().filter(|id| ui::review::can_open(s, id)) {
+            ui::review::open(s, &id, tx);
+            true
+        } else {
+            false
+        }
     } else if ev.mods.alt && !ev.mods.primary() && !ev.mods.ctrl && !ev.mods.logo && !ev.mods.shift
     {
         let moved = match ev.key {
@@ -1032,10 +1185,12 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
             Key::Right => s.travel(true),
             _ => false,
         };
-        if moved && s.terminal.is_some() {
+        if moved && s.selected_terminal().is_some() {
             tx.focus("session-terminal", true);
         }
         moved
+    } else if ui::grid::handle_key(s, ev, tx) {
+        true
     } else if ev.is_command('s') && !ev.mods.shift && s.save_project_document() {
         true
     } else if ev.is_command('w') {
@@ -1475,31 +1630,111 @@ mod tests {
         rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
         assert_eq!(focused.as_deref(), Some("session-handoff"));
     }
+
+    #[test]
+    fn project_git_and_review_flows() {
+        let fleet = flotilla_core::present::fixture::load(
+            fixture_bytes("mixed-statuses").expect("mixed-statuses fixture"),
+        )
+        .expect("parse fixture");
+        let project_id = fleet.projects[0].id.clone();
+        let working_id = fleet
+            .sessions
+            .iter()
+            .find(|s| s.status == Some(SessionStatus::Working))
+            .expect("working session")
+            .id
+            .clone();
+        let review_id = fleet
+            .sessions
+            .iter()
+            .find(|s| s.status == Some(SessionStatus::ReadyForReview))
+            .expect("readyForReview session")
+            .id
+            .clone();
+
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+        let mut rt =
+            rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+
+        // Project Git opens on Commits by default and switches to Changes via GitContext.
+        rt.update(|s, _| {
+            s.navigate(Destination::ProjectTool(
+                project_id.clone(),
+                ui::shell::ProjectTool::Git,
+            ));
+        });
+        assert_eq!(
+            rt.state.project_git.get(&project_id).map(|g| g.subtab),
+            Some(ui::project_git::SubTab::Commits)
+        );
+        rt.update(|s, _| {
+            s.navigate(Destination::ProjectGitContext(
+                project_id.clone(),
+                ui::project_overview::GitContext {
+                    changes: true,
+                    worktree: Some("/tmp/wt-review".into()),
+                    commit: None,
+                },
+            ));
+        });
+        let git_state = rt.state.project_git.get(&project_id).expect("project git");
+        assert_eq!(git_state.subtab, ui::project_git::SubTab::Changes);
+        assert_eq!(git_state.scope_path, "/tmp/wt-review");
+
+        // Review cannot open on Working, opens on ReadyForReview, compiles comments, and closes on Escape.
+        rt.update(|s, tx| {
+            assert!(!ui::review::can_open(s, &working_id));
+            ui::review::open(s, &working_id, tx);
+            assert!(!s.review.open);
+            assert!(ui::review::can_open(s, &review_id));
+            tx.focus("session-review", true);
+            ui::review::open(s, &review_id, tx);
+            assert!(s.review.open);
+            s.review.comments.push(ui::review::ReviewComment {
+                path: "src/lib.rs".into(),
+                line: Some(12),
+                body: "Handle empty input".into(),
+            });
+        });
+        let prompt = rt.state.review.compile_prompt();
+        assert!(prompt.contains("src/lib.rs"));
+        assert!(prompt.contains("line 12"));
+        assert!(prompt.contains("Handle empty input"));
+
+        let esc = KeyEvent::from(Key::Escape);
+        let mut handled = false;
+        rt.update(|s, tx| handled = on_key(s, &esc, tx));
+        assert!(handled);
+        assert!(!rt.state.review.open);
+    }
 }
 fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
     if ui::monaco::ime(s, ime, tx) {
         return true;
     }
-    if s.settings.open || s.handoff.is_some() || tx.focused() != Some("session-terminal") {
+    if s.settings.open || s.handoff.is_some() {
         return false;
     }
+    let Some(terminal) = s.focused_terminal_mut(tx.focused()) else {
+        return false;
+    };
     match ime {
         Ime::Commit(text) => {
-            if let Some((_, terminal)) = &mut s.terminal {
-                terminal.commit_ime(text);
-            }
+            terminal.commit_ime(text);
             true
         }
         Ime::Preedit(text, ..) => {
-            if let Some((_, terminal)) = &mut s.terminal {
-                terminal.set_preedit(text);
-            }
+            terminal.set_preedit(text);
             true
         }
         Ime::Enabled | Ime::Disabled => {
-            if let Some((_, terminal)) = &mut s.terminal {
-                terminal.set_preedit("");
-            }
+            terminal.set_preedit("");
             true
         }
         _ => false,
@@ -1515,11 +1750,33 @@ fn main() {
         }
         let name = args.remove(position + 1);
         args.remove(position);
-        match fixture_bytes(&name)
+        let ci = flotilla_core::ci::Fixture::named(&name);
+        let fixture_name = if ci.is_some() {
+            "mixed-statuses"
+        } else {
+            &name
+        };
+        match fixture_bytes(fixture_name)
             .ok_or_else(|| format!("Unknown fleet fixture: {name}"))
             .and_then(flotilla_core::present::fixture::load)
         {
-            Ok(fleet) => Some(fleet),
+            Ok(mut fleet) => {
+                if ci.is_some() {
+                    let id = fleet
+                        .sessions
+                        .iter()
+                        .find(|session| {
+                            session.worktree.is_some()
+                                && session.status
+                                    == Some(flotilla_core::domain::SessionStatus::ReadyForReview)
+                        })
+                        .expect("mixed-statuses has a worktree session ready for review")
+                        .id
+                        .clone();
+                    fleet.sessions.retain(|session| session.id == id);
+                }
+                Some((fleet, ci))
+            }
             Err(error) => {
                 eprintln!("{error}");
                 std::process::exit(2);
@@ -1539,9 +1796,10 @@ fn main() {
         ..AppSpec::new("Flotilla", (1280.0, 820.0), AppState::default, ui::view)
     })
     .init(move || match fixture {
-        Some(fleet) => {
+        Some((fleet, ci)) => {
             let mut state = AppState::with_service(SessionService::fixture(fleet));
             state.fixture = true;
+            state.checks.fixture = ci;
             state
         }
         None => AppState::default(),

@@ -273,38 +273,54 @@ pub(super) fn day_name(day: i64) -> &'static str {
     WEEKDAYS[weekday(day)]
 }
 
+#[derive(Clone, Copy, Default)]
+struct ProjectActivity {
+    latest: Option<i64>,
+    needs_you: usize,
+    working: usize,
+    sessions: usize,
+    worktrees: usize,
+}
+
 fn projects_by_activity<'a>(
     projects: &'a [CoreProjectRecord],
     sessions: &[CoreSessionRecord],
-) -> Vec<(&'a CoreProjectRecord, usize)> {
-    let mut activity = HashMap::<&str, (i64, usize)>::new();
+    ci_needs_you: &std::collections::HashSet<String>,
+) -> Vec<(&'a CoreProjectRecord, ProjectActivity)> {
+    let mut activity = HashMap::<&str, ProjectActivity>::new();
     for session in sessions {
         if let Some(id) = session.project_id.as_deref() {
-            let entry = activity.entry(id).or_insert((i64::MIN, 0));
-            entry.0 = entry.0.max(session.last_active_at_unix_ms);
-            entry.1 += 1;
+            let entry = activity.entry(id).or_default();
+            entry.latest = entry.latest.max(Some(session.last_active_at_unix_ms));
+            entry.sessions += 1;
+            entry.worktrees += usize::from(session.worktree.is_some());
+            if FleetSmartList::NeedsYou.matches(session, ci_needs_you) {
+                entry.needs_you += 1;
+            } else if FleetSmartList::Working.matches(session, ci_needs_you) {
+                entry.working += 1;
+            }
         }
     }
     let mut ordered: Vec<_> = projects
         .iter()
         .map(|project| {
-            let (latest, count) = activity
-                .get(project.id.as_str())
-                .copied()
-                .unwrap_or((i64::MIN, 0));
-            (project, latest, count)
+            (
+                project,
+                activity
+                    .get(project.id.as_str())
+                    .copied()
+                    .unwrap_or_default(),
+            )
         })
         .collect();
-    ordered.sort_by(|(a, latest_a, _), (b, latest_b, _)| {
-        latest_b
-            .cmp(latest_a)
+    ordered.sort_by(|(a, activity_a), (b, activity_b)| {
+        activity_b
+            .latest
+            .cmp(&activity_a.latest)
             .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
             .then_with(|| a.id.cmp(&b.id))
     });
     ordered
-        .into_iter()
-        .map(|(project, _, count)| (project, count))
-        .collect()
 }
 
 pub(super) fn heading(label: &str, size: f32) -> El {
@@ -316,7 +332,13 @@ pub(super) fn heading(label: &str, size: f32) -> El {
 pub(super) fn project_mark(s: &AppState, project: &CoreProjectRecord, size: f32) -> El {
     let mark = match &project.icon {
         Some(CoreProjectIcon::Emoji { value }) => text(value),
-        Some(CoreProjectIcon::Symbol { name }) => icon(s, name, size * 0.6),
+        Some(CoreProjectIcon::Symbol { name })
+            if s.assets
+                .as_ref()
+                .is_some_and(|assets| assets.icons.contains_key(name.as_str())) =>
+        {
+            icon(s, name, size * 0.6)
+        }
         _ => text(
             project
                 .name
@@ -325,23 +347,29 @@ pub(super) fn project_mark(s: &AppState, project: &CoreProjectRecord, size: f32)
                 .unwrap_or('?')
                 .to_uppercase()
                 .to_string(),
-        ),
+        )
+        .font(rune::TextStyle::new(size * 0.43, 700.0).family(theme::BODY.family)),
     };
+    let accent = project
+        .accent_color
+        .as_deref()
+        .map(|value| value.trim_start_matches('#'))
+        .filter(|value| value.len() == 6)
+        .and_then(|value| u32::from_str_radix(value, 16).ok())
+        .unwrap_or(dark::text::INTERACTIVE);
     el().size(size, size)
         .center()
         .radius(radii::MEDIUM)
-        .fill(color(dark::accent::OCEAN).alpha(0.18))
+        .fill(theme::color(accent).alpha(0.16))
+        .border(borders::HAIRLINE, theme::color(accent).alpha(0.26))
         .child(mark)
 }
 
-fn project_card(s: &AppState, project: &CoreProjectRecord, count: usize) -> El {
+fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActivity) -> El {
     let repo = s.home.repository(project);
     let id = project.id.clone();
     let mut details = Vec::new();
     if let Some(repo) = repo {
-        if let Some(branch) = &repo.branch {
-            details.push(branch.clone());
-        }
         if let Some(stat) = &repo.changes {
             details.push(if stat.files == 0 {
                 "Clean".into()
@@ -360,47 +388,105 @@ fn project_card(s: &AppState, project: &CoreProjectRecord, count: usize) -> El {
         if count > 0 {
             details.push(format!("{count} worktrees"));
         }
-        if details.is_empty() {
+        if details.is_empty() && repo.branch.is_none() {
             details.push("Git unavailable".into());
         }
     } else if s.fixture {
-        let count = s
-            .sessions
-            .iter()
-            .filter(|session| {
-                session.project_id.as_deref() == Some(id.as_str()) && session.worktree.is_some()
-            })
-            .count();
-        if count > 0 {
-            details.push(format!("{count} worktrees"));
+        if activity.worktrees > 0 {
+            details.push(format!("{} worktrees", activity.worktrees));
         }
     } else {
         details.push("Loading repository…".into());
     }
+    let mut session_summary = row().gap(spacing::MEDIUM).flex_wrap();
+    if activity.needs_you > 0 {
+        session_summary = session_summary.child(project_signal(
+            match activity.needs_you {
+                1 => "1 needs attention".into(),
+                count => format!("{count} need attention"),
+            },
+            dark::status::WAITING,
+        ));
+    }
+    if activity.working > 0 {
+        session_summary = session_summary.child(project_signal(
+            format!("{} working", activity.working),
+            dark::status::WORKING,
+        ));
+    }
+    if activity.needs_you == 0 && activity.working == 0 {
+        session_summary = session_summary.child(caption(match activity.sessions {
+            0 => "No sessions".into(),
+            1 => "1 session".into(),
+            count => format!("{count} sessions"),
+        }));
+    }
+    let branch = repo.and_then(|repository| repository.branch.as_deref());
     button_content(format!("home-project-{id}"), &project.name)
-        .w(290.0)
-        .max_w(290.0)
+        .w(340.0)
+        .max_w(420.0)
         .min_w(0.0)
         .grow(1.0)
-        .padding(spacing::MEDIUM)
-        .gap(spacing::MEDIUM)
+        .padding(spacing::LARGE)
+        .gap(spacing::LARGE)
         .radius(radii::LARGE)
+        .fill(color(dark::surfaces::PANEL))
         .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
-        .child(project_mark(s, project, 34.0))
         .child(
             col()
                 .min_w(0.0)
                 .grow(1.0)
-                .gap(4.0)
-                .child(text(&project.name).w_full().truncate())
-                .child(caption(details.join(" · ")).w_full().wrap())
-                .child(caption(format!(
-                    "{count} {}",
-                    if count == 1 { "session" } else { "sessions" }
-                ))),
+                .gap(spacing::SMALL)
+                .child(
+                    row()
+                        .w_full()
+                        .center_y()
+                        .gap(spacing::MEDIUM)
+                        .child(project_mark(s, project, 38.0))
+                        .child(
+                            text(&project.name)
+                                .font(rune::TextStyle {
+                                    weight: 700.0,
+                                    ..theme::BODY
+                                })
+                                .min_w(0.0)
+                                .grow(1.0)
+                                .truncate(),
+                        )
+                        .child(icon(s, "chevron-right", 13.0)),
+                )
+                .children(branch.map(|branch| {
+                    row()
+                        .center_y()
+                        .gap(spacing::X_SMALL)
+                        .min_w(0.0)
+                        .child(icon(s, "git", 12.0))
+                        .child(
+                            caption(branch)
+                                .font(theme::MONO_CAPTION)
+                                .min_w(0.0)
+                                .truncate_middle(),
+                        )
+                }))
+                .children(
+                    (!details.is_empty()).then(|| caption(details.join(" · ")).w_full().wrap()),
+                )
+                .child(
+                    el().w_full()
+                        .h(borders::HAIRLINE)
+                        .fill(color(dark::stroke::SUBTLE)),
+                )
+                .child(session_summary),
         )
-        .child(icon(s, "chevron-right", 13.0))
         .on_press(move |s: &mut AppState| s.navigate(Destination::Project(id.clone())))
+}
+
+fn project_signal(label: String, rgb: u32) -> El {
+    row()
+        .center_y()
+        .gap(spacing::X_SMALL)
+        .child(el().size(6.0, 6.0).radius(3.0).fill(color(rgb)))
+        .child(caption(label))
 }
 
 fn import_project(s: &mut AppState) {
@@ -423,26 +509,77 @@ pub(super) fn view(s: &AppState) -> El {
     };
     let name = std::env::var("USER").ok().filter(|name| !name.is_empty());
     let greeting = name.map_or_else(|| greeting.into(), |name| format!("{greeting}, {name}"));
-    let projects = projects_by_activity(&s.projects, &s.sessions);
+    let projects = projects_by_activity(&s.projects, &s.sessions, &s.ci_needs_you);
+    let add_project = button_content("projects-import", "Add Project")
+        .px(spacing::MEDIUM)
+        .h(32.0)
+        .fill(color(dark::accent::OCEAN))
+        .hover_fill(theme::color(0xc03c10))
+        .focus_border(color(dark::text::PRIMARY))
+        .disabled(!s.ready || s.fixture || s.busy)
+        .child(icon(s, "plus", 14.0).pixels_tint(rune::Color::BLACK))
+        .child(
+            text("Add Project")
+                .font(theme::LABEL)
+                .color(rune::Color::BLACK),
+        )
+        .on_press_tx(|s: &mut AppState, tx| {
+            s.home.import_path = Some(TextEdit::new(""));
+            tx.focus("home-import-path", true);
+        });
+    let empty = s.ready && projects.is_empty();
+    let mut header = row().w_full().center_y().justify_between().child(
+        row()
+            .center_y()
+            .gap(spacing::SMALL)
+            .child(heading("Projects", 19.0))
+            .children((!empty && s.ready).then(|| {
+                caption(projects.len().to_string())
+                    .px(spacing::X_SMALL)
+                    .py(2.0)
+                    .radius(radii::SMALL)
+                    .fill(color(dark::surfaces::ELEVATED))
+            })),
+    );
+    if !empty {
+        header = header.child(add_project.clone());
+    }
     let mut recent = col()
         .key("home-recent-projects")
         .w_full()
         .gap(spacing::MEDIUM)
-        .child(
+        .child(header);
+    if empty {
+        recent = recent.child(
             row()
+                .key("home-project-empty")
                 .w_full()
+                .min_h(176.0)
                 .center_y()
-                .justify_between()
-                .child(heading("Projects", 19.0))
+                .gap(spacing::X_LARGE)
+                .padding(32.0)
+                .radius(radii::LARGE)
+                .fill(color(dark::surfaces::PANEL))
+                .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
                 .child(
-                    icon_button(s, "projects-import", "Add Project", "plus")
-                        .disabled(!s.ready || s.fixture || s.busy)
-                        .on_press_tx(|s: &mut AppState, tx| {
-                            s.home.import_path = Some(TextEdit::new(""));
-                            tx.focus("home-import-path", true);
-                        }),
+                    col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .gap(spacing::MEDIUM)
+                        .child(heading("Bring your projects aboard", 24.0))
+                        .child(caption("Add a local repository to see its branches, changes, and sessions together.").wrap())
+                        .child(row().child(add_project)),
+                )
+                .child(
+                    el().size(104.0, 88.0)
+                        .center()
+                        .radius(radii::LARGE)
+                        .fill(color(dark::accent::OCEAN).alpha(0.09))
+                        .border(borders::HAIRLINE, color(dark::accent::OCEAN).alpha(0.28))
+                        .child(icon(s, "folder", 40.0).pixels_tint(color(dark::accent::OCEAN))),
                 ),
         );
+    }
     if let Some(edit) = &s.home.import_path {
         recent = recent.child(
             row()
@@ -487,16 +624,7 @@ pub(super) fn view(s: &AppState) -> El {
     }
     if !s.ready {
         recent = recent.child(caption("Waiting for session storage…").role("status"));
-    } else if projects.is_empty() {
-        recent = recent.child(
-            panel()
-                .w_full()
-                .child(heading("No projects yet", 16.0))
-                .child(
-                    caption("Add a project folder to see its sessions and activity here.").wrap(),
-                ),
-        );
-    } else {
+    } else if !empty {
         recent = recent.child(projects.into_iter().fold(
             row().w_full().flex_wrap().gap(spacing::MEDIUM),
             |cards, (project, count)| cards.child(project_card(s, project, count)),
@@ -505,8 +633,10 @@ pub(super) fn view(s: &AppState) -> El {
     let mut body = col()
         .w_full()
         .max_w(1320.0)
-        .padding(32.0)
-        .gap(28.0)
+        .px(40.0)
+        .pt(30.0)
+        .pb(40.0)
+        .gap(36.0)
         .child(
             col()
                 .key("home-greeting")
@@ -516,7 +646,15 @@ pub(super) fn view(s: &AppState) -> El {
                 } else {
                     &clock.date
                 }))
-                .child(heading(&greeting, 36.0)),
+                .child(
+                    text(&greeting)
+                        .font(
+                            rune::TextStyle::new(40.0, 750.0)
+                                .tracking(-1.0)
+                                .family(theme::BODY.family),
+                        )
+                        .wrap(),
+                ),
         )
         .child(recent);
     if !s.projects.is_empty() {
@@ -531,6 +669,15 @@ pub(super) fn view(s: &AppState) -> El {
         .h_full()
         .items_center()
         .scroll(rune::ScrollSpec::default())
+        .fill(color(dark::surfaces::CANVAS))
+        .child(
+            el().pin(Some(0.0), Some(0.0), Some(0.0), None)
+                .h(460.0)
+                .gradient(
+                    color(dark::accent::OCEAN).alpha(0.17),
+                    rune::Color::TRANSPARENT,
+                ),
+        )
         .child(body)
 }
 

@@ -1,7 +1,9 @@
 use super::*;
 use flotilla_core::git::{Git, GitCommit, GitCommitDetail, GitFileChangeKind};
 use std::{
+    cell::Cell,
     collections::{HashMap, HashSet},
+    rc::Rc,
     sync::mpsc::{self, Receiver, TryRecvError},
     thread,
 };
@@ -44,6 +46,7 @@ pub(crate) struct LogState {
     commits: Option<Result<Vec<GitCommit>, String>>,
     has_more: bool,
     loading_more: bool,
+    reached_end: Rc<Cell<bool>>,
     read: Option<Receiver<(u64, Target, Option<String>, LogSnapshot)>>,
     selected_sha: Option<String>,
     detail: Option<Result<GitCommitDetail, String>>,
@@ -63,6 +66,7 @@ impl Default for LogState {
             commits: None,
             has_more: false,
             loading_more: false,
+            reached_end: Rc::new(Cell::new(false)),
             read: None,
             selected_sha: None,
             detail: None,
@@ -84,6 +88,7 @@ impl LogState {
             self.commits = None;
             self.has_more = false;
             self.loading_more = false;
+            self.reached_end.set(false);
             self.read = None;
             self.selected_sha = None;
             self.detail = None;
@@ -105,6 +110,7 @@ impl LogState {
         self.read = None;
         self.detail_read = None;
         self.loading_more = false;
+        self.reached_end.set(false);
         self.branch_menu_open = false;
 
         if let Some(cached) = target.as_ref().and_then(|t| self.cache.get(&t.path)) {
@@ -235,6 +241,10 @@ pub(crate) fn reload_selected_detail(s: &mut AppState) {
 pub(crate) fn poll(s: &mut AppState) -> bool {
     let mut changed = s.log.retarget(target(s));
     let refresh_needed = changed;
+    if s.log.reached_end.replace(false) && s.log.has_more && !s.log.loading_more {
+        load_more(s);
+        changed = true;
+    }
 
     if let Some(rx) = &s.log.read {
         match rx.try_recv() {
@@ -413,13 +423,6 @@ pub(crate) fn view(s: &AppState) -> El {
             .padding(spacing::SMALL)
             .gap(2.0)
             .fill(color(dark::surfaces::ELEVATED));
-        menu = menu.child(branch_option_row(
-            s,
-            "log-branch-option-all",
-            "All branches",
-            ALL_BRANCHES,
-            selected_branch == Some(ALL_BRANCHES),
-        ));
         for branch in &log.branches {
             menu = menu.child(branch_option_row(
                 s,
@@ -437,34 +440,34 @@ pub(crate) fn view(s: &AppState) -> El {
     let body = if current {
         match &log.commits {
             Some(Ok(commits)) if !commits.is_empty() => {
-                let mut list = list.scroll(rune::ScrollSpec::default());
+                let reached_end = log.reached_end.clone();
+                let mut list =
+                    list.scroll(rune::ScrollSpec::default())
+                        .on_scroll_offset(move |position| {
+                            if position.offset[1] > 0.0
+                                && position.offset[1] >= position.max[1] - 40.0
+                            {
+                                reached_end.set(true);
+                            }
+                        });
                 for commit in commits {
                     let is_selected = log.selected_sha.as_deref() == Some(commit.sha.as_str());
                     let sha = commit.sha.clone();
                     list = list
-                        .child(commit_row(commit, is_selected).on_press(move |s: &mut AppState| {
-                            load_commit_detail(s, sha.clone());
-                        }))
+                        .child(
+                            commit_row(commit, is_selected).on_press(move |s: &mut AppState| {
+                                load_commit_detail(s, sha.clone());
+                            }),
+                        )
                         .child(rule_line());
                 }
-                if log.has_more {
+                if log.loading_more {
                     list = list.child(
                         row()
                             .w_full()
                             .center()
                             .padding(spacing::SMALL)
-                            .child(
-                                button(
-                                    "log-load-more",
-                                    if log.loading_more {
-                                        "Loading…"
-                                    } else {
-                                        "Load more"
-                                    },
-                                )
-                                .disabled(log.loading_more)
-                                .on_press(load_more),
-                            ),
+                            .child(caption("Loading…").role("status")),
                     );
                 }
                 list
@@ -490,9 +493,10 @@ pub(crate) fn view(s: &AppState) -> El {
     // Commit detail panel when a commit is selected
     if current {
         if let Some(sha) = log.selected_sha.as_deref() {
-            content = content
-                .child(rule_line())
-                .child(commit_detail_panel(s, sha, log.detail.as_ref()));
+            content =
+                content
+                    .child(rule_line())
+                    .child(commit_detail_panel(s, sha, log.detail.as_ref()));
         }
     }
 
@@ -618,8 +622,7 @@ fn commit_detail_panel(
                 body = body.child(caption(detail.commit.body.trim()).wrap_anywhere());
             }
             body = body.child(rule_line()).child(
-                caption(format!("{} changed files", detail.files.len()))
-                    .font(theme::MONO_CAPTION),
+                caption(format!("{} changed files", detail.files.len())).font(theme::MONO_CAPTION),
             );
             for file in &detail.files {
                 let (kind, ink) = match file.kind {
@@ -639,11 +642,7 @@ fn commit_detail_panel(
                         .w_full()
                         .center_y()
                         .gap(spacing::SMALL)
-                        .child(
-                            caption(kind)
-                                .font(theme::MONO_CAPTION)
-                                .color(color(ink)),
-                        )
+                        .child(caption(kind).font(theme::MONO_CAPTION).color(color(ink)))
                         .child(
                             caption(path_text)
                                 .font(theme::MONO_CAPTION)
