@@ -72,7 +72,7 @@ impl Assets {
                 )
             };
         }
-        let icons = [
+        let mut icons: HashMap<&'static str, Image> = [
             icon!("arrow-up"),
             icon!("x"),
             icon!("check"),
@@ -97,13 +97,16 @@ impl Assets {
             icon!("board"),
             icon!("command"),
             icon!("coffee"),
-            icon!("sailboat"),
             icon!("panel-left"),
             icon!("chevron-left"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
         .collect();
+        icons.insert(
+            "sailboat",
+            cache.load(include_bytes!("../../assets/sailboat.fill.png").as_slice()),
+        );
         Self { logos, icons }
     }
 }

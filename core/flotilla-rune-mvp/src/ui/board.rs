@@ -559,7 +559,7 @@ fn card_view(
     card = card.child(
         text(&session.title)
             .font(rune::TextStyle {
-                weight: 600.0,
+                weight: 500.0,
                 ..theme::BODY
             })
             .w_full()

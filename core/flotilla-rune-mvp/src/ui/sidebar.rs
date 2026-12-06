@@ -232,7 +232,7 @@ fn project_row(
                         .child(
                             text(&project.name)
                                 .font(rune::TextStyle {
-                                    weight: 700.0,
+                                    weight: 600.0,
                                     ..theme::LABEL
                                 })
                                 .w_full()
@@ -316,7 +316,7 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
         .child(
             text(&session.title)
                 .font(rune::TextStyle {
-                    weight: 725.0,
+                    weight: 600.0,
                     ..theme::LABEL
                 })
                 .w_full()

@@ -24,7 +24,7 @@ pub(super) fn trigger(s: &AppState, session: &CoreSessionRecord, agent_label: &s
     .child(
         text(session.agent.display_name())
             .font(rune::TextStyle {
-                weight: 650.0,
+                weight: 500.0,
                 ..theme::CAPTION
             })
             .max_w(132.0)

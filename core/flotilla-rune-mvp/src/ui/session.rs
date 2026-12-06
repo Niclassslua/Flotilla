@@ -80,8 +80,9 @@ pub(super) fn view(s: &AppState) -> El {
             .child(
                 text(&session.title)
                     .font(rune::TextStyle {
-                        weight: 725.0,
-                        ..theme::LABEL
+                        size: 12.0,
+                        weight: 500.0,
+                        ..theme::BODY
                     })
                     .min_w(0.0)
                     .grow(1.0)
