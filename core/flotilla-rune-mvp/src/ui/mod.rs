@@ -131,6 +131,11 @@ impl Assets {
             icon!("file"),
             icon!("hash"),
             icon!("arrow-up-down"),
+            icon!("palette"),
+            icon!("bell"),
+            icon!("cpu"),
+            icon!("users"),
+            icon!("circle-arrow-down"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
