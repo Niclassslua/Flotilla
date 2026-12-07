@@ -548,10 +548,21 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
             row()
                 .center_y()
                 .gap(spacing::SMALL)
-                .child(text("Files"))
+                .child(icon(s, "folder", 14.0).pixels_tint(color(dark::text::PRIMARY)))
+                .child(
+                    text(
+                        Path::new(root)
+                            .file_name()
+                            .map_or(root.to_owned(), |name| name.to_string_lossy().into_owned()),
+                    )
+                    .font(rune::TextStyle::new(13.0, 600.0).family(theme::BODY.family)),
+                )
                 .child(el().grow(1.0))
                 .child(
-                    button("project-files-new", "New File…")
+                    button_content("project-files-new", "New File…")
+                        .help("New File")
+                        .fill(rune::Color::TRANSPARENT)
+                        .child(icon(s, "plus", 12.0))
                         .disabled(files.editor.dirty())
                         .on_press_tx(move |s: &mut AppState, tx| {
                             open_action(
@@ -565,14 +576,18 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
                             )
                         }),
                 )
-                .child(button("project-files-refresh", "Refresh").on_press(
-                    move |s: &mut AppState| {
-                        s.project_files
-                            .get_mut(&refresh_root)
-                            .unwrap()
-                            .refresh(Path::new(&refresh_root));
-                    },
-                )),
+                .child(
+                    button_content("project-files-refresh", "Refresh")
+                        .help("Refresh files")
+                        .fill(rune::Color::TRANSPARENT)
+                        .child(icon(s, "rotate-ccw", 12.0))
+                        .on_press(move |s: &mut AppState| {
+                            s.project_files
+                                .get_mut(&refresh_root)
+                                .unwrap()
+                                .refresh(Path::new(&refresh_root));
+                        }),
+                ),
         )
         .child(
             field(
@@ -713,8 +728,25 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
         .w_full()
         .center_y()
         .gap(spacing::SMALL)
-        .child(text(path.display().to_string()).wrap())
-        .child(el().grow(1.0));
+        .child(icon(s, "file", 19.0).pixels_tint(color(file_badge_color(path))))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(1.0)
+                .child(
+                    text(
+                        path.file_name()
+                            .map_or_else(|| path.display().to_string(), |name| name.to_string_lossy().into_owned()),
+                    )
+                    .font(rune::TextStyle::new(13.0, 600.0).family(theme::MONO_CAPTION.family)),
+                )
+                .child(
+                    caption(Path::new(root).join(path).display().to_string())
+                        .font(rune::TextStyle::new(10.5, 400.0).family(theme::MONO_CAPTION.family))
+                        .color(color(dark::text::MUTED)),
+                ),
+        );
     if editor.dirty() {
         header = header.child(status("Unsaved changes")).child(
             button("project-files-discard", "Discard Changes").on_press(move |s: &mut AppState| {
