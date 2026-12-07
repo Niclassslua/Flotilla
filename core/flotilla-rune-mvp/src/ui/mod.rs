@@ -276,7 +276,12 @@ fn diff_badge(stat: Option<&GitDiffStat>) -> El {
 }
 
 pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
-    settings::apply_appearance(&s.settings.values.appearance, cx.system_dark(), s.fixture);
+    settings::apply_appearance(
+        &s.settings.values.appearance,
+        cx.system_dark(),
+        s.fixture_appearance.as_ref(),
+        s.fixture,
+    );
     let mut root = col()
         .w_full()
         .h_full()

@@ -571,15 +571,22 @@ thread_local! {
     static LIGHT: Cell<bool> = const { Cell::new(false) };
 }
 
-pub(super) fn apply_appearance(mode: &CoreAppearanceMode, system_dark: bool, fixture: bool) {
-    LIGHT.set(
-        !fixture
-            && match mode {
-                CoreAppearanceMode::System => !system_dark,
-                CoreAppearanceMode::Light => true,
-                CoreAppearanceMode::Dark => false,
-            },
-    );
+pub(super) fn apply_appearance(
+    mode: &CoreAppearanceMode,
+    system_dark: bool,
+    fixture_override: Option<&CoreAppearanceMode>,
+    fixture: bool,
+) {
+    let effective = if fixture {
+        fixture_override.unwrap_or(&CoreAppearanceMode::Dark)
+    } else {
+        mode
+    };
+    LIGHT.set(match effective {
+        CoreAppearanceMode::System => !system_dark,
+        CoreAppearanceMode::Light => true,
+        CoreAppearanceMode::Dark => false,
+    });
 }
 
 pub(super) fn color(rgb: u32) -> rune::Color {

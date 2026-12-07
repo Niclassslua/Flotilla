@@ -55,6 +55,7 @@ struct AppState {
     handoff: Option<String>,
     session_actions: Option<String>,
     fixture: bool,
+    fixture_appearance: Option<flotilla_core::settings::CoreAppearanceMode>,
     live: HashSet<String>,
     terminals: HashMap<String, Terminal>,
     terminal_errors: HashMap<String, String>,
@@ -147,6 +148,7 @@ impl AppState {
             window_active: true,
             service,
             fixture: false,
+            fixture_appearance: None,
             live: HashSet::new(),
             terminals: HashMap::new(),
             terminal_errors: HashMap::new(),
@@ -1891,6 +1893,24 @@ fn on_ime(s: &mut AppState, ime: &Ime, tx: &mut Tx) -> bool {
 
 fn main() {
     let mut args: Vec<_> = std::env::args().skip(1).collect();
+    let fixture_appearance = if let Some(position) = args.iter().position(|arg| arg == "--appearance") {
+        if position + 1 == args.len() {
+            eprintln!("--appearance requires light or dark");
+            std::process::exit(2);
+        }
+        let value = args.remove(position + 1);
+        args.remove(position);
+        match value.as_str() {
+            "light" => Some(flotilla_core::settings::CoreAppearanceMode::Light),
+            "dark" => Some(flotilla_core::settings::CoreAppearanceMode::Dark),
+            _ => {
+                eprintln!("Unknown --appearance: {value} (expected light or dark)");
+                std::process::exit(2);
+            }
+        }
+    } else {
+        None
+    };
     let fixture = if let Some(position) = args.iter().position(|arg| arg == "--fixture") {
         if position + 1 == args.len() {
             eprintln!("--fixture requires a fleet name");
@@ -1947,6 +1967,7 @@ fn main() {
         Some((fleet, ci)) => {
             let mut state = AppState::with_service(SessionService::fixture(fleet));
             state.fixture = true;
+            state.fixture_appearance = fixture_appearance.clone();
             state.checks.fixture = ci;
             state
         }

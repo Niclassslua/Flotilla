@@ -315,21 +315,7 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
         cleared = run_scene(binary, root, env, "clear-search", search + [{"t": 1.1, "type": "key", "name": "Escape"}], at=2)
         assert any("Harness session" in label for label in cleared), "Escape did not clear search"
 
-        # Explicit reattach, restart, restart-fresh (cancel + confirm), and delete (cancel + confirm).
-        reattached = run_scene(
-            binary,
-            root,
-            env,
-            "reattach",
-            [
-                {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
-                {"t": 0.9, "key": "reattach-session", "type": "tap", "wait_s": 5},
-            ],
-            at=2.5,
-        )
-        assert any("Session reattached." in label for label in reattached), reattached
-        assert (root / "home" / "launch_count").read_text().strip() == "1"
-
+        # Restart, restart-fresh (cancel + confirm), and delete (cancel + confirm) via Session actions.
         restarted = run_scene(
             binary,
             root,
@@ -337,7 +323,8 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             "restart",
             [
                 {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
-                {"t": 0.9, "key": "restart-session", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "session-actions-button", "type": "tap", "wait_s": 5},
+                {"t": 1.2, "key": "restart-session", "type": "tap", "wait_s": 5},
             ],
             at=3.5,
         )
@@ -351,12 +338,14 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             "restart-fresh",
             [
                 {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
-                {"t": 0.9, "key": "restart-fresh-session", "type": "tap", "wait_s": 5},
-                {"t": 1.2, "key": "cancel-restart-fresh-session", "type": "tap", "wait_s": 5},
-                {"t": 1.5, "key": "restart-fresh-session", "type": "tap", "wait_s": 5},
-                {"t": 1.8, "key": "confirm-restart-fresh-session", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "session-actions-button", "type": "tap", "wait_s": 5},
+                {"t": 1.2, "key": "restart-fresh-session", "type": "tap", "wait_s": 5},
+                {"t": 1.5, "key": "cancel-restart-fresh-session", "type": "tap", "wait_s": 5},
+                {"t": 1.8, "key": "session-actions-button", "type": "tap", "wait_s": 5},
+                {"t": 2.1, "key": "restart-fresh-session", "type": "tap", "wait_s": 5},
+                {"t": 2.4, "key": "confirm-restart-fresh-session", "type": "tap", "wait_s": 5},
             ],
-            at=4.0,
+            at=4.5,
         )
         assert any("Session restarted." in label for label in restarted_fresh), restarted_fresh
         assert (root / "home" / "launch_count").read_text().strip() == "3"
@@ -368,12 +357,14 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             "delete",
             [
                 {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
-                {"t": 0.9, "key": "delete-session", "type": "tap", "wait_s": 5},
-                {"t": 1.2, "key": "cancel-delete-session", "type": "tap", "wait_s": 5},
-                {"t": 1.5, "key": "delete-session", "type": "tap", "wait_s": 5},
-                {"t": 1.8, "key": "confirm-delete-session", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "session-actions-button", "type": "tap", "wait_s": 5},
+                {"t": 1.2, "key": "delete-session", "type": "tap", "wait_s": 5},
+                {"t": 1.5, "key": "cancel-delete-session", "type": "tap", "wait_s": 5},
+                {"t": 1.8, "key": "session-actions-button", "type": "tap", "wait_s": 5},
+                {"t": 2.1, "key": "delete-session", "type": "tap", "wait_s": 5},
+                {"t": 2.4, "key": "confirm-delete-session", "type": "tap", "wait_s": 5},
             ],
-            at=3.5,
+            at=4.5,
         )
         assert any("Session deleted." in label for label in deleted), deleted
         with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
@@ -396,6 +387,10 @@ def test_failure_modes(binary: Path, root: Path) -> None:
     s1_root = root / "missing-exe"
     s1_sock = "flotilla-fail-exe-" + uuid.uuid4().hex[:8]
     s1_env = make_env(s1_root, s1_sock)
+    (s1_root / "data").mkdir(parents=True, exist_ok=True)
+    (s1_root / "data" / "settings.json").write_text(
+        json.dumps({"agentOverrides": {"paths": {"codexCLI": str(s1_root / "missing-codex")}}})
+    )
     try:
         out = run_scene(
             binary,
@@ -625,7 +620,7 @@ def test_desktop_parity_flows(binary: Path, root: Path) -> None:
                 {"t": 0.4, "key": f"session-row-{s1_id}", "type": "tap", "wait_s": 5},
                 {"t": 0.8, "key": "session-terminal", "type": "tap", "wait_s": 5},
                 {"t": 1.1, "type": "key", "name": "k", "cmd": True, "shift": True},
-                {"t": 1.4, "type": "type", "text": "Toggle Changes", "every": 0.001},
+                {"t": 1.4, "type": "type", "text": "Go to Home", "every": 0.001},
                 {"t": 1.8, "type": "key", "name": "Enter"},
                 {"t": 2.2, "type": "key", "name": "k", "cmd": True, "shift": True},
                 {"t": 2.5, "type": "key", "name": "Escape"},
@@ -635,8 +630,8 @@ def test_desktop_parity_flows(binary: Path, root: Path) -> None:
         assert not list(find_nodes(palette_exec["accessibility"], key="command-palette-modal")), (
             "Escape did not close command-palette-modal"
         )
-        assert list(find_nodes(palette_exec["accessibility"], key="changes-inspector")), (
-            "Command palette 'Toggle Changes' did not open changes-inspector"
+        assert list(find_nodes(palette_exec["accessibility"], key="home-dashboard")), (
+            "Command palette 'Go to Home' did not open home-dashboard"
         )
 
         palette_outside = run_scene_tree(

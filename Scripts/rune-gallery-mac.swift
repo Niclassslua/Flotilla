@@ -24,7 +24,11 @@ func capture() async throws {
     }
     let configuration = NSWorkspace.OpenConfiguration()
     configuration.createsNewApplicationInstance = true
-    configuration.environment = ["FLOTILLA_DEMO_DATA": args[2], "FLOTILLA_SUPPORT_DIR": args[3]]
+    var environment = ["FLOTILLA_DEMO_DATA": args[2], "FLOTILLA_SUPPORT_DIR": args[3]]
+    if let appearance = ProcessInfo.processInfo.environment["FLOTILLA_FIXTURE_APPEARANCE"] {
+        environment["FLOTILLA_FIXTURE_APPEARANCE"] = appearance
+    }
+    configuration.environment = environment
     let application = try await NSWorkspace.shared.openApplication(
         at: URL(fileURLWithPath: args[1]),
         configuration: configuration

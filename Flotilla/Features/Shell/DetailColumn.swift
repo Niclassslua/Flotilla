@@ -321,6 +321,7 @@ struct DetailColumn: View {
             }
         } else {
             terminalUnavailableState(for: session)
+                .accessibilityIdentifier("TerminalView-\(session.title)")
                 .overlay {
                     agentExitOverlay(for: session)
                         .flotillaAnimation(.normal, value: store.agentExit(for: session.id))
