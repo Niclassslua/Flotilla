@@ -129,6 +129,7 @@ impl Assets {
             icon!("file-search"),
             icon!("git-commit-horizontal"),
             icon!("file"),
+            icon!("hash"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
@@ -195,6 +196,49 @@ fn button_content(key: impl Into<String>, label: &str) -> El {
         .fill(color(dark::surfaces::ELEVATED))
         .hover_fill(color(dark::stroke::SUBTLE))
         .focus_border(color(dark::accent::OCEAN))
+}
+
+/// Track for a row of `segment`s, like a Mac segmented picker.
+fn segmented() -> El {
+    row()
+        .center_y()
+        .gap(2.0)
+        .padding(2.0)
+        .radius(radii::SMALL + 2.0)
+        .fill(color(dark::surfaces::ELEVATED))
+}
+
+fn segment(key: impl Into<String>, label: &str, selected: bool) -> El {
+    button_content(key, label)
+        .checked(selected)
+        .grow(1.0)
+        .center()
+        .py(3.0)
+        .fill(if selected {
+            color(dark::stroke::MEDIUM)
+        } else {
+            rune::Color::TRANSPARENT
+        })
+        .child(caption(label).color(color(if selected {
+            dark::text::PRIMARY
+        } else {
+            dark::text::SECONDARY
+        })))
+}
+
+/// Centered icon, title and message, like `ContentUnavailableView`.
+fn unavailable(s: &AppState, glyph: &str, title: &str, message: &str) -> El {
+    col()
+        .label(title)
+        .w_full()
+        .grow(1.0)
+        .min_h(0.0)
+        .center()
+        .padding(spacing::LARGE)
+        .gap(spacing::SMALL)
+        .child(icon(s, glyph, 28.0).pixels_tint(color(dark::text::MUTED)))
+        .child(text(title).font(rune::TextStyle::new(15.0, 600.0).family(theme::BODY.family)))
+        .child(caption(message).max_w(300.0).wrap())
 }
 
 fn icon_button(s: &AppState, key: &str, label: &str, name: &str) -> El {

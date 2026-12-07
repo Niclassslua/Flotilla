@@ -179,28 +179,20 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
     };
     let refresh_id = project.to_owned();
     let search_id = project.to_owned();
-    let mut filters = row().gap(spacing::X_SMALL).center_y();
+    let mut filters = segmented().key("project-issues-filter").w_full();
     for (filter, key, label) in [
         (Filter::All, "project-issues-all", "All"),
-        (
-            Filter::Unassigned,
-            "project-issues-unassigned",
-            "Unassigned",
-        ),
+        (Filter::Unassigned, "project-issues-unassigned", "No Session"),
         (
             Filter::WithSessions,
             "project-issues-with-sessions",
-            "With Sessions",
+            "Has Session",
         ),
     ] {
         let id = project.to_owned();
-        filters = filters.child(
-            button(key, label)
-                .checked(issues.filter == filter)
-                .on_press(move |s: &mut AppState| {
-                    s.project_issues.get_mut(&id).unwrap().filter = filter
-                }),
-        );
+        filters = filters.child(segment(key, label, issues.filter == filter).on_press(
+            move |s: &mut AppState| s.project_issues.get_mut(&id).unwrap().filter = filter,
+        ));
     }
     let list = col()
         .key("project-issues-list")
@@ -208,38 +200,37 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
         .min_h(0.0)
         .gap(3.0)
         .scroll(rune::ScrollSpec::default());
-    let header = row()
+    let controls = col()
         .w_full()
-        .px(spacing::MEDIUM)
-        .py(spacing::SMALL)
-        .gap(spacing::MEDIUM)
-        .center_y()
-        .fill(color(dark::surfaces::PANEL))
-        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
+        .gap(spacing::SMALL)
         .child(
-            field(
-                &issues.search,
-                "project-issues-search",
-                "Search open issues",
-            )
-            .w(280.0)
-            .single_line()
-            .on_edit(move |s: &mut AppState| {
-                &mut s.project_issues.get_mut(&search_id).unwrap().search
-            }),
+            row()
+                .w_full()
+                .center_y()
+                .gap(spacing::SMALL)
+                .child(
+                    field(&issues.search, "project-issues-search", "Search open issues")
+                        .grow(1.0)
+                        .single_line()
+                        .on_edit(move |s: &mut AppState| {
+                            &mut s.project_issues.get_mut(&search_id).unwrap().search
+                        }),
+                )
+                .child(
+                    button_content("project-issues-refresh", "Refresh")
+                        .help("Refresh issues")
+                        .fill(rune::Color::TRANSPARENT)
+                        .child(icon(s, "rotate-ccw", 12.0))
+                        .disabled(issues.listing.is_some())
+                        .on_press(move |s: &mut AppState| {
+                            s.project_issues
+                                .get_mut(&refresh_id)
+                                .unwrap()
+                                .refresh(s.fixture)
+                        }),
+                ),
         )
-        .child(filters)
-        .child(el().grow(1.0))
-        .child(
-            button("project-issues-refresh", "Refresh")
-                .disabled(issues.listing.is_some())
-                .on_press(move |s: &mut AppState| {
-                    s.project_issues
-                        .get_mut(&refresh_id)
-                        .unwrap()
-                        .refresh(s.fixture)
-                }),
-        );
+        .child(filters);
     let left = col()
         .w(350.0)
         .h_full()
@@ -247,30 +238,23 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
         .gap(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
         .border_sides([0.0, borders::HAIRLINE, 0.0, 0.0], color(dark::stroke::SUBTLE))
+        .child(controls)
         .child(issue_rows(s, issues, project, list));
-    col()
+    row()
         .key("project-issues")
         .grow(1.0)
         .min_w(0.0)
         .h_full()
-        .child(header)
-        .child(
-            row()
-                .w_full()
-                .grow(1.0)
-                .min_h(0.0)
-                .child(left)
-                .child(detail(s, issues, project)),
-        )
+        .child(left)
+        .child(detail(s, issues, project))
 }
 
 fn issue_rows(s: &AppState, issues: &Issues, project: &str, mut list: El) -> El {
     let rows = match &issues.list {
         None => return list.child(status("Loading issues…")),
         Some(Err(error)) => {
-            return list
-                .child(text("Couldn’t Load Issues"))
-                .child(status(error))
+            return unavailable(s, "alert-triangle", "Couldn’t Load Issues", error)
+                .key("project-issues-error")
         }
         Some(Ok(rows)) => rows,
     };
@@ -308,7 +292,13 @@ fn issue_rows(s: &AppState, issues: &Issues, project: &str, mut list: El) -> El 
         list = list.child(item);
     }
     if empty {
-        list.child(status("No matching open issues."))
+        let unfiltered = issues.filter == Filter::All && issues.search.text.trim().is_empty();
+        let (title, message) = if unfiltered {
+            ("No Open Issues", "This repository has no open issues.")
+        } else {
+            ("No Matching Issues", "Try another search or filter.")
+        };
+        unavailable(s, "hash", title, message).key("project-issues-empty")
     } else {
         list
     }
