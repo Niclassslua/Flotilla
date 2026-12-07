@@ -374,13 +374,65 @@ fn project_tool(s: &AppState, id: &str, tool: ProjectTool) -> El {
     let Some(project) = s.projects.iter().find(|project| project.id == *id) else {
         return detail_heading("project-tool-view", "Project unavailable");
     };
-    match tool {
+    let content = match tool {
         ProjectTool::Files => project_files::view(s, &project.root_path),
         ProjectTool::Issues => project_issues::view(s, id),
         ProjectTool::Skills => project_knowledge::view(s, &project.root_path, Kind::Skills),
         ProjectTool::Rules => project_knowledge::view(s, &project.root_path, Kind::Rules),
         ProjectTool::Git => project_git::view(s, project),
-    }
+    };
+    col()
+        .grow(1.0)
+        .min_w(0.0)
+        .h_full()
+        .child(return_bar(s, project, tool))
+        .child(row().grow(1.0).min_h(0.0).w_full().child(content))
+}
+
+/// `< Overview / Project / Tool` breadcrumb above every project tool, like
+/// the Mac `SurfaceReturnBar`.
+fn return_bar(
+    s: &AppState,
+    project: &flotilla_core::store::CoreProjectRecord,
+    tool: ProjectTool,
+) -> El {
+    let id = project.id.clone();
+    let tool_title = tool.control().1;
+    let slash = || caption("/").color(color(dark::text::MUTED));
+    let medium = rune::TextStyle::new(theme::CAPTION.size, 500.0).family(theme::BODY.family);
+    row()
+        .key("project-return-bar")
+        .label(&format!("{}, {tool_title}", project.name))
+        .w_full()
+        .px(spacing::LARGE)
+        .py(spacing::SMALL)
+        .center_y()
+        .gap(spacing::SMALL)
+        .fill(color(dark::surfaces::PANEL))
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
+        .child(
+            row()
+                .key("project-return-to-overview")
+                .label("Overview")
+                .role("button")
+                .focusable(true)
+                .center_y()
+                .gap(3.0)
+                .radius(radii::SMALL)
+                .hover_fill(color(dark::stroke::SUBTLE))
+                .focus_border(color(dark::accent::OCEAN))
+                .child(icon(s, "chevron-left", 10.0))
+                .child(caption("Overview").font(medium))
+                .on_press(move |s: &mut AppState| s.navigate(Destination::Project(id.clone()))),
+        )
+        .child(slash())
+        .child(caption(&project.name).font(medium))
+        .child(slash())
+        .child(
+            caption(tool_title)
+                .font(rune::TextStyle::new(theme::CAPTION.size, 600.0).family(theme::BODY.family))
+                .color(color(dark::text::PRIMARY)),
+        )
 }
 
 pub(super) fn session_group_bar(s: &AppState) -> El {
