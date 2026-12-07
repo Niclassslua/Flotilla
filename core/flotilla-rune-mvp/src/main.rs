@@ -414,6 +414,7 @@ impl AppState {
             self.review.open = false;
             self.handoff = None;
             self.session_actions = None;
+            self.home.grid.close_gallery();
             match self.overlay_origin.take() {
                 Some(Some(key)) => tx.focus(key, true),
                 Some(None) => tx.blur(),
@@ -1171,6 +1172,9 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     }
     if ev.is_command(',') {
         s.open_settings(tx);
+        return true;
+    }
+    if ui::home::handle_widget_key(s, ev) {
         return true;
     }
     if s.palette.open {
