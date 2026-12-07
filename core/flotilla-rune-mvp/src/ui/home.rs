@@ -1,7 +1,6 @@
 use super::*;
 use flotilla_core::{
     git::{Git, GitCommit, GitDiffStat, GitWorktree},
-    store::CorePermissionPatternCount,
     present::sidebar::FleetSmartList,
     session::lifecycle::now_unix_ms,
     store::{CoreProjectIcon, CoreProjectRecord},
@@ -18,7 +17,7 @@ const HISTORY_LIMIT: i64 = 1_500;
 
 mod screenshots;
 mod widgets;
-use widgets::Widget;
+pub(crate) use widgets::{gallery as widget_gallery, handle_key as handle_widget_key};
 
 pub(super) struct Checkout {
     pub(super) tree: GitWorktree,
@@ -108,18 +107,7 @@ pub(crate) struct Home {
     worker: Option<Receiver<RepoResult>>,
     clock: Clock,
     import_path: Option<TextEdit>,
-    editing: bool,
-    adding_widget: bool,
-    widgets: Vec<Widget>,
-    grid_width: f32,
-    permissions: Vec<CorePermissionPatternCount>,
-    permissions_at: Option<Instant>,
-    shots: Vec<widgets::Shot>,
-    shots_worker: Option<Receiver<Vec<screenshots::RawShot>>>,
-    shots_at: Option<Instant>,
-    churn: Vec<(String, i64)>,
-    churn_worker: Option<Receiver<Vec<(String, i64)>>>,
-    churn_at: Option<Instant>,
+    pub(crate) grid: widgets::Grid,
 }
 
 impl Default for Home {
@@ -129,27 +117,14 @@ impl Default for Home {
             worker: None,
             clock: Clock::utc(),
             import_path: None,
-            editing: false,
-            adding_widget: false,
-            widgets: Widget::DEFAULT.to_vec(),
-            grid_width: widgets::DEFAULT_GRID_WIDTH,
-            permissions: Vec::new(),
-            permissions_at: None,
-            shots: Vec::new(),
-            shots_worker: None,
-            shots_at: None,
-            churn: Vec::new(),
-            churn_worker: None,
-            churn_at: None,
+            grid: widgets::Grid::default(),
         }
     }
 }
 
 impl Home {
     pub(crate) fn load_widgets(&mut self, support: &Path) {
-        if let Some(saved) = widgets::load(support) {
-            self.widgets = saved;
-        }
+        self.grid.load(support);
     }
 
     pub(crate) fn finish_import(&mut self) {
@@ -712,21 +687,23 @@ pub(super) fn panel() -> El {
 
 struct Activity {
     contributions: [usize; 371],
-    rhythm: [(i64, i64); 28],
+    /// Lines added/removed per day, today first, over the widget's window.
+    lines: Vec<(i64, i64)>,
     share: HashMap<&'static str, usize>,
     hours: [[usize; 24]; 7],
-    growth: [i64; 12],
+    /// Net lines per week, this week first.
+    growth: Vec<i64>,
     today_hours: [usize; 24],
 }
 
 impl Activity {
-    fn collect<'a>(clock: &Clock, commits: impl Iterator<Item = &'a GitCommit>) -> Self {
+    fn collect<'a>(clock: &Clock, commits: impl Iterator<Item = &'a GitCommit>, window: usize) -> Self {
         let mut activity = Self {
             contributions: [0; 371],
-            rhythm: [(0, 0); 28],
+            lines: vec![(0, 0); window.max(1)],
             share: HashMap::new(),
             hours: [[0; 24]; 7],
-            growth: [0; 12],
+            growth: vec![0; (window / 7).max(1)],
             today_hours: [0; 24],
         };
         let today = clock.today();
@@ -745,11 +722,11 @@ impl Activity {
             if ago <= 52 * 7 + weekday(today) {
                 activity.contributions[ago] += 1;
             }
-            if let Some((added, removed)) = activity.rhythm.get_mut(ago) {
+            if let Some((added, removed)) = activity.lines.get_mut(ago) {
                 *added += commit.stat.additions;
                 *removed += commit.stat.deletions;
             }
-            if ago < 30 {
+            if ago < window {
                 *activity.share.entry(contributor(commit)).or_default() += 1;
                 activity.hours[weekday(day)][clock.hour(stamp)] += 1;
             }
@@ -846,24 +823,3 @@ fn bars(values: impl Iterator<Item = i64> + Clone, signed: bool) -> El {
     )
 }
 
-fn session_queue(s: &AppState, list: FleetSmartList) -> El {
-    let mut sessions = list.filter(&s.sessions, &s.ci_needs_you);
-    sessions.sort_by_key(|session| {
-        session
-            .status_changed_at_unix_ms
-            .unwrap_or(session.last_active_at_unix_ms)
-    });
-    if sessions.is_empty() {
-        return caption("No sessions in this queue.");
-    }
-    sessions
-        .into_iter()
-        .take(5)
-        .fold(col().w_full().gap(4.0), |rows, session| {
-            let id = session.id.clone();
-            rows.child(
-                button(format!("home-{}-session-{id}", list.slug()), &session.title)
-                    .on_press(move |s: &mut AppState| s.select(id.clone())),
-            )
-        })
-}

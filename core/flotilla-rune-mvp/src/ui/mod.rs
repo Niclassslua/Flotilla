@@ -114,6 +114,11 @@ impl Assets {
             icon!("activity"),
             icon!("chart-pie"),
             icon!("trending-up"),
+            icon!("minus"),
+            icon!("sliders-horizontal"),
+            icon!("move-diagonal-2"),
+            icon!("folder-search"),
+            icon!("layout-grid"),
             icon!("pencil"),
             icon!("globe"),
             icon!("app-window"),
@@ -327,6 +332,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         || s.review.open
         || s.handoff.is_some()
         || s.session_actions.is_some()
+        || s.home.grid.gallery_open()
     {
         let modal = if s.settings.open {
             settings::view(s)
@@ -336,6 +342,8 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             handoff::view(s)
         } else if s.session_actions.is_some() {
             session::actions(s)
+        } else if s.home.grid.gallery_open() {
+            home::widget_gallery(s)
         } else if s.creating {
             create::view(s)
         } else if s.palette.open {
@@ -349,7 +357,8 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 || s.settings.open
                 || s.review.open
                 || s.handoff.is_some()
-                || s.session_actions.is_some(),
+                || s.session_actions.is_some()
+                || s.home.grid.gallery_open(),
             AppState::dismiss_overlay,
         );
         root = root.child(
