@@ -330,7 +330,6 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         || s.palette.open
         || s.settings.open
         || s.review.open
-        || s.handoff.is_some()
         || s.session_actions.is_some()
         || s.home.grid.gallery_open()
     {
@@ -338,8 +337,6 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             settings::view(s)
         } else if s.review.open {
             review::view(s)
-        } else if s.handoff.is_some() {
-            handoff::view(s)
         } else if s.session_actions.is_some() {
             session::actions(s)
         } else if s.home.grid.gallery_open() {
@@ -356,7 +353,6 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 || s.palette.open
                 || s.settings.open
                 || s.review.open
-                || s.handoff.is_some()
                 || s.session_actions.is_some()
                 || s.home.grid.gallery_open(),
             AppState::dismiss_overlay,
@@ -369,6 +365,13 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .center()
                 .on_press(|_: &mut AppState| {})
                 .child(modal),
+        );
+    } else if s.handoff.is_some() {
+        // Mac anchors the handoff menu to the agent chip instead of a centered sheet.
+        root = root.child(
+            handoff::view(s)
+                .anchored("session-handoff", rune::Side::Bottom, rune::Align::Start, 6.0)
+                .modal_tx(true, AppState::dismiss_overlay),
         );
     }
     root

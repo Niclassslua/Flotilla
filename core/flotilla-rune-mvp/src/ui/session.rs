@@ -99,8 +99,7 @@ pub(super) fn view(s: &AppState) -> El {
             .fill(rune::Color::TRANSPARENT)
             .px(spacing::X_SMALL)
             .py(2.0)
-            .min_w(0.0)
-            .grow(1.0)
+            .shrink()
             .hover_fill(color(dark::surfaces::ELEVATED))
             .help(format!("Rename {}", session.title))
             .child(
@@ -110,8 +109,6 @@ pub(super) fn view(s: &AppState) -> El {
                         weight: 500.0,
                         ..theme::BODY
                     })
-                    .min_w(0.0)
-                    .grow(1.0)
                     .truncate(),
             )
             .on_press_tx(move |s: &mut AppState, tx| {
@@ -144,11 +141,16 @@ pub(super) fn view(s: &AppState) -> El {
                 .gap(spacing::X_SMALL)
                 .min_w(0.0)
                 .grow(1.0)
+                // Mac lockup priority: the title keeps its natural width and the project
+                // name only gets what is left, down to a single letter.
                 .child(
                     caption(project_name)
                         .color(color(dark::text::MUTED))
-                        .max_w(if s.focus_bar_compact { 74.0 } else { 132.0 })
-                        .truncate(),
+                        .truncate()
+                        .w(0.0)
+                        .grow(1.0)
+                        .min_w(12.0)
+                        .max_w(rune::text::measure(project_name, &[], theme::CAPTION, None).0.min(132.0)),
                 )
                 .child(caption("/").color(color(dark::text::MUTED).alpha(0.6)))
                 .child(title_control),

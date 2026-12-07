@@ -350,6 +350,8 @@ pub(crate) struct Grid {
     width: f32,
     /// Codebase growth's inline project pick; transient, like Mac's `@State`.
     growth_focus: Option<String>,
+    /// The chart mark under the pointer, by widget id; transient, like Mac's `@State`.
+    chart_hover: Option<(String, usize)>,
     feeds: HashMap<String, Feed>,
 }
 
@@ -367,6 +369,7 @@ impl Default for Grid {
             resize: None,
             width: DEFAULT_GRID_WIDTH,
             growth_focus: None,
+            chart_hover: None,
             feeds: HashMap::new(),
         }
     }
@@ -690,30 +693,44 @@ fn all_clear(s: &AppState, message: &str) -> El {
         .child(label(message, 13.0, 400.0, secondary()))
 }
 
-/// Mac `HomeWidgetSkeleton`: a title bar over a size-dependent stack of rows.
-/// ponytail: drawn at the pulse's resting opacity; the 1.5 s pulse and sweep need a
-/// frame-driven timer, add one if the static placeholder reads as stuck.
-fn skeleton(size: Size) -> El {
+/// Mac `HomeWidgetSkeleton`: a title bar over a size-dependent stack of rows, pulsed and
+/// swept like `HomeSkeletonPulse`. Every block starts at the leading edge, so each one
+/// clips its own copy of the sweep band and the copies line up into one sweep.
+/// ponytail: Rune holds a slide at its midpoint under reduced motion instead of hiding it.
+fn skeleton(size: Size, width: f32) -> El {
     const RATIOS: [f32; 6] = [0.74, 0.52, 0.86, 0.45, 0.67, 0.58];
+    const PERIOD: f64 = 1.5;
     let (title, rows, height) = match size {
-        Size::Small => (72.0, 2, 10.0),
+        Size::Small => (72.0_f32, 2, 10.0),
         Size::Medium | Size::Wide => (120.0, 3, 14.0),
         Size::Large => (160.0, 6, 14.0),
     };
-    let block = primary().alpha(0.16);
-    let mut stack = col()
-        .w_full()
-        .grow(1.0)
-        .gap(spacing::SMALL)
-        .label("Loading")
-        .child(el().w(title).h(12.0).radius(3.0).fill(block));
+    let width = width.max(1.0);
+    let band = (width * 0.45).max(80.0);
+    let sweep = [
+        (0.0, rune::Color::TRANSPARENT),
+        (0.5, primary().alpha(0.3)),
+        (1.0, rune::Color::TRANSPARENT),
+    ];
+    let block = |w: f32, h: f32| {
+        el().w(w)
+            .h(h)
+            .clip_rounded(3.0)
+            .child(el().absolute(0.0, 0.0).w(w).h(h).fill(primary()).looping(rune::LoopSpec::opacity(PERIOD, 0.0, 0.10, 0.24)))
+            .child(
+                el().absolute(0.0, 0.0)
+                    .w(band)
+                    .h(h)
+                    .linear_gradient(std::f32::consts::FRAC_PI_2, sweep)
+                    .looping(
+                        rune::LoopSpec::slide(PERIOD, [-1.0, 0.0], [(width + band) / band, 0.0])
+                            .easing(rune::Easing::LINEAR),
+                    ),
+            )
+    };
+    let mut stack = col().w_full().grow(1.0).gap(spacing::SMALL).label("Loading").child(block(title.min(width), 12.0));
     for ratio in RATIOS.into_iter().take(rows) {
-        stack = stack.child(
-            row()
-                .w_full()
-                .child(el().grow(ratio).h(height).radius(3.0).fill(block))
-                .child(el().grow(1.0 - ratio)),
-        );
+        stack = stack.child(block(width * ratio, height));
     }
     stack
 }
@@ -1535,10 +1552,10 @@ fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], 
     match kind {
         Kind::NeedsYou => return charts::needs_you(s, queue(s, FleetSmartList::NeedsYou, scope), size),
         Kind::Review => return charts::review(s, queue(s, FleetSmartList::Ready, scope), size),
-        Kind::LooseEnds => return loose_ends(s, &projects, size),
-        Kind::Screenshots => return screenshots(s, entry, scope, size),
-        Kind::HotFiles => return hot_files(s, entry, scope, size),
-        Kind::Permissions => return permissions(s, entry, scope, size),
+        Kind::LooseEnds => return loose_ends(s, &projects, size, area),
+        Kind::Screenshots => return screenshots(s, entry, scope, size, area),
+        Kind::HotFiles => return hot_files(s, entry, scope, size, area),
+        Kind::Permissions => return permissions(s, entry, scope, size, area),
         _ => {}
     }
     let window = entry.window(kind) as usize;
@@ -1551,14 +1568,14 @@ fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], 
     let activity = Activity::collect(&s.home.clock, commits, window);
     let total: usize = activity.contributions.iter().sum();
     if pending && total == 0 {
-        return skeleton(size);
+        return skeleton(size, area[0]);
     }
     match kind {
         Kind::Streak => streak(s, &activity),
         Kind::Today => today(s, &activity, scope, size),
         Kind::Contributions => charts::contributions(s, &activity, size, area),
-        Kind::Rhythm => charts::rhythm(s, &activity, area),
-        Kind::Share => charts::share(s, &activity, size, area),
+        Kind::Rhythm => charts::rhythm(s, entry, &activity, area),
+        Kind::Share => charts::share(s, entry, &activity, size, area),
         Kind::Hours => charts::hours(s, &activity, area),
         Kind::Growth => charts::growth(s, entry, scope, area),
         _ => el(),
@@ -1680,7 +1697,7 @@ fn today(s: &AppState, activity: &Activity, scope: &Scope, size: Size) -> El {
 
 // MARK: - Loose ends (small, medium)
 
-fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size) -> El {
+fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size, area: [f32; 2]) -> El {
     let rows: Vec<_> = projects
         .iter()
         .filter_map(|project| {
@@ -1692,7 +1709,7 @@ fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size) -> El {
         })
         .collect();
     if rows.is_empty() && !s.fixture && !projects.is_empty() {
-        return skeleton(size);
+        return skeleton(size, area[0]);
     }
     let dirty: Vec<_> = rows.iter().filter(|row| row.1 > 0 || row.2 > 0).collect();
     if dirty.is_empty() {
@@ -1771,10 +1788,10 @@ fn feed<'a>(s: &'a AppState, key: &str) -> Option<&'a FeedData> {
 
 // MARK: - Hot files (medium, large)
 
-fn hot_files(s: &AppState, entry: &Entry, scope: &Scope, size: Size) -> El {
+fn hot_files(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
     let files = match feed(s, &churn_key(scope, entry.window(Kind::HotFiles))) {
         Some(FeedData::Churn(files)) => files.as_slice(),
-        _ if !s.fixture => return skeleton(size),
+        _ if !s.fixture => return skeleton(size, area[0]),
         _ => &[],
     };
     if files.is_empty() {
@@ -1828,10 +1845,10 @@ fn permission_glyph(tool: &str) -> &'static str {
     }
 }
 
-fn permissions(s: &AppState, entry: &Entry, scope: &Scope, size: Size) -> El {
+fn permissions(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
     let items = match feed(s, &permissions_key(scope, entry.window(Kind::Permissions), entry.agent())) {
         Some(FeedData::Permissions(items)) => items.as_slice(),
-        _ if !s.fixture => return skeleton(size),
+        _ if !s.fixture => return skeleton(size, area[0]),
         _ => &[],
     };
     let mut ranked: Vec<&CorePermissionPatternCount> = items.iter().collect();
@@ -1917,10 +1934,10 @@ fn compact_age(seconds: i64) -> String {
     }
 }
 
-fn screenshots(s: &AppState, entry: &Entry, scope: &Scope, size: Size) -> El {
+fn screenshots(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
     let shots = match feed(s, &shots_key(scope, entry.agent())) {
         Some(FeedData::Shots(shots)) => shots.as_slice(),
-        _ if !s.fixture => return skeleton(size),
+        _ if !s.fixture => return skeleton(size, area[0]),
         _ => &[],
     };
     if shots.is_empty() {
