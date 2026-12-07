@@ -7,11 +7,12 @@ use flotilla_core::{
     store::CoreSessionRecord,
     transcript::{
         antigravity::AntigravityCodec, claude::ClaudeCodec, codex::CodexCodec,
-        cursor::CursorCodec, CanonicalEntry, NoImages,
+        cursor::CursorCodec, CanonicalEntry, DownsampledImage, ImageDownsampler,
     },
 };
 use std::{
     collections::{HashMap, HashSet},
+    io::{Cursor, Read},
     path::Path,
     sync::Arc,
     time::{Duration, SystemTime, UNIX_EPOCH},
@@ -41,48 +42,116 @@ pub(crate) fn recent(sessions: &[CoreSessionRecord], home: &str, limit: usize) -
         .iter()
         .filter(|session| session.last_active_at_unix_ms / 1000 >= cutoff)
     {
-        let Some(entries) = read(session, home) else {
-            continue;
-        };
-        for (base64, timestamp) in agent_images(&entries) {
-            if let Some(bytes) = flotilla_core::transcript::base64_decode(&base64, true) {
-                shots.push(RawShot {
-                    session_id: session.id.clone(),
-                    agent: session.agent,
-                    title: session.title.clone(),
-                    timestamp: secs(timestamp),
-                    bytes,
-                });
-            }
-        }
+        shots.extend(for_session(session, home, limit));
     }
     shots.sort_by_key(|shot| std::cmp::Reverse(shot.timestamp));
     shots.truncate(limit);
     shots
 }
 
+pub(crate) fn for_session(session: &CoreSessionRecord, home: &str, limit: usize) -> Vec<RawShot> {
+    let Some(entries) = read(session, home) else {
+        return Vec::new();
+    };
+    let mut images = agent_images(&entries);
+    images.sort_by_key(|(_, time)| std::cmp::Reverse(*time));
+    let mut seen = HashSet::new();
+    images.into_iter().filter_map(|(base64, timestamp)| {
+        if !seen.insert(base64.clone()) {
+            return None;
+        }
+        let bytes = flotilla_core::transcript::base64_decode(&base64, true)?;
+        Some(RawShot {
+            session_id: session.id.clone(),
+            agent: session.agent,
+            title: session.title.clone(),
+            timestamp: secs(timestamp),
+            bytes,
+        })
+    }).take(limit).collect()
+}
+
+pub(crate) fn read_image(path: &Path) -> Result<image::DynamicImage, String> {
+    decode_image(image_bytes(path)?)
+}
+
+pub(crate) fn image_bytes(path: &Path) -> Result<Vec<u8>, String> {
+    const MAX_BYTES: u64 = 32 * 1024 * 1024;
+    let metadata = path.metadata().map_err(|error| error.to_string())?;
+    if !metadata.is_file() || metadata.len() > MAX_BYTES {
+        return Err("Choose an image file under 32 MB.".into());
+    }
+    let file = std::fs::File::open(path).map_err(|error| error.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(MAX_BYTES + 1).read_to_end(&mut bytes).map_err(|error| error.to_string())?;
+    if bytes.len() as u64 > MAX_BYTES {
+        return Err("Choose an image file under 32 MB.".into());
+    }
+    Ok(bytes)
+}
+
+pub(crate) fn decode_image(bytes: Vec<u8>) -> Result<image::DynamicImage, String> {
+    let mut reader = image::ImageReader::new(Cursor::new(bytes))
+        .with_guessed_format()
+        .map_err(|error| error.to_string())?;
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(8192);
+    limits.max_image_height = Some(8192);
+    limits.max_alloc = Some(128 * 1024 * 1024);
+    reader.limits(limits);
+    reader.decode().map_err(|error| error.to_string())
+}
+
+pub(crate) fn png(image: &image::DynamicImage) -> Result<Vec<u8>, image::ImageError> {
+    let mut output = Cursor::new(Vec::new());
+    image.write_to(&mut output, image::ImageFormat::Png)?;
+    Ok(output.into_inner())
+}
+
+struct LocalImages;
+
+impl ImageDownsampler for LocalImages {
+    fn downsample_file(&self, path: String) -> Option<DownsampledImage> {
+        use base64::Engine;
+        let image = read_image(Path::new(&path)).ok()?;
+        let image = if image.width().max(image.height()) > 1600 {
+            image.thumbnail(1600, 1600)
+        } else {
+            image
+        };
+        Some(DownsampledImage {
+            mime_type: "image/png".into(),
+            base64: base64::engine::general_purpose::STANDARD.encode(png(&image).ok()?),
+        })
+    }
+
+    fn downsample_data(&self, _: Vec<u8>) -> Option<DownsampledImage> {
+        None
+    }
+}
+
 fn read(session: &CoreSessionRecord, home: &str) -> Option<Vec<CanonicalEntry>> {
-    let id = session.agent_session_id.clone()?;
-    let directory = session.working_directory.clone();
-    // ponytail: NoImages skips images agents reference by path (SendUserFile); inline
-    // tool-result images still pass. Add a downsampler if path images matter on Linux.
+    let path = |discover: &dyn Fn(String, String) -> Option<String>| {
+        session.native_transcript_path.clone().filter(|path| Path::new(path).is_file())
+            .or_else(|| discover(session.agent_session_id.clone()?, session.working_directory.clone()))
+    };
     match session.agent {
         AgentKind::ClaudeCode => {
-            let codec = ClaudeCodec::new(home.into(), String::new(), "default".into(), None, Arc::new(NoImages));
-            codec.read_native(codec.transcript_path(id, directory)?).ok()
+            let codec = ClaudeCodec::new(home.into(), String::new(), "default".into(), None, Arc::new(LocalImages));
+            codec.read_native(path(&|id, directory| codec.transcript_path(id, directory))?).ok()
         }
         AgentKind::CodexCli => {
-            let codec = CodexCodec::new(home.into(), String::new(), String::new(), String::new(), None, Arc::new(NoImages));
-            codec.read_native(codec.transcript_path(id, directory)?).ok()
+            let codec = CodexCodec::new(home.into(), String::new(), String::new(), String::new(), None, Arc::new(LocalImages));
+            codec.read_native(path(&|id, directory| codec.transcript_path(id, directory))?).ok()
         }
         AgentKind::CursorAgent => {
-            let codec = CursorCodec::new(home.into(), None, Arc::new(NoImages));
-            codec.read_native(codec.transcript_path(id, directory)?).ok()
+            let codec = CursorCodec::new(home.into(), None, Arc::new(LocalImages));
+            codec.read_native(path(&|id, directory| codec.transcript_path(id, directory))?).ok()
         }
         AgentKind::Antigravity => {
             let brain = Path::new(home).join(".gemini/antigravity-cli/brain");
             let codec = AntigravityCodec::new(brain.to_string_lossy().into_owned(), None);
-            codec.read_native(codec.transcript_path(id, directory)?).ok()
+            codec.read_native(path(&|id, directory| codec.transcript_path(id, directory))?).ok()
         }
         AgentKind::OpenCode => None,
     }
@@ -103,7 +172,6 @@ pub(crate) fn agent_images(entries: &[CanonicalEntry]) -> Vec<(String, SystemTim
     let mut inputs: HashMap<&str, HashMap<String, String>> = HashMap::new();
     let mut names: HashMap<&str, &str> = HashMap::new();
     let mut use_by_time: HashMap<SystemTime, &str> = HashMap::new();
-    let mut last_result: Option<(&str, SystemTime)> = None;
     let mut image_use: HashMap<usize, &str> = HashMap::new();
 
     for (index, entry) in entries.iter().enumerate() {
@@ -123,14 +191,10 @@ pub(crate) fn agent_images(entries: &[CanonicalEntry]) -> Vec<(String, SystemTim
                 use_by_time.insert(*timestamp, id);
             }
             CanonicalEntry::ToolResult { tool_use_id, timestamp, .. } => {
-                last_result = Some((tool_use_id, *timestamp));
                 use_by_time.insert(*timestamp, tool_use_id);
             }
             CanonicalEntry::Image { timestamp, .. } => {
-                let paired = last_result
-                    .filter(|(_, at)| at == timestamp)
-                    .map(|(id, _)| id)
-                    .or_else(|| use_by_time.get(timestamp).copied());
+                let paired = use_by_time.get(timestamp).copied();
                 if let Some(id) = paired {
                     image_use.insert(index, id);
                 }
@@ -366,6 +430,24 @@ mod tests {
         entries.push(image(31, None)); // the user named it
         let kept: Vec<_> = agent_images(&entries).into_iter().map(|(data, _)| data).collect();
         assert_eq!(kept, ["img11"]);
+    }
+
+    #[test]
+    fn decodes_the_file_in_a_claude_delivery() {
+        let path = std::env::temp_dir().join(format!("rune-delivery-{}.png", uuid::Uuid::new_v4()));
+        let pixels = image::RgbaImage::from_pixel(2, 1, image::Rgba([17, 83, 91, 255]));
+        pixels.save(&path).unwrap();
+        let codec = ClaudeCodec::new(String::new(), String::new(), "default".into(), None, Arc::new(LocalImages));
+        let entries = codec.read_records(vec![serde_json::json!({
+            "type": "assistant", "timestamp": "2026-01-01T00:00:00Z",
+            "message": { "content": [{ "type": "tool_use", "id": "delivery",
+                "name": "SendUserFile", "input": { "files": [path] } }] }
+        }).to_string()]);
+        std::fs::remove_file(path).unwrap();
+        let shots = agent_images(&entries);
+        assert_eq!(shots.len(), 1);
+        let bytes = flotilla_core::transcript::base64_decode(&shots[0].0, true).unwrap();
+        assert_eq!(image::load_from_memory(&bytes).unwrap().to_rgba8(), pixels);
     }
 
     #[test]

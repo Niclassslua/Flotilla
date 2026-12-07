@@ -107,6 +107,8 @@ struct AppState {
     branches: ui::inspector_branches::BranchesState,
     log: ui::inspector_log::LogState,
     home: ui::home::Home,
+    screenshots: ui::screenshots::ScreenshotPanel,
+    project_identity: Option<ui::project_identity::Draft>,
     project_overview: ui::project_overview::Overview,
     project_git: HashMap<String, ui::project_git::ProjectGitState>,
     review: ui::review::ReviewState,
@@ -196,6 +198,8 @@ impl AppState {
             branches: ui::inspector_branches::BranchesState::default(),
             log: ui::inspector_log::LogState::default(),
             home: ui::home::Home::default(),
+            screenshots: Default::default(),
+            project_identity: None,
             project_overview: ui::project_overview::Overview::default(),
             project_git: HashMap::new(),
             review: ui::review::ReviewState::default(),
@@ -414,6 +418,8 @@ impl AppState {
             self.review.open = false;
             self.handoff = None;
             self.session_actions = None;
+            self.project_identity = None;
+            self.screenshots.close_preview();
             self.home.grid.close_gallery();
             match self.overlay_origin.take() {
                 Some(Some(key)) => tx.focus(key, true),
@@ -903,7 +909,7 @@ impl AppState {
                     ui::inspector_checks::delivered(self, id, error);
                 }
                 let mut created = None;
-                let mut imported = false;
+                let mut imported = 0;
                 let mut deleted = None;
                 let mut errors = Vec::new();
                 let mut did_start = false;
@@ -917,9 +923,9 @@ impl AppState {
                             } else {
                                 self.projects.push(project);
                             }
-                            if matches!(action, Some(Action::ImportProject)) {
+                            if matches!(action, Some(Action::ImportProject | Action::ImportWorkspace)) {
                                 self.home.finish_import();
-                                imported = true;
+                                imported += 1;
                             }
                         }
                         Event::SessionStarted { session_id, tmux_session: Some(_) } => {
@@ -979,7 +985,13 @@ impl AppState {
                     self.confirmation = None;
                 }
                 let success = match action {
-                    Some(Action::ImportProject) if imported => Some("Project added."),
+                    Some(Action::ImportProject) if imported > 0 => Some("Project added."),
+                    Some(Action::ImportWorkspace) if imported == 1 => Some("One project imported."),
+                    Some(Action::ImportWorkspace) if imported > 1 => Some("Projects imported."),
+                    Some(Action::SaveProjectIdentity) if errors.is_empty() => {
+                        self.project_identity = None;
+                        Some("Project identity saved.")
+                    }
                     Some(Action::Create) if created.is_some() && did_start => {
                         Some("Session saved and tmux session started.")
                     }
@@ -999,6 +1011,11 @@ impl AppState {
                     Some(Action::Rename) if errors.is_empty() => None,
                     _ => None,
                 };
+                if matches!(action, Some(Action::SaveProjectIdentity)) && !errors.is_empty() {
+                    if let Some(draft) = &mut self.project_identity {
+                        draft.error = Some(errors.join(" "));
+                    }
+                }
                 if matches!(action, Some(Action::SaveSettings)) && !errors.is_empty() {
                     self.settings.error = Some(errors.join(" "));
                 }
@@ -1052,7 +1069,11 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
         match s.service.updates.try_recv() {
             Ok(update) => {
                 let was_creating = s.creating;
+                let was_editing_project = s.project_identity.is_some();
                 s.apply_update(update);
+                if was_editing_project && s.project_identity.is_none() {
+                    s.dismiss_overlay(tx);
+                }
                 if was_creating && !s.creating {
                     s.overlay_origin = None;
                     s.picker = None;
@@ -1097,6 +1118,8 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
         tx.wake_after(Duration::from_millis(33));
     }
     changed |= ui::home::poll(s);
+    changed |= ui::screenshots::poll(s);
+    changed |= ui::project_identity::poll(s);
     changed |= ui::inspector::poll(s);
     changed |= ui::inspector_branches::poll(s);
     changed |= ui::inspector_log::poll(s);
@@ -1163,7 +1186,7 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
         s.dismiss_overlay(tx);
         return true;
     }
-    if s.settings.open || s.review.open || s.handoff.is_some() {
+    if s.settings.open || s.review.open || s.handoff.is_some() || s.project_identity.is_some() || s.screenshots.preview_open() {
         if matches!(ev.key, Key::Escape) || (s.settings.open && ev.is_command(',')) {
             s.dismiss_overlay(tx);
             return true;

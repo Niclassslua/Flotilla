@@ -15,7 +15,7 @@ const DAY: i64 = 86_400;
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HISTORY_LIMIT: i64 = 1_500;
 
-mod screenshots;
+pub(super) mod screenshots;
 mod widgets;
 pub(crate) use widgets::{gallery as widget_gallery, handle_key as handle_widget_key};
 
@@ -107,6 +107,7 @@ pub(crate) struct Home {
     worker: Option<Receiver<RepoResult>>,
     clock: Clock,
     import_path: Option<TextEdit>,
+    importing_workspace: bool,
     pub(crate) grid: widgets::Grid,
 }
 
@@ -117,6 +118,7 @@ impl Default for Home {
             worker: None,
             clock: Clock::utc(),
             import_path: None,
+            importing_workspace: false,
             grid: widgets::Grid::default(),
         }
     }
@@ -327,12 +329,17 @@ pub(super) fn heading(label: &str, size: f32) -> El {
 pub(super) fn project_mark(s: &AppState, project: &CoreProjectRecord, size: f32) -> El {
     let mark = match &project.icon {
         Some(CoreProjectIcon::Emoji { value }) => text(value),
+        Some(CoreProjectIcon::Custom { data }) if s.assets.is_some() => {
+            let image = s.assets.as_ref().unwrap().cache.load_scaled(data.as_slice(), size, 2.0);
+            el().size(size, size).clip_rounded(radii::MEDIUM)
+                .pixels_fit(image.pixels(), rune::SurfaceFit::Fill)
+        }
         Some(CoreProjectIcon::Symbol { name })
             if s.assets
                 .as_ref()
-                .is_some_and(|assets| assets.icons.contains_key(name.as_str())) =>
+                .is_some_and(|assets| assets.icons.contains_key(project_identity::symbol(name))) =>
         {
-            icon(s, name, size * 0.6)
+            icon(s, project_identity::symbol(name), size * 0.6)
         }
         _ => text(
             project
@@ -448,6 +455,7 @@ fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActi
                                 .grow(1.0)
                                 .truncate(),
                         )
+                        .child(project_identity::edit_button(s, project))
                         .child(icon(s, "chevron-right", 13.0)),
                 )
                 .children(branch.map(|branch| {
@@ -490,7 +498,11 @@ fn import_project(s: &mut AppState) {
     };
     let path = edit.text.trim().to_owned();
     if !path.is_empty() {
-        s.request(Request::ImportProject { path });
+        s.request(if s.home.importing_workspace {
+            Request::ImportWorkspace { path }
+        } else {
+            Request::ImportProject { path }
+        });
     }
 }
 
@@ -519,6 +531,7 @@ pub(super) fn view(s: &AppState) -> El {
                 .color(rune::Color::BLACK),
         )
         .on_press_tx(|s: &mut AppState, tx| {
+            s.home.importing_workspace = false;
             s.home.import_path = Some(TextEdit::new(""));
             tx.focus("home-import-path", true);
         });
@@ -563,7 +576,15 @@ pub(super) fn view(s: &AppState) -> El {
                         .gap(spacing::MEDIUM)
                         .child(heading("Bring your projects aboard", 24.0))
                         .child(caption("Add a local repository to see its branches, changes, and sessions together.").wrap())
-                        .child(row().child(add_project)),
+                        .child(row().gap(spacing::SMALL).child(add_project).child(
+                            button("home-import-workspace", "Import Workspace")
+                                .disabled(s.fixture || s.busy)
+                                .on_press_tx(|s: &mut AppState, tx| {
+                                    s.home.importing_workspace = true;
+                                    s.home.import_path = Some(TextEdit::new(""));
+                                    tx.focus("home-import-path", true);
+                                }),
+                        )),
                 )
                 .child(
                     el().size(104.0, 88.0)
@@ -582,7 +603,7 @@ pub(super) fn view(s: &AppState) -> El {
                 .center_y()
                 .gap(spacing::SMALL)
                 .child(
-                    field(edit, "home-import-path", "Project folder path")
+                    field(edit, "home-import-path", if s.home.importing_workspace { "Workspace folder path" } else { "Project folder path" })
                         .single_line()
                         .min_w(0.0)
                         .grow(1.0)
@@ -596,14 +617,29 @@ pub(super) fn view(s: &AppState) -> El {
                             }
                             rune::Key::Escape if !s.busy => {
                                 s.home.finish_import();
-                                tx.focus("projects-import", true);
+                                tx.focus(if s.home.importing_workspace { "home-import-workspace" } else { "projects-import" }, true);
                                 true
                             }
                             _ => false,
                         }),
                 )
                 .child(
-                    button("home-import-submit", "Add")
+                    button("home-import-browse", "Browse…")
+                        .disabled(s.busy)
+                        .on_press_tx(|_: &mut AppState, tx| {
+                            tx.open_folder(rune::FileDialogOptions::default(), |s: &mut AppState, result, _| {
+                                match result {
+                                    Ok(Some(path)) if s.home.import_path.is_some() => {
+                                        s.home.import_path = Some(TextEdit::new(path.to_string_lossy()));
+                                    }
+                                    Err(error) => s.message = Some(error.to_string()),
+                                    _ => {}
+                                }
+                            });
+                        }),
+                )
+                .child(
+                    button("home-import-submit", if s.home.importing_workspace { "Scan and Import" } else { "Add" })
                         .disabled(s.busy || edit.text.trim().is_empty())
                         .on_press(import_project),
                 )
@@ -612,7 +648,7 @@ pub(super) fn view(s: &AppState) -> El {
                         .disabled(s.busy)
                         .on_press_tx(|s: &mut AppState, tx| {
                             s.home.finish_import();
-                            tx.focus("projects-import", true);
+                            tx.focus(if s.home.importing_workspace { "home-import-workspace" } else { "projects-import" }, true);
                         }),
                 ),
         );

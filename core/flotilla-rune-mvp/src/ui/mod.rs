@@ -12,6 +12,8 @@ pub(crate) mod palette;
 pub(crate) mod project_files;
 pub(crate) mod project_git;
 pub(crate) mod project_issues;
+pub(crate) mod project_identity;
+pub(crate) mod screenshots;
 pub(crate) mod project_knowledge;
 pub(crate) mod project_overview;
 pub(crate) mod review;
@@ -35,11 +37,11 @@ use std::collections::HashMap;
 pub(crate) struct Assets {
     logos: HashMap<AgentKind, Image>,
     icons: HashMap<&'static str, Image>,
-    pub(crate) cache: ImageCache,
+    pub(crate) cache: std::sync::Arc<ImageCache>,
 }
 impl Assets {
     pub fn new(waker: Waker) -> Self {
-        let cache = ImageCache::new(waker);
+        let cache = std::sync::Arc::new(ImageCache::new(waker));
         let logos = [
             (
                 AgentKind::ClaudeCode,
@@ -289,6 +291,8 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 && !s.settings.open
                 && !s.review.open
                 && s.handoff.is_none()
+                && s.project_identity.is_none()
+                && !s.screenshots.preview_open()
             {
                 if let Some(terminal) = s.focused_terminal(tx.focused()) {
                     terminal.paste(text);
@@ -332,6 +336,8 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         || s.review.open
         || s.session_actions.is_some()
         || s.home.grid.gallery_open()
+        || s.project_identity.is_some()
+        || s.screenshots.preview_open()
     {
         let modal = if s.settings.open {
             settings::view(s)
@@ -339,6 +345,10 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             review::view(s)
         } else if s.session_actions.is_some() {
             session::actions(s)
+        } else if s.project_identity.is_some() {
+            project_identity::view(s)
+        } else if s.screenshots.preview_open() {
+            screenshots::preview(s)
         } else if s.home.grid.gallery_open() {
             home::widget_gallery(s)
         } else if s.creating {
@@ -354,7 +364,9 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 || s.settings.open
                 || s.review.open
                 || s.session_actions.is_some()
-                || s.home.grid.gallery_open(),
+                || s.home.grid.gallery_open()
+                || s.project_identity.is_some()
+                || s.screenshots.preview_open(),
             AppState::dismiss_overlay,
         );
         root = root.child(

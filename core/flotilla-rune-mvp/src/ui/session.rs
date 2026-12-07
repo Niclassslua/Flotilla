@@ -242,6 +242,14 @@ pub(super) fn view(s: &AppState) -> El {
                 .opacity(if review_enabled { 1.0 } else { 0.4 })
                 .on_press_tx(move |s: &mut AppState, tx| review::open(s, &review_id, tx))
         })
+        .child({
+            let id = id.to_owned();
+            let open = screenshots::is_open(s, &id);
+            bar_action("session-screenshots", "Screenshots", "scan")
+                .checked(open)
+                .fill(if open { color(dark::accent::OCEAN).alpha(0.22) } else { rune::Color::TRANSPARENT })
+                .on_press_tx(move |s: &mut AppState, tx| screenshots::toggle(s, &id, tx))
+        })
         .child(
             button_content("toggle-diff", "Changes")
                 .size(24.0, 24.0)
@@ -444,7 +452,11 @@ pub(super) fn view(s: &AppState) -> El {
         }
     }
 
-    frame.child(header).child(surface)
+    frame.child(header).child(
+        row().w_full().grow(1.0).min_h(0.0)
+            .child(surface.w(0.0).min_w(0.0))
+            .children(screenshots::pane(s, id)),
+    )
 }
 
 pub(super) fn actions(s: &AppState) -> El {
