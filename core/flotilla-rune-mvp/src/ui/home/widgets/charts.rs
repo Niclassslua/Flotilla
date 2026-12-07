@@ -3,7 +3,8 @@
 //! `AgentShareWidgetContent.swift`, `StreakTodayBusiestWidgets.swift` (Busiest hours) and
 //! `SessionQueueWidgets.swift` (Needs you, Ready for review).
 //! Every widget gets its exact content size, so the layout math is the Mac's.
-//! ponytail: no hover selection or tooltips on the charts yet; add with pointer tracking.
+//! Hover follows the Mac: cell highlight on Contributions, `chartXSelection` rules on Weekly
+//! rhythm (with a tooltip) and Codebase growth, `chartAngleSelection` on Agent share.
 
 use super::*;
 use flotilla_core::domain::{SessionStatus, SessionWaitingReason};
@@ -88,6 +89,41 @@ fn headline_figure(value: String, caption: &str, tint: rune::Color) -> El {
         .gap(1.0)
         .child(rune::text(value).font(rounded(18.0, 600.0)).color(tint))
         .child(label(caption, 11.0, 400.0, tertiary()))
+}
+
+// MARK: - Hover
+
+/// The hovered mark of widget `id`, set by [`hover_target`].
+fn hovered(s: &AppState, id: &str) -> Option<usize> {
+    s.home.grid.chart_hover.as_ref().filter(|(key, _)| key == id).map(|(_, index)| *index)
+}
+
+/// Tracks which mark `pick` finds under the pointer (in `target`'s own points) as widget
+/// `id`'s hover, like Swift Charts' selection modifiers. Moves within a mark change nothing.
+fn hover_target(target: El, id: &str, pick: impl Fn(f32, f32) -> Option<usize> + 'static) -> El {
+    let (id, leaving) = (id.to_owned(), id.to_owned());
+    target
+        .on_pointer_move_local(move |s: &mut AppState, p, tx| {
+            let next = pick(p.x, p.y).filter(|_| !s.home.grid.editing).map(|index| (id.clone(), index));
+            if s.home.grid.chart_hover == next {
+                tx.live_only();
+            } else {
+                s.home.grid.chart_hover = next;
+            }
+        })
+        .on_hover_change(move |s: &mut AppState, inside, tx| {
+            if !inside && s.home.grid.chart_hover.as_ref().is_some_and(|(key, _)| *key == leaving) {
+                s.home.grid.chart_hover = None;
+            } else {
+                tx.live_only();
+            }
+        })
+}
+
+/// The band index under `x` when `count` equal bands span `start..start + width`.
+fn band(x: f32, start: f32, width: f32, count: usize) -> Option<usize> {
+    let t = (x - start) / width;
+    (0.0..1.0).contains(&t).then(|| ((t * count as f32) as usize).min(count - 1))
 }
 
 // MARK: - Plot frame
@@ -341,17 +377,19 @@ pub(super) fn contributions(s: &AppState, activity: &Activity, size: Size, area:
                 continue;
             }
             let count = activity.contributions.get((today - day) as usize).copied().unwrap_or(0);
-            let ink = if count == 0 {
-                primary().alpha(0.07)
+            let (ink, hover) = if count == 0 {
+                (primary().alpha(0.07), primary().alpha(0.18))
             } else {
                 let level = thresholds.iter().filter(|threshold| count > **threshold).count();
-                accent().alpha([0.3, 0.5, 0.72, 1.0][level.min(3)])
+                let base = [0.3, 0.5, 0.72, 1.0][level.min(3)];
+                (accent().alpha(base), accent().alpha((base + 0.15).min(1.0)))
             };
             let (_, month, date) = civil(day);
             column = column.child(
                 el().size(cell, cell)
                     .radius((cell / 4.0).min(3.0))
                     .fill(ink)
+                    .hover_fill(hover)
                     .help(format!(
                         "{count} commit{} · {} {} {date}",
                         if count == 1 { "" } else { "s" },
@@ -413,7 +451,7 @@ pub(super) fn contributions(s: &AppState, activity: &Activity, size: Size, area:
 // MARK: - Weekly rhythm
 
 /// `RhythmChartContent`: additions above the baseline, deletions mirrored below.
-pub(super) fn rhythm(s: &AppState, activity: &Activity, area: [f32; 2]) -> El {
+pub(super) fn rhythm(s: &AppState, entry: &Entry, activity: &Activity, area: [f32; 2]) -> El {
     let days: Vec<(i64, i64)> = activity.lines.iter().rev().copied().collect();
     let n = days.len().max(1);
     let added: i64 = days.iter().map(|day| day.0).sum();
@@ -455,11 +493,40 @@ pub(super) fn rhythm(s: &AppState, activity: &Activity, area: [f32; 2]) -> El {
         }
     }
     marks = marks.line([plot.x, zero], [plot.x + plot.w, zero], 1.0, LineCap::Butt, separator_strong());
+    let selected = hovered(s, &entry.id).filter(|index| *index < days.len());
+    let center = |index: usize| plot.x + (index as f32 + 0.5) * plot.w / n as f32;
+    if let Some(index) = selected {
+        marks = marks.line([center(index), plot.y], [center(index), plot.y + plot.h], 1.0, LineCap::Butt, primary().alpha(0.15));
+    }
+    let mut chart = plot.frame(chart_area, marks, true, x_labels);
+    if let Some(index) = selected {
+        // `.annotation(position: .top)` above the rule, fitted to the chart horizontally only.
+        let day = today - (n - 1 - index) as i64;
+        let (_, month, date) = civil(day);
+        let title = format!("{}, {} {date}", WEEKDAYS[weekday(day)], MONTHS[month - 1]);
+        let lines = format!("+{}  −{}", days[index].0, days[index].1);
+        let width = 16.0
+            + rune::text::measure(&title, &[], style(11.0, 600.0), None).0
+                .max(rune::text::measure(&lines, &[], mono(11.0, 400.0), None).0);
+        let left = (center(index) - width / 2.0).clamp(0.0, (chart_area[0] - width).max(0.0));
+        chart = chart.child(
+            col()
+                .pin(Some(left), None, None, Some(chart_area[1] - plot.y))
+                .gap(2.0)
+                .px(8.0)
+                .py(5.0)
+                .radius(6.0)
+                .fill(color(dark::surfaces::ELEVATED))
+                .child(label(title, 11.0, 600.0, primary()).nowrap())
+                .child(rune::text(lines).font(mono(11.0, 400.0)).color(secondary()).nowrap()),
+        );
+    }
+    let (start, width) = (plot.x, plot.w);
     col()
         .size(area[0], area[1])
         .gap(spacing::SMALL)
         .child(headline)
-        .child(plot.frame(chart_area, marks, true, x_labels))
+        .child(hover_target(chart, &entry.id, move |x, _| band(x, start, width, n)))
 }
 
 // MARK: - Codebase growth
@@ -555,6 +622,14 @@ pub(super) fn growth(s: &AppState, entry: &Entry, scope: &Scope, area: [f32; 2])
     marks = gradient_area(marks, &focus_line, zero, (plot.y, plot.y + plot.h), tint, (0.3, 0.02));
     marks = marks.stroke(focus_line, 2.5, tint);
     marks = marks.line([plot.x, zero], [plot.x + plot.w, zero], 1.0, LineCap::Butt, separator_strong());
+    if let Some(week) = hovered(s, &entry.id).filter(|week| *week < points.len()) {
+        // RuleMark plus a `symbolSize(60)` PointMark: 60 pt² of circle.
+        let (x, y) = (x_of(week), plot.y_of(points[week] as f64));
+        let radius = (60.0 / std::f32::consts::PI).sqrt();
+        marks = marks
+            .line([x, plot.y], [x, plot.y + plot.h], 1.0, LineCap::Butt, primary().alpha(0.15))
+            .rounded_rect([x - radius, y - radius, radius * 2.0, radius * 2.0], radius, tint);
+    }
 
     let this_week = s.home.clock.today() - weekday(s.home.clock.today()) as i64;
     let stride = (weeks as f32 / 6.0).round().max(1.0) as usize;
@@ -562,7 +637,10 @@ pub(super) fn growth(s: &AppState, entry: &Entry, scope: &Scope, area: [f32; 2])
         .filter(|week| week % stride == 0)
         .map(|week| (x_of(week), month_day(this_week - (weeks - 1 - week) as i64 * 7), false))
         .collect();
-    column.child(plot.frame(chart_area, marks, false, x_labels))
+    let (start, width) = (plot.x, plot.w);
+    column.child(hover_target(plot.frame(chart_area, marks, false, x_labels), &entry.id, move |x, _| {
+        band(x, start, width, weeks)
+    }))
 }
 
 fn project_tint(project: &CoreProjectRecord) -> rune::Color {
@@ -597,7 +675,7 @@ fn scope_chip(s: &AppState, project: Option<&CoreProjectRecord>, title: String, 
 
 /// `AgentShareWidgetContent`: a ring of agent commits with the leader in the middle, a legend,
 /// and at Large the lines each agent wrote.
-pub(super) fn share(s: &AppState, activity: &Activity, size: Size, area: [f32; 2]) -> El {
+pub(super) fn share(s: &AppState, entry: &Entry, activity: &Activity, size: Size, area: [f32; 2]) -> El {
     let slices: Vec<(AgentKind, usize)> = all_agent_descriptors()
         .into_iter()
         .map(|descriptor| descriptor.kind)
@@ -612,7 +690,12 @@ pub(super) fn share(s: &AppState, activity: &Activity, size: Size, area: [f32; 2
     let agents: usize = slices.iter().map(|slice| slice.1).sum();
     let all: usize = activity.share.values().sum();
     let percent = |count: usize, of: usize| (count as f64 / of.max(1) as f64 * 100.0).round() as usize;
-    let featured = slices.iter().max_by_key(|slice| slice.1).copied().unwrap_or(slices[0]);
+    // The hovered agent, else the busiest one, fills the hole.
+    let selected = hovered(s, &entry.id).filter(|index| *index < slices.len());
+    let featured = selected
+        .map(|index| slices[index])
+        .unwrap_or_else(|| slices.iter().max_by_key(|slice| slice.1).copied().unwrap_or(slices[0]));
+    let counts: Vec<usize> = slices.iter().map(|slice| slice.1).collect();
 
     let ring = |diameter: f32| {
         let r_out = diameter / 2.0;
@@ -623,7 +706,7 @@ pub(super) fn share(s: &AppState, activity: &Activity, size: Size, area: [f32; 2
         let mut shape = Shape::new();
         let mut start = -std::f32::consts::FRAC_PI_2;
         let point = |radius: f32, angle: f32| [r_out + radius * angle.cos(), r_out + radius * angle.sin()];
-        for &(agent, count) in &slices {
+        for (index, &(agent, count)) in slices.iter().enumerate() {
             let sweep = count as f32 / agents as f32 * std::f32::consts::TAU;
             let (a0, a1) = (start + gap / 2.0, start + sweep - gap / 2.0);
             let steps = ((a1 - a0).abs() / 0.03).ceil().max(1.0) as usize;
@@ -633,11 +716,14 @@ pub(super) fn share(s: &AppState, activity: &Activity, size: Size, area: [f32; 2
                 let (op, oq, iq, ip) = (point(r_out, p), point(r_out, q), point(r_in, q), point(r_in, p));
                 points.extend([op, oq, iq, op, iq, ip]);
             }
-            shape = shape.triangles(points, [agent_color(agent)]);
+            let dimmed = selected.is_some_and(|picked| picked != index);
+            shape = shape.triangles(points, [agent_color(agent).alpha(if dimmed { 0.35 } else { 1.0 })]);
             start += sweep;
         }
         let hole = r_in * 2.0 - 8.0;
-        el().size(diameter, diameter)
+        let counts = counts.clone();
+        hover_target(el(), &entry.id, move |x, y| slice_at(&counts, x - r_out, y - r_out))
+            .size(diameter, diameter)
             .child(rune::canvas(shape).pin(Some(0.0), Some(0.0), None, None).size(diameter, diameter))
             .child(
                 col()
@@ -720,6 +806,19 @@ pub(super) fn share(s: &AppState, activity: &Activity, size: Size, area: [f32; 2
             .child(ring(area[1].min(area[0] * 0.45)))
             .child(legend(&slices)),
     }
+}
+
+/// `chartAngleSelection`: the slice at the angle of `(dx, dy)` from the ring's centre, anywhere
+/// over the chart, with slices running clockwise from 12 o'clock.
+fn slice_at(counts: &[usize], dx: f32, dy: f32) -> Option<usize> {
+    let total: usize = counts.iter().sum();
+    let angle = dy.atan2(dx) + std::f32::consts::FRAC_PI_2;
+    let target = angle.rem_euclid(std::f32::consts::TAU) / std::f32::consts::TAU * total as f32;
+    let mut running = 0.0;
+    counts.iter().position(|count| {
+        running += *count as f32;
+        target < running
+    })
 }
 
 // MARK: - Busiest hours
@@ -950,5 +1049,30 @@ mod tests {
         let curve = monotone(&[[0.0, 10.0], [1.0, 10.0], [2.0, 0.0], [3.0, 0.0]], 8);
         assert!(curve.iter().all(|p| (0.0..=10.0).contains(&p[1])));
         assert_eq!(curve.last(), Some(&[3.0, 0.0]));
+    }
+}
+
+#[cfg(test)]
+mod hover_tests {
+    use super::{band, slice_at};
+
+    #[test]
+    fn band_maps_pointer_to_mark_index_inside_the_plot_only() {
+        assert_eq!(band(9.9, 10.0, 100.0, 4), None);
+        assert_eq!(band(10.0, 10.0, 100.0, 4), Some(0));
+        assert_eq!(band(59.0, 10.0, 100.0, 4), Some(1));
+        assert_eq!(band(109.9, 10.0, 100.0, 4), Some(3));
+        assert_eq!(band(110.0, 10.0, 100.0, 4), None);
+    }
+
+    #[test]
+    fn slice_at_walks_clockwise_from_twelve_o_clock() {
+        // Three slices: a half (12→6), then two quarters (6→9, 9→12).
+        let counts = [2, 1, 1];
+        assert_eq!(slice_at(&counts, 1.0, -10.0), Some(0)); // just right of 12
+        assert_eq!(slice_at(&counts, 10.0, 0.0), Some(0)); // 3 o'clock
+        assert_eq!(slice_at(&counts, -5.0, 10.0), Some(1)); // about 7 o'clock
+        assert_eq!(slice_at(&counts, -10.0, -1.0), Some(2)); // just above 9
+        assert_eq!(slice_at(&counts, -1.0, -10.0), Some(2)); // just left of 12
     }
 }
