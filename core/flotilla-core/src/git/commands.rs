@@ -152,29 +152,7 @@ impl Git {
     }
 
     pub fn status(&self, repo_path: String) -> Result<Vec<GitStatusEntry>, GitError> {
-        let out = self.run_checked(&["status", "--porcelain=v1", "-z"], &repo_path)?;
-        let parts: Vec<&str> = out.stdout.split('\0').collect();
-        let mut entries = Vec::new();
-        let mut i = 0;
-        while i < parts.len() {
-            let part = parts[i];
-            let mut chars = part.chars();
-            let (Some(idx), Some(wt), Some(_)) = (chars.next(), chars.next(), chars.next()) else {
-                i += 1;
-                continue;
-            };
-            let path = chars.as_str().to_string();
-            if matches!(idx, 'R' | 'C') || matches!(wt, 'R' | 'C') {
-                i += 1;
-            }
-            entries.push(GitStatusEntry {
-                path,
-                index_status: idx.to_string(),
-                worktree_status: wt.to_string(),
-            });
-            i += 1;
-        }
-        Ok(entries)
+        self.status_entries(&repo_path, &["status", "--porcelain=v1", "-z"])
     }
 
     pub fn diff(&self, repo_path: String, staged: bool) -> Result<Vec<FileDiff>, GitError> {
@@ -195,7 +173,7 @@ impl Git {
     }
 
     pub fn changes(&self, repo_path: String) -> Result<GitChangesSnapshot, GitError> {
-        let status = self.status(repo_path.clone())?;
+        let status = self.file_status(&repo_path)?;
         let staged = self.diff(repo_path.clone(), true)?;
         let unstaged = self.diff(repo_path.clone(), false)?;
         let untracked = status
@@ -297,6 +275,28 @@ impl Git {
             self.run_checked_vec(args, &repo_path, None)?;
         }
         Ok(())
+    }
+
+    /// Apply exactly the kind of discard the user confirmed, leaving the index untouched.
+    pub fn discard_file(&self, path: String, repo_path: String, untracked: bool) -> Result<(), GitError> {
+        let changes = self.file_status(&repo_path)?;
+        let matches = changes.iter().any(|entry| {
+            entry.path == path && entry.is_untracked() == untracked && entry.worktree_status != " "
+        });
+        let is_directory = Path::new(&repo_path).join(&path).symlink_metadata()
+            .is_ok_and(|metadata| metadata.is_dir());
+        if !matches || is_directory {
+            return Err(GitError::CommandFailed {
+                exit_code: 1,
+                stderr: "The file's changes no longer match the discard confirmation.".into(),
+            });
+        }
+        let args = if untracked {
+            ["--literal-pathspecs", "clean", "-f", "--", &path]
+        } else {
+            ["--literal-pathspecs", "restore", "--worktree", "--", &path]
+        };
+        self.run_checked(&args, &repo_path).map(|_| ())
     }
 
     pub fn commit(&self, message: String, repo_path: String, extra_environment: HashMap<String, String>) -> Result<(), GitError> {
@@ -602,6 +602,36 @@ impl Git {
 }
 
 impl Git {
+    fn file_status(&self, repo_path: &str) -> Result<Vec<GitStatusEntry>, GitError> {
+        self.status_entries(repo_path, &["status", "--porcelain=v1", "-z", "--untracked-files=all"])
+    }
+
+    fn status_entries(&self, repo_path: &str, args: &[&str]) -> Result<Vec<GitStatusEntry>, GitError> {
+        let out = self.run_checked(args, repo_path)?;
+        let parts: Vec<&str> = out.stdout.split('\0').collect();
+        let mut entries = Vec::new();
+        let mut i = 0;
+        while i < parts.len() {
+            let part = parts[i];
+            let mut chars = part.chars();
+            let (Some(idx), Some(wt), Some(_)) = (chars.next(), chars.next(), chars.next()) else {
+                i += 1;
+                continue;
+            };
+            let path = chars.as_str().to_string();
+            if matches!(idx, 'R' | 'C') || matches!(wt, 'R' | 'C') {
+                i += 1;
+            }
+            entries.push(GitStatusEntry {
+                path,
+                index_status: idx.to_string(),
+                worktree_status: wt.to_string(),
+            });
+            i += 1;
+        }
+        Ok(entries)
+    }
+
     fn run_log(
         &self,
         repo_path: &str,
@@ -724,23 +754,18 @@ fn attach_hunks(changes: Vec<super::parsers::GitCommitFileChange>, diffs: Vec<Fi
 }
 
 fn untracked_file_diff(repo_path: &str, path: &str) -> FileDiff {
-    let full = Path::new(repo_path).join(path);
-    if let Ok(data) = std::fs::read(&full) {
-        if !data.contains(&0) {
-            let text = String::from_utf8_lossy(&data);
-            let mut lines: Vec<&str> = text.split('\n').collect();
-            if lines.last() == Some(&"") { lines.pop(); }
-            let added = lines.into_iter().map(|l| format!("+{l}")).collect();
-            return FileDiff {
-                path: path.to_string(),
-                hunks: vec![FileDiffHunk { header: "@@ new untracked file @@".into(), lines: added }],
-                stage: DiffStage::Untracked,
-            };
-        }
-    }
+    use crate::project::files::{FileContent, read_file};
+    let (header, lines) = match read_file(Path::new(repo_path), Path::new(path)) {
+        Ok(FileContent::Text(text)) => (
+            "@@ new untracked file @@",
+            text.lines().map(|line| format!("+{line}")).collect(),
+        ),
+        Ok(FileContent::Binary) => ("@@ untracked binary file @@", Vec::new()),
+        _ => ("@@ untracked file, preview unavailable @@", Vec::new()),
+    };
     FileDiff {
-        path: path.to_string(),
-        hunks: vec![FileDiffHunk { header: "@@ untracked binary file @@".into(), lines: vec![] }],
+        path: path.to_owned(),
+        hunks: vec![FileDiffHunk { header: header.into(), lines }],
         stage: DiffStage::Untracked,
     }
 }

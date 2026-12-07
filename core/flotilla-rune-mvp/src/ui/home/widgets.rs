@@ -696,8 +696,7 @@ fn all_clear(s: &AppState, message: &str) -> El {
 /// Mac `HomeWidgetSkeleton`: a title bar over a size-dependent stack of rows, pulsed and
 /// swept like `HomeSkeletonPulse`. Every block starts at the leading edge, so each one
 /// clips its own copy of the sweep band and the copies line up into one sweep.
-/// ponytail: Rune holds a slide at its midpoint under reduced motion instead of hiding it.
-fn skeleton(size: Size, width: f32) -> El {
+fn skeleton(size: Size, width: f32, reduced_motion: bool) -> El {
     const RATIOS: [f32; 6] = [0.74, 0.52, 0.86, 0.45, 0.67, 0.58];
     const PERIOD: f64 = 1.5;
     let (title, rows, height) = match size {
@@ -717,16 +716,16 @@ fn skeleton(size: Size, width: f32) -> El {
             .h(h)
             .clip_rounded(3.0)
             .child(el().absolute(0.0, 0.0).w(w).h(h).fill(primary()).looping(rune::LoopSpec::opacity(PERIOD, 0.0, 0.10, 0.24)))
-            .child(
-                el().absolute(0.0, 0.0)
+            .children((!reduced_motion).then(|| {
+                el().key("home-skeleton-sweep").absolute(0.0, 0.0)
                     .w(band)
                     .h(h)
                     .linear_gradient(std::f32::consts::FRAC_PI_2, sweep)
                     .looping(
                         rune::LoopSpec::slide(PERIOD, [-1.0, 0.0], [(width + band) / band, 0.0])
                             .easing(rune::Easing::LINEAR),
-                    ),
-            )
+                    )
+            }))
     };
     let mut stack = col().w_full().grow(1.0).gap(spacing::SMALL).label("Loading").child(block(title.min(width), 12.0));
     for ratio in RATIOS.into_iter().take(rows) {
@@ -818,7 +817,7 @@ fn prominent_button(s: &AppState, key: String, title: &'static str, glyph: Optio
 }
 
 /// `HomeWidgetGrid`: "Your activity" with Edit Widgets, or the edit-session controls.
-pub(super) fn section(s: &AppState) -> El {
+pub(super) fn section(s: &AppState, reduced_motion: bool) -> El {
     let shortcut = if cfg!(target_os = "macos") { "⌘E" } else { "Ctrl+E" };
     let mut header = row()
         .w_full()
@@ -865,7 +864,7 @@ pub(super) fn section(s: &AppState) -> El {
         .w_full()
         .gap(spacing::MEDIUM)
         .child(header)
-        .child(layout(s))
+        .child(layout(s, reduced_motion))
 }
 
 fn frames(s: &AppState, geometry: &Geometry) -> Vec<[f32; 4]> {
@@ -887,7 +886,7 @@ fn frames(s: &AppState, geometry: &Geometry) -> Vec<[f32; 4]> {
         .collect()
 }
 
-fn layout(s: &AppState) -> El {
+fn layout(s: &AppState, reduced_motion: bool) -> El {
     let grid = &s.home.grid;
     let geometry = Geometry::new(grid.width);
     let frames = frames(s, &geometry);
@@ -911,7 +910,7 @@ fn layout(s: &AppState) -> El {
             }
         });
     if empty {
-        return container.child(empty_state(s, &geometry));
+        return container.child(empty_state(s, &geometry, reduced_motion));
     }
     if grid.editing {
         let rows = ((height + GAP) / (geometry.cell + GAP)).floor().max(1.0) as usize;
@@ -931,7 +930,7 @@ fn layout(s: &AppState) -> El {
         if entry.kind().is_none() {
             continue;
         }
-        let placed = placed_card(s, entry, [x, y, w, h]);
+        let placed = placed_card(s, entry, [x, y, w, h], reduced_motion);
         match &grid.drag {
             Some(drag) if drag.id == entry.id => {
                 // The slot it will land in, then the card itself following the pointer.
@@ -1019,7 +1018,7 @@ fn badge(key: String, title: String, diameter: f32) -> El {
 
 /// The card plus, while editing, its badges: remove top-left, settings top-right and the
 /// resize handle bottom-right. They sit outside the card's clip.
-fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4]) -> El {
+fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4], reduced_motion: bool) -> El {
     let grid = &s.home.grid;
     let Some(kind) = entry.kind() else {
         return el();
@@ -1028,7 +1027,7 @@ fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4]) -> El {
     let mut outer = el()
         .key(format!("home-widget-slot-{}", entry.id))
         .child(
-            card(s, entry, kind, grid.live_size(entry), [frame[2], frame[3]], false)
+            card(s, entry, kind, grid.live_size(entry), [frame[2], frame[3]], false, reduced_motion)
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .on_secondary_press_local(move |s: &mut AppState, press, _| {
                     s.home.grid.settings = None;
@@ -1109,7 +1108,7 @@ fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4]) -> El {
 }
 
 /// `HomeWidgetCard`: surface, hairline edge, glyph + title (+ count, + config summary).
-fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, dims: [f32; 2], preview: bool) -> El {
+fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, dims: [f32; 2], preview: bool, reduced_motion: bool) -> El {
     let scope = scope(s, entry);
     let count = match kind {
         Kind::NeedsYou => Some(queue(s, FleetSmartList::NeedsYou, &scope).len()),
@@ -1145,7 +1144,7 @@ fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, dims: [f32; 2], pre
     }
     let body = match scope {
         Scope::Removed => removed_state(s, entry),
-        _ => content(s, entry, kind, size, [dims[0] - 2.0 * CARD_PADDING, dims[1] - 2.0 * CARD_PADDING - 16.0 - spacing::SMALL - 2.0], &scope),
+        _ => content(s, entry, kind, size, [dims[0] - 2.0 * CARD_PADDING, dims[1] - 2.0 * CARD_PADDING - 16.0 - spacing::SMALL - 2.0], &scope, reduced_motion),
     };
     let editing = !preview && s.home.grid.editing;
     col()
@@ -1368,7 +1367,7 @@ fn settings_popover(s: &AppState, entry: &Entry, frame: [f32; 4], width: f32) ->
 
 /// `HomeWidgetGridEmptyState`: one dashed cell per column, real Streak / Today / Agent share
 /// widgets dimmed behind, and the Add Widgets call to action on a plate.
-fn empty_state(s: &AppState, geometry: &Geometry) -> El {
+fn empty_state(s: &AppState, geometry: &Geometry, reduced_motion: bool) -> El {
     let mut layer = el().pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0));
     for column in 0..geometry.columns {
         let [x, y, w, h] = geometry.frame((column, 0), (1, 1));
@@ -1384,7 +1383,7 @@ fn empty_state(s: &AppState, geometry: &Geometry) -> El {
     for (column, kind) in [Kind::Streak, Kind::Today, Kind::Share].into_iter().take(geometry.columns).enumerate() {
         let [x, y, w, h] = geometry.frame((column, 0), (1, 1));
         layer = layer.child(
-            card(s, &Entry::new(kind, Size::Small), kind, Size::Small, [w, h], true)
+            card(s, &Entry::new(kind, Size::Small), kind, Size::Small, [w, h], true, reduced_motion)
                 .pin(Some(x), Some(y), None, None)
                 .size(w, h)
                 .opacity(0.32)
@@ -1422,7 +1421,7 @@ fn empty_state(s: &AppState, geometry: &Geometry) -> El {
 // MARK: - Gallery
 
 /// `HomeWidgetGallerySheet`: kind list, a live preview at the chosen size, Add Widget.
-pub(crate) fn gallery(s: &AppState) -> El {
+pub(crate) fn gallery(s: &AppState, reduced_motion: bool) -> El {
     const WIDTH: f32 = 900.0;
     const LIST: f32 = 280.0;
     let Some((selection, size)) = s.home.grid.gallery else {
@@ -1505,7 +1504,7 @@ pub(crate) fn gallery(s: &AppState) -> El {
         )
         .child(
             col().w_full().grow(1.0).min_h(0.0).center().child(
-                card(s, &Entry::new(selection, size), selection, size, natural, true)
+                card(s, &Entry::new(selection, size), selection, size, natural, true, reduced_motion)
                     .size(natural[0], natural[1])
                     .scale(scale)
                     .a11y_hidden(),
@@ -1547,15 +1546,15 @@ pub(crate) fn gallery(s: &AppState) -> El {
 
 // MARK: - Content
 
-fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], scope: &Scope) -> El {
+fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], scope: &Scope, reduced_motion: bool) -> El {
     let projects = scoped_projects(s, scope);
     match kind {
         Kind::NeedsYou => return charts::needs_you(s, queue(s, FleetSmartList::NeedsYou, scope), size),
         Kind::Review => return charts::review(s, queue(s, FleetSmartList::Ready, scope), size),
-        Kind::LooseEnds => return loose_ends(s, &projects, size, area),
-        Kind::Screenshots => return screenshots(s, entry, scope, size, area),
-        Kind::HotFiles => return hot_files(s, entry, scope, size, area),
-        Kind::Permissions => return permissions(s, entry, scope, size, area),
+        Kind::LooseEnds => return loose_ends(s, &projects, size, area, reduced_motion),
+        Kind::Screenshots => return screenshots(s, entry, scope, size, area, reduced_motion),
+        Kind::HotFiles => return hot_files(s, entry, scope, size, area, reduced_motion),
+        Kind::Permissions => return permissions(s, entry, scope, size, area, reduced_motion),
         _ => {}
     }
     let window = entry.window(kind) as usize;
@@ -1568,7 +1567,7 @@ fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], 
     let activity = Activity::collect(&s.home.clock, commits, window);
     let total: usize = activity.contributions.iter().sum();
     if pending && total == 0 {
-        return skeleton(size, area[0]);
+        return skeleton(size, area[0], reduced_motion);
     }
     match kind {
         Kind::Streak => streak(s, &activity),
@@ -1697,7 +1696,7 @@ fn today(s: &AppState, activity: &Activity, scope: &Scope, size: Size) -> El {
 
 // MARK: - Loose ends (small, medium)
 
-fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size, area: [f32; 2]) -> El {
+fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size, area: [f32; 2], reduced_motion: bool) -> El {
     let rows: Vec<_> = projects
         .iter()
         .filter_map(|project| {
@@ -1709,7 +1708,7 @@ fn loose_ends(s: &AppState, projects: &[&CoreProjectRecord], size: Size, area: [
         })
         .collect();
     if rows.is_empty() && !s.fixture && !projects.is_empty() {
-        return skeleton(size, area[0]);
+        return skeleton(size, area[0], reduced_motion);
     }
     let dirty: Vec<_> = rows.iter().filter(|row| row.1 > 0 || row.2 > 0).collect();
     if dirty.is_empty() {
@@ -1788,10 +1787,10 @@ fn feed<'a>(s: &'a AppState, key: &str) -> Option<&'a FeedData> {
 
 // MARK: - Hot files (medium, large)
 
-fn hot_files(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
+fn hot_files(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2], reduced_motion: bool) -> El {
     let files = match feed(s, &churn_key(scope, entry.window(Kind::HotFiles))) {
         Some(FeedData::Churn(files)) => files.as_slice(),
-        _ if !s.fixture => return skeleton(size, area[0]),
+        _ if !s.fixture => return skeleton(size, area[0], reduced_motion),
         _ => &[],
     };
     if files.is_empty() {
@@ -1845,10 +1844,10 @@ fn permission_glyph(tool: &str) -> &'static str {
     }
 }
 
-fn permissions(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
+fn permissions(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2], reduced_motion: bool) -> El {
     let items = match feed(s, &permissions_key(scope, entry.window(Kind::Permissions), entry.agent())) {
         Some(FeedData::Permissions(items)) => items.as_slice(),
-        _ if !s.fixture => return skeleton(size, area[0]),
+        _ if !s.fixture => return skeleton(size, area[0], reduced_motion),
         _ => &[],
     };
     let mut ranked: Vec<&CorePermissionPatternCount> = items.iter().collect();
@@ -1934,10 +1933,10 @@ fn compact_age(seconds: i64) -> String {
     }
 }
 
-fn screenshots(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2]) -> El {
+fn screenshots(s: &AppState, entry: &Entry, scope: &Scope, size: Size, area: [f32; 2], reduced_motion: bool) -> El {
     let shots = match feed(s, &shots_key(scope, entry.agent())) {
         Some(FeedData::Shots(shots)) => shots.as_slice(),
-        _ if !s.fixture => return skeleton(size, area[0]),
+        _ if !s.fixture => return skeleton(size, area[0], reduced_motion),
         _ => &[],
     };
     if shots.is_empty() {
@@ -2125,6 +2124,19 @@ pub(super) fn poll_feeds(s: &mut AppState) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn desktop_reduced_motion_removes_the_loading_sweep() {
+        fn view(_: &(), cx: &mut rune::Cx<()>) -> El {
+            skeleton(Size::Small, 160.0, cx.is_reduced_motion())
+        }
+        let mut runtime = rune::Runtime::new((), view, (300.0, 180.0), rune::Env::new(true, 1.0));
+        runtime.frame(0.0);
+        assert!(runtime.find("home-skeleton-sweep").is_some());
+        runtime.set_system_reduced_motion(true);
+        runtime.frame(0.016);
+        assert!(runtime.find("home-skeleton-sweep").is_none());
+    }
 
     #[test]
     fn geometry_and_packing_match_mac() {

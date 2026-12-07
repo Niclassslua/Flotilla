@@ -303,7 +303,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .grow(1.0)
         .min_w(0.0)
         .w_full()
-        .child(shell::destination(s));
+        .child(shell::destination(s, cx.is_reduced_motion()));
     if s.inspector_open && s.selected.is_some() {
         detail = detail.child(inspector::view(s));
     }
@@ -350,7 +350,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         } else if s.screenshots.preview_open() {
             screenshots::preview(s)
         } else if s.home.grid.gallery_open() {
-            home::widget_gallery(s)
+            home::widget_gallery(s, cx.is_reduced_motion())
         } else if s.creating {
             create::view(s)
         } else if s.palette.open {
@@ -399,6 +399,26 @@ fn confirmation(s: &AppState) -> El {
         .radius(radii::LARGE)
         .border(borders::THIN, color(dark::stroke::SUBTLE));
     match s.confirmation.as_ref().unwrap() {
+        Confirmation::ProjectFile { root, operation } => project_files::dialog(panel, s, root, operation),
+        Confirmation::DiscardChange { target, path, untracked } => {
+            let (target, path, untracked) = (target.clone(), path.clone(), *untracked);
+            panel.key("discard-change-confirmation")
+                .child(text(if untracked { "Delete untracked file?" } else { "Discard unstaged changes?" }))
+                .child(caption(&path).wrap())
+                .child(caption(if untracked {
+                    "This permanently deletes the file."
+                } else {
+                    "The working file will be restored from the index. Staged changes will be kept."
+                }).wrap())
+                .child(row().justify_end().gap(spacing::SMALL)
+                    .child(cancel("cancel-discard-change"))
+                    .child(button("confirm-discard-change", if untracked { "Delete File" } else { "Discard Changes" })
+                        .fill(color(dark::status::CRASHED).alpha(0.25))
+                        .on_press_tx(move |s: &mut AppState, tx| {
+                            s.dismiss_overlay(tx);
+                            inspector::discard(s, &target, &path, untracked);
+                        })))
+        }
         Confirmation::RestartFresh(id) => {
             let id = id.clone();
             panel

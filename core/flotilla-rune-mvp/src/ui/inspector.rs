@@ -12,7 +12,7 @@ const MIN_WIDTH: f32 = 280.0;
 const MAX_WIDTH: f32 = 480.0;
 
 #[derive(Clone, PartialEq, Eq)]
-struct Target {
+pub(crate) struct Target {
     id: String,
     path: String,
 }
@@ -358,6 +358,7 @@ fn read_snapshot(path: String, comparison: bool) -> Snapshot {
 enum Action {
     Stage(String),
     Unstage(String),
+    Discard { path: String, untracked: bool },
     Commit(String),
 }
 
@@ -385,6 +386,7 @@ fn mutate(s: &mut AppState, source: &Target, action: Action) {
         let result = match action {
             Action::Stage(file) => git.stage(vec![file], path),
             Action::Unstage(file) => git.unstage(vec![file], path),
+            Action::Discard { path: file, untracked } => git.discard_file(file, path, untracked),
             Action::Commit(message) => git.commit(message, path, HashMap::new()),
         };
         let _ = tx.send(result.map_err(|error| error.to_string()));
@@ -394,6 +396,13 @@ fn mutate(s: &mut AppState, source: &Target, action: Action) {
         commit,
         rx,
     });
+}
+
+pub(super) fn discard(s: &mut AppState, source: &Target, path: &str, untracked: bool) {
+    let Some(file) = s.changes.files().and_then(|files| files.get(path)) else { return };
+    if file.stage != Stage::Staged && (file.stage == Stage::Untracked) == untracked {
+        mutate(s, source, Action::Discard { path: path.to_owned(), untracked });
+    }
 }
 
 fn commit(s: &mut AppState, source: &Target) {
@@ -760,6 +769,23 @@ fn file_row(
         } else {
             diff_badge(Some(&stat))
         });
+    if !comparison && file.stage != Stage::Staged {
+        let target = source.clone();
+        let path = path.to_owned();
+        let untracked = file.stage == Stage::Untracked;
+        line = line.child(
+            button_content(format!("changes-discard-{path}"), &format!("Discard changes in {path}"))
+                .padding(3.0)
+                .fill(color(dark::surfaces::SIDEBAR))
+                .child(icon(s, "trash-2", 12.0))
+                .disabled(pending)
+                .on_press_tx(move |s: &mut AppState, tx| {
+                    s.open_confirmation(Confirmation::DiscardChange {
+                        target: target.clone(), path: path.clone(), untracked,
+                    }, tx);
+                })
+        );
+    }
     if !file.diffs.is_empty() {
         let expanded = s.changes.expanded.as_deref() == Some(path);
         let path = path.to_owned();

@@ -5,7 +5,150 @@ use flotilla_core::{
     project::issues::{self, IssueSummary},
     store::CoreIssueLinkRecord,
 };
-use std::sync::mpsc::{self, Receiver, TryRecvError};
+use std::{
+    fs,
+    io::{self, Write},
+    path::{Path, PathBuf},
+    sync::mpsc::{self, Receiver, TryRecvError},
+};
+
+pub(crate) enum Attachment {
+    Path(String),
+    ClipboardPng(Vec<u8>),
+}
+
+pub(crate) fn attachment_directory(support_dir: &str, session_id: &str) -> Option<PathBuf> {
+    uuid::Uuid::parse_str(session_id).ok()?;
+    Some(Path::new(support_dir).join("attachments").join(session_id))
+}
+
+fn clipboard_filename(index: usize) -> String {
+    format!("clipboard-image-{}.png", index + 1)
+}
+
+pub(crate) fn goal_with_attachments(
+    goal: &str,
+    attachments: &[Attachment],
+    directory: &Path,
+) -> String {
+    if attachments.is_empty() {
+        return goal.to_owned();
+    }
+    let references = attachments
+        .iter()
+        .enumerate()
+        .map(|(index, attachment)| {
+            let path = match attachment {
+                Attachment::Path(path) => PathBuf::from(path),
+                Attachment::ClipboardPng(_) => directory.join(clipboard_filename(index)),
+            };
+            format!(
+                "@{}",
+                path.to_string_lossy()
+                    .replace('\\', "\\\\")
+                    .replace(' ', "\\ ")
+            )
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    if goal.trim().is_empty() {
+        format!("Attachments:\n{references}")
+    } else {
+        format!("{goal}\n\nAttachments:\n{references}")
+    }
+}
+
+pub(crate) fn save_clipboard_images(
+    attachments: &[Attachment],
+    directory: &Path,
+) -> io::Result<bool> {
+    if !attachments
+        .iter()
+        .any(|item| matches!(item, Attachment::ClipboardPng(_)))
+    {
+        return Ok(false);
+    }
+    fs::create_dir_all(
+        directory
+            .parent()
+            .expect("session attachment directory has a parent"),
+    )?;
+    let mut builder = fs::DirBuilder::new();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(directory)?;
+    let result = (|| {
+        for (index, item) in attachments.iter().enumerate() {
+            if let Attachment::ClipboardPng(bytes) = item {
+                fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(directory.join(clipboard_filename(index)))?
+                    .write_all(bytes)?;
+            }
+        }
+        Ok(true)
+    })();
+    if result.is_err() {
+        let _ = fs::remove_dir_all(directory);
+    }
+    result
+}
+
+fn attach_path(s: &mut AppState, path: String) {
+    if !s.busy
+        && !path.is_empty()
+        && !s
+            .attachments
+            .iter()
+            .any(|item| matches!(item, Attachment::Path(existing) if existing == &path))
+    {
+        s.attachments.push(Attachment::Path(path));
+    }
+}
+
+fn attach_files(s: &mut AppState, paths: &[PathBuf], _: &mut crate::Tx) {
+    for path in paths {
+        if path.is_file() {
+            if let Some(path) = path.to_str() {
+                attach_path(s, path.to_owned());
+            }
+        }
+    }
+}
+
+fn attach_paste(s: &mut AppState, content: &rune::ClipboardContent, tx: &mut crate::Tx) -> bool {
+    if s.busy {
+        return false;
+    }
+    if !content.files().is_empty() {
+        attach_files(s, content.files(), tx);
+        true
+    } else if let Some(image) = content.image() {
+        let bytes = s
+            .attachments
+            .iter()
+            .filter_map(|item| match item {
+                Attachment::ClipboardPng(bytes) => Some(bytes.len()),
+                _ => None,
+            })
+            .sum::<usize>();
+        if bytes + image.png().len() <= 32 * 1024 * 1024 {
+            s.attachments
+                .push(Attachment::ClipboardPng(image.png().to_vec()));
+        } else {
+            s.message = Some(
+                "Pasted images can total up to 32 MB. Remove an image or attach it by path.".into(),
+            );
+        }
+        true
+    } else {
+        false
+    }
+}
 
 #[derive(Default)]
 pub(crate) struct LauncherIssuePicker {
@@ -132,14 +275,14 @@ pub(super) fn view(s: &AppState) -> El {
             );
         if let Some(proj) = project {
             let root = proj.root_path.clone();
-            workspace = workspace.child(
-                button("launcher-from-issue", "From Issue…").on_press(move |s: &mut AppState| {
+            workspace = workspace.child(button("launcher-from-issue", "From Issue…").on_press(
+                move |s: &mut AppState| {
                     s.launcher_issues.open = !s.launcher_issues.open;
                     if s.launcher_issues.open && s.launcher_issues.results.is_none() && !s.fixture {
                         s.launcher_issues.load(root.clone());
                     }
-                }),
-            );
+                },
+            ));
             if s.launcher_issues.open {
                 let search_root = proj.root_path.clone();
                 let mut issue_box = col()
@@ -154,10 +297,14 @@ pub(super) fn view(s: &AppState) -> El {
                             .w_full()
                             .gap(spacing::X_SMALL)
                             .child(
-                                field(&s.launcher_issues.query, "launcher-issue-search", "Search issues…")
-                                    .single_line()
-                                    .grow(1.0)
-                                    .on_edit(|s: &mut AppState| &mut s.launcher_issues.query),
+                                field(
+                                    &s.launcher_issues.query,
+                                    "launcher-issue-search",
+                                    "Search issues…",
+                                )
+                                .single_line()
+                                .grow(1.0)
+                                .on_edit(|s: &mut AppState| &mut s.launcher_issues.query),
                             )
                             .child(button("launcher-issue-refresh", "Go").on_press(
                                 move |s: &mut AppState| {
@@ -170,7 +317,8 @@ pub(super) fn view(s: &AppState) -> El {
                 match &s.launcher_issues.results {
                     None => issue_box = issue_box.child(caption("Loading issues…")),
                     Some(Err(err)) => {
-                        issue_box = issue_box.child(caption(err).color(color(dark::status::CRASHED)))
+                        issue_box =
+                            issue_box.child(caption(err).color(color(dark::status::CRASHED)))
                     }
                     Some(Ok(list)) => {
                         let mut scroll = col()
@@ -188,20 +336,24 @@ pub(super) fn view(s: &AppState) -> El {
                                     &format!("#{} {}", item.number, item.title),
                                 )
                                 .w_full()
-                                .on_press(move |s: &mut AppState| {
-                                    let goal_text = format!("Resolve issue #{number}: {title}");
-                                    let previous_goal =
-                                        std::mem::replace(&mut s.goal, TextEdit::new(&goal_text));
-                                    s.issue_draft = Some((
-                                        CoreIssueLinkRecord {
-                                            number,
-                                            title: title.clone(),
-                                            url: url.clone(),
-                                        },
-                                        previous_goal,
-                                    ));
-                                    s.launcher_issues.open = false;
-                                }),
+                                .on_press(
+                                    move |s: &mut AppState| {
+                                        let goal_text = format!("Resolve issue #{number}: {title}");
+                                        let previous_goal = std::mem::replace(
+                                            &mut s.goal,
+                                            TextEdit::new(&goal_text),
+                                        );
+                                        s.issue_draft = Some((
+                                            CoreIssueLinkRecord {
+                                                number,
+                                                title: title.clone(),
+                                                url: url.clone(),
+                                            },
+                                            previous_goal,
+                                        ));
+                                        s.launcher_issues.open = false;
+                                    },
+                                ),
                             );
                         }
                         issue_box = issue_box.child(scroll);
@@ -404,10 +556,20 @@ pub(super) fn view(s: &AppState) -> El {
                 .disabled(s.attachment_input.text.trim().is_empty())
                 .on_press(|s: &mut AppState| {
                     let path = s.attachment_input.text.trim().to_owned();
-                    if !path.is_empty() && !s.attachments.contains(&path) {
-                        s.attachments.push(path);
-                    }
+                    attach_path(s, path);
                     s.attachment_input = TextEdit::new("");
+                }),
+        )
+        .child(
+            button("launcher-paste-image", "Paste Image")
+                .disabled(s.busy)
+                .on_press_tx(|_: &mut AppState, tx| {
+                    tx.read_clipboard(|s: &mut AppState, content, tx| {
+                        if !attach_paste(s, content, tx) {
+                            s.message =
+                                Some("The clipboard does not contain an image or file.".into());
+                        }
+                    })
                 }),
         );
 
@@ -419,17 +581,22 @@ pub(super) fn view(s: &AppState) -> El {
         .child(
             field(&s.goal, "goal", "Describe the outcome…")
                 .h(layout::terminal::MIN_HEIGHT / 2.2)
-                .on_edit(|s: &mut AppState| &mut s.goal),
+                .on_edit(|s: &mut AppState| &mut s.goal)
+                .on_input_paste(attach_paste),
         )
         .child(attachments_row);
 
     if !s.attachments.is_empty() {
-        let mut strip = row().w_full().gap(spacing::X_SMALL);
-        for (idx, path) in s.attachments.iter().enumerate() {
-            let name = std::path::Path::new(path)
-                .file_name()
-                .and_then(|n| n.to_str())
-                .unwrap_or(path);
+        let mut strip = row().w_full().flex_wrap().gap(spacing::X_SMALL);
+        for (idx, attachment) in s.attachments.iter().enumerate() {
+            let name = match attachment {
+                Attachment::Path(path) => Path::new(path)
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .unwrap_or(path)
+                    .to_owned(),
+                Attachment::ClipboardPng(_) => clipboard_filename(idx),
+            };
             strip = strip.child(
                 row()
                     .center_y()
@@ -438,15 +605,16 @@ pub(super) fn view(s: &AppState) -> El {
                     .py(3.0)
                     .radius(radii::SMALL)
                     .fill(color(dark::surfaces::PANEL))
-                    .child(caption(name).font(theme::MONO_CAPTION))
+                    .child(caption(&name).font(theme::MONO_CAPTION))
                     .child(
-                        button(format!("launcher-remove-attachment-{idx}"), "×").on_press(
-                            move |s: &mut AppState| {
+                        button(format!("launcher-remove-attachment-{idx}"), "×")
+                            .help(format!("Remove {name}"))
+                            .disabled(s.busy)
+                            .on_press(move |s: &mut AppState| {
                                 if idx < s.attachments.len() {
                                     s.attachments.remove(idx);
                                 }
-                            },
-                        ),
+                            }),
                     ),
             );
         }
@@ -477,6 +645,10 @@ pub(super) fn view(s: &AppState) -> El {
         .key("create-session-modal")
         .role("dialog")
         .label("New Session")
+        .on_drop_files(attach_files)
+        .on_paste_content(|s: &mut AppState, content, tx| {
+            attach_paste(s, content, tx);
+        })
         .w(740.0)
         .max_h(layout::modal::MAX_HEIGHT + 60.0)
         .padding(spacing::X_LARGE)
@@ -588,4 +760,30 @@ fn picker<T: Clone + 'static>(
         picker = picker.child(menu);
     }
     picker
+}
+
+#[cfg(test)]
+mod attachment_tests {
+    use super::*;
+
+    #[test]
+    fn clipboard_image_is_saved_where_the_launch_prompt_points() {
+        let root = std::env::temp_dir().join(format!("rune attachments {}", uuid::Uuid::new_v4()));
+        let id = uuid::Uuid::new_v4().to_string();
+        let directory = attachment_directory(root.to_str().unwrap(), &id).unwrap();
+        let bytes = include_bytes!("../../assets/sailboat.fill.png").to_vec();
+        let attachments = vec![
+            Attachment::Path("/tmp/Existing image.png".into()),
+            Attachment::ClipboardPng(bytes.clone()),
+        ];
+        let saved = save_clipboard_images(&attachments, &directory);
+        let file = directory.join("clipboard-image-2.png");
+        let actual = fs::read(&file);
+        let _ = fs::remove_dir_all(&root);
+        assert!(saved.unwrap());
+        assert_eq!(actual.unwrap(), bytes);
+        let goal = goal_with_attachments("Review the image", &attachments, &directory);
+        assert!(goal.starts_with("Review the image\n\nAttachments:\n@/tmp/Existing\\ image.png\n"));
+        assert!(goal.ends_with(&format!("@{}", file.to_string_lossy().replace(' ', "\\ "))));
+    }
 }

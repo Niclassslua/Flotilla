@@ -2,7 +2,10 @@ use super::*;
 use flotilla_core::project::files::{self, FileContent, FileEntry};
 use std::{
     path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        mpsc,
+    },
 };
 
 static DOCUMENT_ID: AtomicU64 = AtomicU64::new(1);
@@ -121,11 +124,37 @@ pub(super) fn status(message: &str) -> El {
     caption(message).role("status").wrap()
 }
 
+#[derive(Clone)]
+pub(crate) enum FileOperation {
+    Menu { path: PathBuf, directory: bool },
+    New { parent: PathBuf, directory: bool },
+    Rename(PathBuf),
+    Trash(PathBuf),
+}
+
+impl FileOperation {
+    pub(crate) fn focus_key(&self) -> &'static str {
+        match self {
+            Self::New { .. } | Self::Rename(_) => "project-file-name",
+            Self::Menu { .. } | Self::Trash(_) => "project-file-cancel",
+        }
+    }
+}
+
+enum FileChange {
+    Created { path: PathBuf, directory: bool },
+    Renamed { from: PathBuf, to: PathBuf },
+    Trashed(PathBuf),
+}
+
 #[derive(Default)]
 pub(crate) struct Files {
     directories: HashMap<PathBuf, Vec<FileEntry>>,
     active: Option<PathBuf>,
     search: TextEdit,
+    name: TextEdit,
+    operation: Option<mpsc::Receiver<Result<FileChange, String>>>,
+    operation_error: Option<String>,
     editor: Editor,
     error: Option<String>,
 }
@@ -188,6 +217,296 @@ impl Files {
     }
 }
 
+fn open_action(s: &mut AppState, root: &str, operation: FileOperation, tx: &mut crate::Tx) {
+    let Some(files) = s.project_files.get_mut(root) else {
+        return;
+    };
+    if files.operation.is_some() {
+        return;
+    }
+    files.name = TextEdit::new(match &operation {
+        FileOperation::Rename(path) => path.file_name().unwrap_or_default().to_string_lossy(),
+        _ => "".into(),
+    });
+    files.operation_error = None;
+    s.open_confirmation(
+        Confirmation::ProjectFile {
+            root: root.into(),
+            operation,
+        },
+        tx,
+    );
+}
+
+pub(crate) fn operation_pending(s: &AppState, root: &str) -> bool {
+    s.project_files
+        .get(root)
+        .is_some_and(|files| files.operation.is_some())
+}
+
+fn execute(s: &mut AppState, root: &str, operation: &FileOperation) {
+    let Some(state) = s.project_files.get_mut(root) else {
+        return;
+    };
+    if state.editor.dirty() || state.operation.is_some() {
+        return;
+    }
+    let root = PathBuf::from(root);
+    let operation = operation.clone();
+    let name = state.name.text.trim().to_owned();
+    state.operation_error = None;
+    let (send, receive) = mpsc::channel();
+    state.operation = Some(receive);
+    std::thread::spawn(move || {
+        let result = match operation {
+            FileOperation::New { parent, directory } => {
+                files::create_item(&root, &parent, &name, directory)
+                    .map(|path| FileChange::Created { path, directory })
+                    .map_err(|error| error.to_string())
+            }
+            FileOperation::Rename(from) => files::rename_item(&root, &from, &name)
+                .map(|to| FileChange::Renamed { from, to })
+                .map_err(|error| error.to_string()),
+            FileOperation::Trash(path) => trash(&root, &path).map(|()| FileChange::Trashed(path)),
+            FileOperation::Menu { .. } => unreachable!(),
+        };
+        let _ = send.send(result);
+    });
+}
+
+fn trash(root: &Path, path: &Path) -> Result<(), String> {
+    use flotilla_core::runtime::{run_command, CommandSpec};
+    let path = files::trash_target(root, path).map_err(|error| error.to_string())?;
+    let path = path
+        .to_str()
+        .ok_or("This file name cannot be moved to Trash.")?;
+    let output = run_command(
+        CommandSpec {
+            executable: "gio".into(),
+            arguments: vec!["trash".into(), "--".into(), path.into()],
+            working_directory: None,
+            environment_overrides: HashMap::new(),
+            removed_environment_keys: Vec::new(),
+            stdin: None,
+            timeout_ms: Some(10_000),
+        },
+        None,
+    )
+    .map_err(|error| error.to_string())?;
+    if output.exit_code != 0 {
+        return Err(format!("Could not move to Trash: {}", output.stderr.trim()));
+    }
+    Ok(())
+}
+
+pub(crate) fn poll(s: &mut AppState, tx: &mut crate::Tx) -> bool {
+    let mut changed = false;
+    let mut completed = false;
+    for (root, state) in &mut s.project_files {
+        let Some(operation) = &state.operation else {
+            continue;
+        };
+        let result = match operation.try_recv() {
+            Ok(result) => result,
+            Err(mpsc::TryRecvError::Disconnected) => Err("The file operation stopped.".into()),
+            Err(mpsc::TryRecvError::Empty) => continue,
+        };
+        changed = true;
+        state.operation = None;
+        let change = match result {
+            Ok(change) => change,
+            Err(error) => {
+                state.operation_error = Some(error);
+                continue;
+            }
+        };
+        let path = Path::new(root);
+        match change {
+            FileChange::Created {
+                path: created,
+                directory,
+            } => {
+                if let Some(parent) = created.parent() {
+                    state.load_directory(path, parent.to_owned());
+                }
+                if directory {
+                    state.load_directory(path, created);
+                } else {
+                    state.open(path, created);
+                }
+            }
+            FileChange::Renamed { from, to } => {
+                let expanded: Vec<_> = state
+                    .directories
+                    .keys()
+                    .filter_map(|path| {
+                        path.strip_prefix(&from)
+                            .ok()
+                            .map(|suffix| (path.clone(), to.join(suffix)))
+                    })
+                    .collect();
+                for (prior, next) in expanded {
+                    state.directories.remove(&prior);
+                    state.load_directory(path, next);
+                }
+                if let Some(active) = &state.active {
+                    if let Ok(suffix) = active.strip_prefix(&from) {
+                        let next = if suffix.as_os_str().is_empty() {
+                            to
+                        } else {
+                            to.join(suffix)
+                        };
+                        state.open(path, next);
+                    }
+                }
+            }
+            FileChange::Trashed(removed) => {
+                state
+                    .directories
+                    .retain(|path, _| !path.starts_with(&removed));
+                if state
+                    .active
+                    .as_ref()
+                    .is_some_and(|active| active.starts_with(&removed))
+                {
+                    state.active = None;
+                    state.editor = Editor::default();
+                }
+            }
+        }
+        state.refresh(path);
+        if matches!(&s.confirmation, Some(Confirmation::ProjectFile { root: shown, .. }) if shown == root)
+        {
+            completed = true;
+        }
+    }
+    if completed {
+        s.dismiss_overlay(tx);
+        tx.focus("project-files-new", true);
+    }
+    changed
+}
+
+pub(super) fn dialog(panel: El, s: &AppState, root: &str, operation: &FileOperation) -> El {
+    let state = &s.project_files[root];
+    let pending = state.operation.is_some();
+    let cancel = button("project-file-cancel", "Cancel")
+        .disabled(pending)
+        .on_press_tx(AppState::dismiss_overlay);
+    if let FileOperation::Menu { path, directory } = operation {
+        let parent = if *directory {
+            path.clone()
+        } else {
+            path.parent().unwrap_or(Path::new("")).to_owned()
+        };
+        let action = |key, label, action: FileOperation| {
+            let root = root.to_owned();
+            button(key, label)
+                .disabled(state.editor.dirty())
+                .on_press_tx(move |s: &mut AppState, tx| {
+                    open_action(s, &root, action.clone(), tx);
+                })
+        };
+        let copy = Path::new(root).join(path).to_string_lossy().into_owned();
+        return panel
+            .key("project-file-menu")
+            .child(text(path.display().to_string()).wrap())
+            .children(
+                state
+                    .editor
+                    .dirty()
+                    .then(|| caption("Save or discard your edits to change files.").wrap()),
+            )
+            .child(action(
+                "project-file-menu-new",
+                "New File…",
+                FileOperation::New {
+                    parent: parent.clone(),
+                    directory: false,
+                },
+            ))
+            .child(action(
+                "project-file-menu-folder",
+                "New Folder…",
+                FileOperation::New {
+                    parent,
+                    directory: true,
+                },
+            ))
+            .child(action(
+                "project-file-menu-rename",
+                "Rename…",
+                FileOperation::Rename(path.clone()),
+            ))
+            .child(button("project-file-copy-path", "Copy Path").on_press_tx(
+                move |s: &mut AppState, tx| {
+                    tx.copy(copy.clone());
+                    s.dismiss_overlay(tx);
+                },
+            ))
+            .child(action(
+                "project-file-menu-trash",
+                "Delete…",
+                FileOperation::Trash(path.clone()),
+            ))
+            .child(cancel);
+    }
+    let (title, submit) = match operation {
+        FileOperation::New {
+            directory: true, ..
+        } => ("New Folder", "Create Folder"),
+        FileOperation::New {
+            directory: false, ..
+        } => ("New File", "Create File"),
+        FileOperation::Rename(_) => ("Rename", "Rename"),
+        FileOperation::Trash(_) => ("Move to Trash?", "Move to Trash"),
+        FileOperation::Menu { .. } => unreachable!(),
+    };
+    let trashing = matches!(operation, FileOperation::Trash(_));
+    let disabled =
+        pending || state.editor.dirty() || (!trashing && state.name.text.trim().is_empty());
+    let mut panel = panel.key("project-file-operation").child(text(title));
+    if let FileOperation::Trash(path) = operation {
+        panel = panel.child(caption(path.display().to_string()).wrap());
+    } else {
+        let edit_root = root.to_owned();
+        let submit_root = root.to_owned();
+        let submit_operation = operation.clone();
+        panel = panel.child(
+            field(&state.name, "project-file-name", "Name")
+                .single_line()
+                .disabled(pending)
+                .on_edit(move |s: &mut AppState| {
+                    &mut s.project_files.get_mut(&edit_root).unwrap().name
+                })
+                .on_input_key(move |s: &mut AppState, event, _| {
+                    if matches!(event.key, rune::Key::Enter) {
+                        if !s.project_files[&submit_root].name.text.trim().is_empty() {
+                            execute(s, &submit_root, &submit_operation);
+                        }
+                        true
+                    } else {
+                        false
+                    }
+                }),
+        );
+    }
+    let root = root.to_owned();
+    let operation = operation.clone();
+    panel
+        .children(state.operation_error.as_ref().map(|error| status(error)))
+        .child(
+            row().justify_end().gap(spacing::SMALL).child(cancel).child(
+                button(
+                    "project-file-submit",
+                    if pending { "Working…" } else { submit },
+                )
+                .disabled(disabled)
+                .on_press(move |s: &mut AppState| execute(s, &root, &operation)),
+            ),
+        )
+}
+
 pub(crate) fn enter(s: &mut AppState, root: &str) {
     if !s.project_files.contains_key(root) {
         let mut files = Files::default();
@@ -214,19 +533,38 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
         .scroll(rune::ScrollSpec::default());
     let refresh_root = root.to_owned();
     let search_root = root.to_owned();
+    let new_root = root.to_owned();
     let mut tree = col()
         .w(260.0)
         .h_full()
         .padding(spacing::MEDIUM)
         .gap(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
-        .border_sides([0.0, borders::HAIRLINE, 0.0, 0.0], color(dark::stroke::SUBTLE))
+        .border_sides(
+            [0.0, borders::HAIRLINE, 0.0, 0.0],
+            color(dark::stroke::SUBTLE),
+        )
         .child(
             row()
                 .center_y()
                 .gap(spacing::SMALL)
                 .child(text("Files"))
                 .child(el().grow(1.0))
+                .child(
+                    button("project-files-new", "New File…")
+                        .disabled(files.editor.dirty())
+                        .on_press_tx(move |s: &mut AppState, tx| {
+                            open_action(
+                                s,
+                                &new_root,
+                                FileOperation::New {
+                                    parent: PathBuf::new(),
+                                    directory: false,
+                                },
+                                tx,
+                            )
+                        }),
+                )
                 .child(button("project-files-refresh", "Refresh").on_press(
                     move |s: &mut AppState| {
                         s.project_files
@@ -328,7 +666,34 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
                     files.open(Path::new(&row_root), row_path.clone());
                 }
             });
-        list = list.child(btn);
+        let menu = FileOperation::Menu {
+            path: path.clone(),
+            directory,
+        };
+        let menu_root = root.to_owned();
+        let context_menu = menu.clone();
+        let context_root = menu_root.clone();
+        list =
+            list.child(
+                row()
+                    .w_full()
+                    .center_y()
+                    .child(btn.w(0.0).grow(1.0).on_secondary_press(
+                        move |s: &mut AppState, _, tx| {
+                            open_action(s, &context_root, context_menu.clone(), tx);
+                        },
+                    ))
+                    .child(
+                        button_content(
+                            format!("project-files-actions-{}", path.display()),
+                            &format!("Actions for {}", path.display()),
+                        )
+                        .child(caption("⋯"))
+                        .on_press_tx(move |s: &mut AppState, tx| {
+                            open_action(s, &menu_root, menu.clone(), tx)
+                        }),
+                    ),
+            );
         if expanded {
             list = tree_rows(files, root, path, depth + 1, list);
         }

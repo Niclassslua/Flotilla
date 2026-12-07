@@ -392,6 +392,30 @@ fn unstage_before_first_commit_preserves_worktree_edits_and_other_staged_files()
 }
 
 #[test]
+fn discarding_one_file_keeps_its_staged_edits_and_rechecks_the_file_kind() {
+    let tr = TestRepo::new();
+    let repo = tr.repo_str();
+    tr.write_repo_file("README.md", "staged edit\n");
+    tr.git.stage(vec!["README.md".into()], repo.clone()).unwrap();
+    tr.write_repo_file("README.md", "unstaged edit\n");
+    fs::create_dir(tr.repo.join("scratch")).unwrap();
+    tr.write_repo_file("scratch/[temp].txt", "delete me\n");
+    tr.write_repo_file("scratch/t.txt", "keep me\n");
+
+    assert!(tr.git.discard_file("README.md".into(), repo.clone(), true).is_err());
+    assert_eq!(fs::read_to_string(tr.repo.join("README.md")).unwrap(), "unstaged edit\n");
+    tr.git.discard_file("README.md".into(), repo.clone(), false).unwrap();
+    assert_eq!(fs::read_to_string(tr.repo.join("README.md")).unwrap(), "staged edit\n");
+    let status = tr.git.status(repo.clone()).unwrap();
+    let readme = status.iter().find(|row| row.path == "README.md").unwrap();
+    assert_eq!((readme.index_status.as_str(), readme.worktree_status.as_str()), ("M", " "));
+    assert!(tr.git.changes(repo.clone()).unwrap().status.iter().any(|entry| entry.path == "scratch/[temp].txt"));
+    tr.git.discard_file("scratch/[temp].txt".into(), repo, true).unwrap();
+    assert!(!tr.repo.join("scratch/[temp].txt").exists());
+    assert_eq!(fs::read_to_string(tr.repo.join("scratch/t.txt")).unwrap(), "keep me\n");
+}
+
+#[test]
 fn stage_unstage_discard_commit_push_and_fetch() {
     let tr = TestRepo::new();
     let repo = tr.repo_str();

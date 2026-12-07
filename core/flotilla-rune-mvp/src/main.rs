@@ -27,6 +27,8 @@ use std::{
 enum Confirmation {
     Delete(String),
     RestartFresh(String),
+    DiscardChange { target: ui::inspector::Target, path: String, untracked: bool },
+    ProjectFile { root: String, operation: ui::project_files::FileOperation },
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -94,7 +96,8 @@ struct AppState {
     creating: bool,
     stay_on_create: bool,
     refocus_goal: bool,
-    attachments: Vec<String>,
+    attachments: Vec<ui::create::Attachment>,
+    pending_attachment_session: Option<String>,
     attachment_input: TextEdit,
     launcher_issues: ui::create::LauncherIssuePicker,
     ready: bool,
@@ -186,6 +189,7 @@ impl AppState {
             stay_on_create: false,
             refocus_goal: false,
             attachments: Vec::new(),
+            pending_attachment_session: None,
             attachment_input: TextEdit::new(""),
             launcher_issues: ui::create::LauncherIssuePicker::default(),
             ready: false,
@@ -247,30 +251,39 @@ impl AppState {
     }
 
     fn create(&mut self) {
-        let mut goal = self.goal.text.clone();
-        if !self.attachments.is_empty() {
-            let refs: Vec<String> = self
-                .attachments
-                .iter()
-                .map(|path| format!("@{path}"))
-                .collect();
-            if !goal.trim().is_empty() {
-                goal.push_str("\n\n");
-            }
-            goal.push_str(&format!("Attachments: {}", refs.join(" ")));
+        if self.busy || !self.ready || self.fixture {
+            return;
         }
-        match self.draft.launch(&self.directory.text, &goal) {
-            Ok(input) => {
-                let request = match &self.issue_draft {
-                    Some((issue, _)) => Request::CreateLinked(input, issue.clone()),
-                    None => Request::Create(input),
-                };
-                self.request(request);
-            }
+        let session_id = uuid::Uuid::new_v4().to_string();
+        let directory = ui::create::attachment_directory(&self.service.tmux.support_dir, &session_id).unwrap();
+        let goal = ui::create::goal_with_attachments(&self.goal.text, &self.attachments, &directory);
+        let mut input = match self.draft.launch(&self.directory.text, &goal) {
+            Ok(input) => input,
             Err(error) => {
                 self.stay_on_create = false;
                 self.message = Some(error);
+                return;
             }
+        };
+        match ui::create::save_clipboard_images(&self.attachments, &directory) {
+            Ok(true) => {
+                input.id = Some(session_id.clone());
+                self.pending_attachment_session = Some(session_id);
+            }
+            Ok(false) => {}
+            Err(error) => {
+                self.stay_on_create = false;
+                self.message = Some(format!("Could not save attachments: {error}"));
+                return;
+            }
+        }
+        let request = match &self.issue_draft {
+            Some((issue, _)) => Request::CreateLinked(input, issue.clone()),
+            None => Request::Create(input),
+        };
+        self.request(request);
+        if !self.busy && self.pending_attachment_session.take().is_some() {
+            let _ = std::fs::remove_dir_all(directory);
         }
     }
 
@@ -397,6 +410,8 @@ impl AppState {
                 match &confirmation {
                     Confirmation::Delete(_) => "cancel-delete-session",
                     Confirmation::RestartFresh(_) => "cancel-restart-fresh-session",
+                    Confirmation::DiscardChange { .. } => "cancel-discard-change",
+                    Confirmation::ProjectFile { operation, .. } => operation.focus_key(),
                 },
                 true,
             );
@@ -405,6 +420,9 @@ impl AppState {
     }
 
     fn dismiss_overlay(&mut self, tx: &mut Tx) {
+        if matches!(&self.confirmation, Some(Confirmation::ProjectFile { root, .. }) if ui::project_files::operation_pending(self, root)) {
+            return;
+        }
         if !self.busy {
             self.creating = false;
             if let Some((_, previous_goal)) = self.issue_draft.take() {
@@ -975,6 +993,9 @@ impl AppState {
                     }
                 }
                 if let Some(id) = deleted.as_ref() {
+                    if let Some(path) = ui::create::attachment_directory(&self.service.tmux.support_dir, id) {
+                        let _ = std::fs::remove_dir_all(path);
+                    }
                     if self.focused_session_id.as_ref() == Some(id) {
                         self.focused_session_id = None;
                     }
@@ -1028,6 +1049,13 @@ impl AppState {
                     self.message = Some(messages.join(" "));
                 } else if let Some(success) = success {
                     self.message = Some(success.into());
+                }
+                if matches!(action, Some(Action::Create)) {
+                    if let Some(id) = self.pending_attachment_session.take().filter(|id| !self.sessions.iter().any(|session| &session.id == id)) {
+                        if let Some(path) = ui::create::attachment_directory(&self.service.tmux.support_dir, &id) {
+                            let _ = std::fs::remove_dir_all(path);
+                        }
+                    }
                 }
                 if let Some(id) = created {
                     self.goal = self.issue_draft.take().map_or_else(
@@ -1125,6 +1153,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     changed |= ui::inspector_log::poll(s);
     changed |= ui::inspector_checks::poll(s);
     changed |= ui::project_git::poll(s);
+    changed |= ui::project_files::poll(s, tx);
     changed |= ui::review::poll(s);
     changed |= ui::project_issues::poll(s);
     changed |= ui::project_knowledge::poll(s);
@@ -1304,6 +1333,29 @@ mod tests {
             AppState::with_service(SessionService::start_with_config(cfg)),
             dir,
         )
+    }
+
+    #[test]
+    fn file_menu_copies_the_absolute_path_to_the_clipboard() {
+        let (mut state, root) = test_state();
+        let root = root.to_str().unwrap();
+        ui::project_files::enter(&mut state, root);
+        state.confirmation = Some(Confirmation::ProjectFile {
+            root: root.into(),
+            operation: ui::project_files::FileOperation::Menu {
+                path: "notes/Release plan.md".into(),
+                directory: false,
+            },
+        });
+        let mut runtime = rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let clipboard = rune::clipboard::memory();
+        runtime.use_clipboard(&clipboard);
+        runtime.frame(0.0);
+        let (x, y) = runtime.find("project-file-copy-path").expect("Copy Path is visible");
+        runtime.pointer_down(x, y);
+        runtime.pointer_up(x, y);
+        runtime.frame(0.0);
+        assert_eq!(&*clipboard.text().expect("Clipboard was written"), &format!("{root}/notes/Release plan.md"));
     }
 
     #[test]
