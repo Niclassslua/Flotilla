@@ -11,6 +11,8 @@ use flotilla_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
+mod charts;
+
 const GAP: f32 = 16.0;
 const CARD_PADDING: f32 = 14.0;
 const CARD_RADIUS: f32 = 20.0;
@@ -346,6 +348,8 @@ pub(crate) struct Grid {
     drag: Option<Dragging>,
     resize: Option<Resize>,
     width: f32,
+    /// Codebase growth's inline project pick; transient, like Mac's `@State`.
+    growth_focus: Option<String>,
     feeds: HashMap<String, Feed>,
 }
 
@@ -362,6 +366,7 @@ impl Default for Grid {
             drag: None,
             resize: None,
             width: DEFAULT_GRID_WIDTH,
+            growth_focus: None,
             feeds: HashMap::new(),
         }
     }
@@ -1006,7 +1011,7 @@ fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4]) -> El {
     let mut outer = el()
         .key(format!("home-widget-slot-{}", entry.id))
         .child(
-            card(s, entry, kind, grid.live_size(entry), false)
+            card(s, entry, kind, grid.live_size(entry), [frame[2], frame[3]], false)
                 .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
                 .on_secondary_press_local(move |s: &mut AppState, press, _| {
                     s.home.grid.settings = None;
@@ -1087,7 +1092,7 @@ fn placed_card(s: &AppState, entry: &Entry, frame: [f32; 4]) -> El {
 }
 
 /// `HomeWidgetCard`: surface, hairline edge, glyph + title (+ count, + config summary).
-fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, preview: bool) -> El {
+fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, dims: [f32; 2], preview: bool) -> El {
     let scope = scope(s, entry);
     let count = match kind {
         Kind::NeedsYou => Some(queue(s, FleetSmartList::NeedsYou, &scope).len()),
@@ -1123,7 +1128,7 @@ fn card(s: &AppState, entry: &Entry, kind: Kind, size: Size, preview: bool) -> E
     }
     let body = match scope {
         Scope::Removed => removed_state(s, entry),
-        _ => content(s, entry, kind, size, &scope),
+        _ => content(s, entry, kind, size, [dims[0] - 2.0 * CARD_PADDING, dims[1] - 2.0 * CARD_PADDING - 16.0 - spacing::SMALL - 2.0], &scope),
     };
     let editing = !preview && s.home.grid.editing;
     col()
@@ -1362,7 +1367,7 @@ fn empty_state(s: &AppState, geometry: &Geometry) -> El {
     for (column, kind) in [Kind::Streak, Kind::Today, Kind::Share].into_iter().take(geometry.columns).enumerate() {
         let [x, y, w, h] = geometry.frame((column, 0), (1, 1));
         layer = layer.child(
-            card(s, &Entry::new(kind, Size::Small), kind, Size::Small, true)
+            card(s, &Entry::new(kind, Size::Small), kind, Size::Small, [w, h], true)
                 .pin(Some(x), Some(y), None, None)
                 .size(w, h)
                 .opacity(0.32)
@@ -1483,7 +1488,7 @@ pub(crate) fn gallery(s: &AppState) -> El {
         )
         .child(
             col().w_full().grow(1.0).min_h(0.0).center().child(
-                card(s, &Entry::new(selection, size), selection, size, true)
+                card(s, &Entry::new(selection, size), selection, size, natural, true)
                     .size(natural[0], natural[1])
                     .scale(scale)
                     .a11y_hidden(),
@@ -1525,11 +1530,11 @@ pub(crate) fn gallery(s: &AppState) -> El {
 
 // MARK: - Content
 
-fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, scope: &Scope) -> El {
+fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, area: [f32; 2], scope: &Scope) -> El {
     let projects = scoped_projects(s, scope);
     match kind {
-        Kind::NeedsYou => return session_list(s, queue(s, FleetSmartList::NeedsYou, scope), size, "home-needs-you"),
-        Kind::Review => return session_list(s, queue(s, FleetSmartList::Ready, scope), size, "home-review"),
+        Kind::NeedsYou => return charts::needs_you(s, queue(s, FleetSmartList::NeedsYou, scope), size),
+        Kind::Review => return charts::review(s, queue(s, FleetSmartList::Ready, scope), size),
         Kind::LooseEnds => return loose_ends(s, &projects, size),
         Kind::Screenshots => return screenshots(s, entry, scope, size),
         Kind::HotFiles => return hot_files(s, entry, scope, size),
@@ -1551,99 +1556,13 @@ fn content(s: &AppState, entry: &Entry, kind: Kind, size: Size, scope: &Scope) -
     match kind {
         Kind::Streak => streak(s, &activity),
         Kind::Today => today(s, &activity, scope, size),
-        Kind::Contributions => {
-            let today = s.home.clock.today();
-            let weeks: i64 = if size == Size::Wide { 53 } else { 26 };
-            let first = today - weekday(today) as i64 - (weeks - 1) * 7;
-            let mut cells = row().w_full().gap(2.0);
-            for week in 0..weeks {
-                let mut column = col().grow(1.0).min_w(0.0).gap(2.0);
-                for day in 0..7 {
-                    let ago = today - (first + week * 7 + day);
-                    let count = usize::try_from(ago).ok().and_then(|ago| activity.contributions.get(ago).copied());
-                    let ink = match count {
-                        Some(0) => color(dark::stroke::SUBTLE),
-                        Some(count) => accent().alpha((0.25 + 0.15 * count as f32).min(1.0)),
-                        None => rune::Color::TRANSPARENT,
-                    };
-                    let mut cell = el().w_full().h(9.0).radius(2.0).fill(ink);
-                    if let Some(count) = count {
-                        cell = cell.help(format!("{} · {ago} days ago · {count} commits", WEEKDAYS[day as usize]));
-                    }
-                    column = column.child(cell);
-                }
-                cells = cells.child(column);
-            }
-            let shown: usize = activity.contributions.iter().take((weeks * 7) as usize).sum();
-            col()
-                .w_full()
-                .gap(spacing::SMALL)
-                .child(caption(if size == Size::Wide {
-                    format!("{total} commits in the past year")
-                } else {
-                    format!("{shown} commits in the past 6 months")
-                }))
-                .child(cells)
-        }
-        Kind::Rhythm => {
-            let added: i64 = activity.lines.iter().map(|pair| pair.0).sum();
-            let removed: i64 = activity.lines.iter().map(|pair| pair.1).sum();
-            col()
-                .w_full()
-                .gap(spacing::SMALL)
-                .child(caption(format!("+{added} / −{removed} lines · last {window} days")))
-                .child(bars(activity.lines.iter().rev().map(|&(add, del)| add + del), false))
-        }
-        Kind::Share => {
-            let total: usize = activity.share.values().sum();
-            let mut shares: Vec<_> = activity.share.iter().collect();
-            shares.sort_by_key(|(name, count)| (std::cmp::Reverse(**count), **name));
-            if total == 0 {
-                return all_clear(s, &format!("No commits in the last {window} days."));
-            }
-            let limit = match size {
-                Size::Small => 2,
-                Size::Medium | Size::Wide => 4,
-                Size::Large => 8,
-            };
-            shares.into_iter().take(limit).fold(col().gap(4.0), |rows, (name, count)| {
-                rows.child(caption(format!("{name} · {count} ({:.0}%)", *count as f64 / total as f64 * 100.0)))
-            })
-        }
-        Kind::Hours => col()
-            .w_full()
-            .gap(spacing::SMALL)
-            .child(caption(format!("Commits by local hour · last {window} days")))
-            .child(hour_grid(&activity.hours)),
-        Kind::Growth => col()
-            .w_full()
-            .gap(spacing::SMALL)
-            .child(caption(format!(
-                "{:+} net lines · last {} weeks",
-                activity.growth.iter().sum::<i64>(),
-                activity.growth.len()
-            )))
-            .child(bars(activity.growth.iter().rev().copied(), true)),
+        Kind::Contributions => charts::contributions(s, &activity, size, area),
+        Kind::Rhythm => charts::rhythm(s, &activity, area),
+        Kind::Share => charts::share(s, &activity, size, area),
+        Kind::Hours => charts::hours(s, &activity, area),
+        Kind::Growth => charts::growth(s, entry, scope, area),
         _ => el(),
     }
-}
-
-fn session_list(s: &AppState, sessions: Vec<&CoreSessionRecord>, size: Size, prefix: &str) -> El {
-    if sessions.is_empty() {
-        return all_clear(s, "All clear");
-    }
-    let limit = match size {
-        Size::Small => 2,
-        Size::Medium | Size::Wide => 3,
-        Size::Large => 8,
-    };
-    sessions.into_iter().take(limit).fold(col().w_full().gap(4.0), |rows, session| {
-        let id = session.id.clone();
-        rows.child(
-            button(format!("{prefix}-session-{id}"), &session.title)
-                .on_press(move |s: &mut AppState| s.select(id.clone())),
-        )
-    })
 }
 
 // MARK: - Streak (small)
