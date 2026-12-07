@@ -332,7 +332,7 @@ fn active_tool_fill(active: bool) -> rune::Color {
     }
 }
 
-pub(super) fn destination(s: &AppState) -> El {
+pub(super) fn destination(s: &AppState, reduced_motion: bool) -> El {
     match &s.destination {
         Destination::Session(_) => session::view(s),
         Destination::AllSessions | Destination::SmartList(_) => {
@@ -363,7 +363,7 @@ pub(super) fn destination(s: &AppState) -> El {
                     .child(board::view(s)),
             }
         }
-        Destination::Home => home::view(s),
+        Destination::Home => home::view(s, reduced_motion),
         Destination::Project(id) => project_overview::view(s, id),
         Destination::ProjectGitContext(id, _) => project_tool(s, id, ProjectTool::Git),
         Destination::ProjectTool(id, tool) => project_tool(s, id, *tool),

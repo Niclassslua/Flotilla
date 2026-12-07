@@ -67,7 +67,17 @@ impl Renderer {
         let executable = std::env::var_os("FLOTILLA_MONACO_EXECUTABLE")
             .map(PathBuf::from)
             .unwrap_or_else(|| home.join("runtime/electron"));
-        let mut process = Command::new(executable)
+        let mut command = Command::new(executable);
+        // Electron chooses its display backend before loading the editor script.
+        if cfg!(target_os = "linux")
+            && std::env::var_os("DISPLAY").is_none_or(|value| value.is_empty())
+            && ["WAYLAND_DISPLAY", "WAYLAND_SOCKET"]
+                .iter()
+                .any(|name| std::env::var_os(name).is_some_and(|value| !value.is_empty()))
+        {
+            command.arg("--ozone-platform=wayland");
+        }
+        let mut process = command
             .arg(home.join("app/host.cjs"))
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())

@@ -506,7 +506,7 @@ fn import_project(s: &mut AppState) {
     }
 }
 
-pub(super) fn view(s: &AppState) -> El {
+pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
     let clock = &s.home.clock;
     let greeting = match clock.hour(clock.now) {
         5..=11 => "Good morning",
@@ -689,7 +689,7 @@ pub(super) fn view(s: &AppState) -> El {
         )
         .child(recent);
     if !s.projects.is_empty() {
-        body = body.child(widgets::section(s));
+        body = body.child(widgets::section(s, reduced_motion));
     }
     col()
         .key("home-dashboard")
