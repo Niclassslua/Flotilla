@@ -1,7 +1,9 @@
 use super::*;
 use flotilla_core::git::{
-    FileDiff, Git, GitCommit, GitCommitDetail, GitFileChangeKind, GitWorktree,
+    graph_rows, FileDiff, Git, GitCommit, GitCommitDetail, GitFileChangeKind, GitWorktree,
+    GraphNode, GraphRow, GraphSegmentKind,
 };
+use rune::Phase;
 use std::{
     collections::{BTreeMap, HashMap},
     sync::mpsc::{self, Receiver, TryRecvError},
@@ -52,6 +54,8 @@ pub(crate) struct ProjectGitState {
     pub(crate) worktrees: Vec<GitWorktree>,
     pub(crate) branch: Option<String>,
     pub(crate) commits: Option<Result<Vec<GitCommit>, String>>,
+    pub(crate) graph: HashMap<String, GraphRow>,
+    pub(crate) split_width: f32,
     pub(crate) changes: Option<Result<BTreeMap<String, ChangeEntry>, String>>,
     pub(crate) search: TextEdit,
     pub(crate) selected_sha: Option<String>,
@@ -74,6 +78,8 @@ impl ProjectGitState {
             worktrees: Vec::new(),
             branch: None,
             commits: None,
+            graph: HashMap::new(),
+            split_width: 380.0,
             changes: None,
             search: TextEdit::new(""),
             selected_sha: None,
@@ -236,6 +242,17 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
                         state.worktrees = snap.worktrees;
                         state.branch = snap.branch;
                         if let Ok(ref list) = snap.commits {
+                            let nodes: Vec<GraphNode> = list
+                                .iter()
+                                .map(|c| GraphNode {
+                                    sha: c.sha.clone(),
+                                    parents: c.parents.clone(),
+                                })
+                                .collect();
+                            state.graph = graph_rows(nodes)
+                                .into_iter()
+                                .map(|row| (row.sha.clone(), row))
+                                .collect();
                             if state.selected_sha.is_none() {
                                 if let Some(first) = list.first() {
                                     state.selected_sha = Some(first.sha.clone());
@@ -393,17 +410,17 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
         .child(el().w(1.0).h(16.0).fill(color(dark::stroke::SUBTLE)))
         .child(subtab_button(
             &project.id,
-            "project-git-subtab-commits",
-            "Commits",
-            SubTab::Commits,
-            state.subtab == SubTab::Commits,
-        ))
-        .child(subtab_button(
-            &project.id,
             "project-git-subtab-changes",
             "Changes",
             SubTab::Changes,
             state.subtab == SubTab::Changes,
+        ))
+        .child(subtab_button(
+            &project.id,
+            "project-git-subtab-commits",
+            "Commits",
+            SubTab::Commits,
+            state.subtab == SubTab::Commits,
         ))
         .child(el().grow(1.0))
         .child(button("project-git-refresh", "Refresh").on_press({
@@ -534,6 +551,80 @@ fn subtab_button(
         })
 }
 
+fn lane_color(index: i64) -> rune::Color {
+    let idx = index.rem_euclid(theme::GRAPH_LANE_COLORS.len() as i64) as usize;
+    color(theme::GRAPH_LANE_COLORS[idx])
+}
+
+fn lane_gutter(graph_row: Option<&GraphRow>, row_height: f32) -> El {
+    const LANE_PITCH: f32 = 14.0;
+    const NODE_SIZE: f32 = 8.0;
+    let Some(grow) = graph_row else {
+        return el().w(16.0).h(row_height);
+    };
+    let lane_count = grow.lane_count.max(1) as f32;
+    let width = (lane_count * LANE_PITCH + 6.0).min(120.0);
+    let mid_y = row_height * 0.5;
+    let mut gutter = el().w(width).h(row_height);
+
+    for seg in &grow.segments {
+        let seg_color = lane_color(seg.color_index);
+        let from_x = seg.from_lane as f32 * LANE_PITCH + LANE_PITCH * 0.5;
+        let to_x = seg.to_lane as f32 * LANE_PITCH + LANE_PITCH * 0.5;
+        match seg.kind {
+            GraphSegmentKind::PassThrough => {
+                gutter = gutter.child(
+                    el().size(2.0, row_height)
+                        .absolute(from_x - 1.0, 0.0)
+                        .fill(seg_color.alpha(0.75)),
+                );
+            }
+            GraphSegmentKind::Incoming => {
+                gutter = gutter.child(
+                    el().size(2.0, mid_y)
+                        .absolute(from_x - 1.0, 0.0)
+                        .fill(seg_color.alpha(0.8)),
+                );
+                if (to_x - from_x).abs() > 0.5 {
+                    let left = from_x.min(to_x);
+                    let span = (to_x - from_x).abs();
+                    gutter = gutter.child(
+                        el().size(span, 2.0)
+                            .absolute(left, mid_y - 1.0)
+                            .fill(seg_color.alpha(0.8)),
+                    );
+                }
+            }
+            GraphSegmentKind::Outgoing => {
+                gutter = gutter.child(
+                    el().size(2.0, mid_y)
+                        .absolute(to_x - 1.0, mid_y)
+                        .fill(seg_color.alpha(0.8)),
+                );
+                if (to_x - from_x).abs() > 0.5 {
+                    let left = from_x.min(to_x);
+                    let span = (to_x - from_x).abs();
+                    gutter = gutter.child(
+                        el().size(span, 2.0)
+                            .absolute(left, mid_y - 1.0)
+                            .fill(seg_color.alpha(0.8)),
+                    );
+                }
+            }
+        }
+    }
+
+    let node_x = grow.lane as f32 * LANE_PITCH + LANE_PITCH * 0.5 - NODE_SIZE * 0.5;
+    let node_y = mid_y - NODE_SIZE * 0.5;
+    gutter.child(
+        el().size(NODE_SIZE, NODE_SIZE)
+            .absolute(node_x, node_y)
+            .radius(NODE_SIZE * 0.5)
+            .fill(lane_color(grow.color_index))
+            .border(1.5, color(dark::surfaces::CANVAS)),
+    )
+}
+
 fn commits_view(
     _s: &AppState,
     project: &flotilla_core::store::CoreProjectRecord,
@@ -541,11 +632,12 @@ fn commits_view(
 ) -> El {
     let query = state.search.text.trim().to_lowercase();
     let pid = project.id.clone();
+    let drag_pid = project.id.clone();
 
     let mut left = col()
         .key("project-git-commits")
-        .w(360.0)
-        .min_w(300.0)
+        .w(state.split_width.clamp(280.0, 640.0))
+        .min_w(280.0)
         .h_full()
         .border_sides([0.0, borders::THIN, 0.0, 0.0], color(dark::stroke::SUBTLE))
         .child(
@@ -598,15 +690,60 @@ fn commits_view(
                 for commit in filtered {
                     let selected = state.selected_sha.as_deref() == Some(&commit.sha);
                     let sha = commit.sha.clone();
+                    let row_height = 52.0;
+                    let mut meta = row()
+                        .w_full()
+                        .center_y()
+                        .gap(spacing::X_SMALL)
+                        .child(
+                            caption(&commit.short_sha)
+                                .font(theme::MONO_CAPTION)
+                                .color(color(dark::accent::OCEAN)),
+                        )
+                        .child(caption(&commit.author_name).grow(1.0).truncate());
+                    if commit.stat.additions > 0 || commit.stat.deletions > 0 {
+                        meta = meta.child(
+                            caption(format!(
+                                "+{}/-{}",
+                                commit.stat.additions, commit.stat.deletions
+                            ))
+                            .font(theme::MONO_CAPTION)
+                            .color(color(dark::text::MUTED)),
+                        );
+                    }
+                    let mut text_col = col()
+                        .grow(1.0)
+                        .min_w(0.0)
+                        .py(spacing::X_SMALL)
+                        .gap(2.0)
+                        .child(meta)
+                        .child(text(&commit.subject).w_full().truncate());
+                    if !commit.refs.is_empty() {
+                        let mut refs_row = row().w_full().gap(4.0);
+                        for git_ref in commit.refs.iter().take(2) {
+                            refs_row = refs_row.child(
+                                caption(&git_ref.name)
+                                    .font(theme::MONO_CAPTION)
+                                    .px(4.0)
+                                    .py(1.0)
+                                    .radius(3.0)
+                                    .fill(color(dark::accent::OCEAN).alpha(0.16))
+                                    .color(color(dark::accent::OCEAN)),
+                            );
+                        }
+                        text_col = text_col.child(refs_row);
+                    }
                     scroll = scroll.child(
-                        col()
+                        row()
                             .key(format!("project-git-row-{}", commit.short_sha))
                             .role("button")
                             .focusable(true)
                             .w_full()
-                            .px(spacing::MEDIUM)
-                            .py(spacing::SMALL)
-                            .gap(2.0)
+                            .min_h(row_height)
+                            .pr(spacing::MEDIUM)
+                            .pl(spacing::X_SMALL)
+                            .gap(spacing::X_SMALL)
+                            .center_y()
                             .fill(color(if selected {
                                 dark::surfaces::ELEVATED
                             } else {
@@ -617,18 +754,8 @@ fn commits_view(
                                 [0.0, 0.0, borders::HAIRLINE, 0.0],
                                 color(dark::stroke::SUBTLE),
                             )
-                            .child(
-                                row()
-                                    .w_full()
-                                    .gap(spacing::SMALL)
-                                    .child(
-                                        caption(&commit.short_sha)
-                                            .font(theme::MONO_CAPTION)
-                                            .color(color(dark::accent::OCEAN)),
-                                    )
-                                    .child(caption(&commit.author_name).grow(1.0).truncate()),
-                            )
-                            .child(text(&commit.subject).w_full().truncate())
+                            .child(lane_gutter(state.graph.get(&commit.sha), row_height))
+                            .child(text_col)
                             .on_press(move |s: &mut AppState| load_detail(s, &sha)),
                     );
                 }
@@ -638,6 +765,27 @@ fn commits_view(
     };
 
     left = left.child(list);
+
+    let splitter = el()
+        .key("project-git-splitter")
+        .w(5.0)
+        .h_full()
+        .cursor(rune::Cursor::ResizeEw)
+        .hover_fill(color(dark::accent::OCEAN).alpha(0.35))
+        .on_drag(move |s: &mut AppState, drag, tx| {
+            let Some(pg) = s.project_git.get_mut(&drag_pid) else {
+                return;
+            };
+            match drag.phase {
+                Phase::Down => drag.data = pg.split_width,
+                Phase::Move => {
+                    pg.split_width = (drag.data + drag.dx).clamp(280.0, 640.0);
+                    tx.instant();
+                }
+                Phase::Up if drag.cancelled() => pg.split_width = drag.data,
+                Phase::Up => {}
+            }
+        });
 
     let right = match &state.detail {
         None => col()
@@ -715,7 +863,13 @@ fn commits_view(
         }
     };
 
-    row().grow(1.0).min_h(0.0).w_full().child(left).child(right)
+    row()
+        .grow(1.0)
+        .min_h(0.0)
+        .w_full()
+        .child(left)
+        .child(splitter)
+        .child(right)
 }
 
 fn changes_view(

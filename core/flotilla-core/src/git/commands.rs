@@ -184,6 +184,16 @@ impl Git {
         Ok(parse_unified_diff(out.stdout).into_iter().map(|mut d| { d.stage = stage; d }).collect())
     }
 
+    pub fn diff_branch(&self, base: String, repo_path: String) -> Result<Vec<FileDiff>, GitError> {
+        let mb = self.run_raw(&["merge-base", "HEAD", &base], &repo_path, None)?;
+        if mb.exit_code != 0 || mb.stdout.trim().is_empty() {
+            return Ok(vec![]);
+        }
+        let merge_base = mb.stdout.trim().to_string();
+        let out = self.run_checked(&["diff", "--no-color", &merge_base], &repo_path)?;
+        Ok(parse_unified_diff(out.stdout))
+    }
+
     pub fn changes(&self, repo_path: String) -> Result<GitChangesSnapshot, GitError> {
         let status = self.status(repo_path.clone())?;
         let staged = self.diff(repo_path.clone(), true)?;

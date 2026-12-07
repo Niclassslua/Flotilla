@@ -4,8 +4,12 @@ use flotilla_core::{
     domain::{branch_display_name, SessionStatus},
     store::CoreSessionRecord,
 };
-use rune::Tx;
-use std::{collections::HashSet, path::Path};
+use rune::{Phase, Tx, WheelEvent};
+use serde::{Deserialize, Serialize};
+use std::{
+    collections::{HashMap, HashSet},
+    path::Path,
+};
 
 const MIN_DIMENSION: usize = 1;
 const MAX_DIMENSION: usize = 4;
@@ -71,7 +75,21 @@ pub(crate) enum GridPicker {
     Dim,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct GridDragState {
+    pub session_id: String,
+    pub pointer: [f32; 2],
+    pub active: bool,
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize)]
+struct GridPreferences {
+    columns: usize,
+    rows: usize,
+    dim_enabled: bool,
+    dim_intensity: f32,
+}
+
 pub(crate) struct GridState {
     pub dimensions: GridDimensions,
     pub picker: Option<GridPicker>,
@@ -79,6 +97,8 @@ pub(crate) struct GridState {
     pub dim_enabled: bool,
     pub dim_intensity: f32,
     pub container_height: f32,
+    pub tile_rects: HashMap<String, [f32; 4]>,
+    pub drag: Option<GridDragState>,
 }
 
 impl Default for GridState {
@@ -90,6 +110,41 @@ impl Default for GridState {
             dim_enabled: false,
             dim_intensity: DEFAULT_DIM_INTENSITY,
             container_height: 0.0,
+            tile_rects: HashMap::new(),
+            drag: None,
+        }
+    }
+}
+
+impl GridState {
+    pub(crate) fn load(&mut self, directory: &Path) {
+        let Ok(bytes) = std::fs::read(directory.join("grid-preferences.json")) else {
+            return;
+        };
+        let Ok(prefs) = serde_json::from_slice::<GridPreferences>(&bytes) else {
+            return;
+        };
+        self.dimensions = GridDimensions::new(prefs.columns, prefs.rows);
+        self.dim_enabled = prefs.dim_enabled;
+        self.dim_intensity = prefs.dim_intensity.clamp(0.0, MAX_DIM_INTENSITY);
+    }
+
+    pub(crate) fn save(&self, s: &AppState) {
+        if s.fixture {
+            return;
+        }
+        let path = Path::new(&s.service.tmux.support_dir).join("grid-preferences.json");
+        let prefs = GridPreferences {
+            columns: self.dimensions.columns,
+            rows: self.dimensions.rows,
+            dim_enabled: self.dim_enabled,
+            dim_intensity: self.dim_intensity,
+        };
+        if let Ok(bytes) = serde_json::to_vec(&prefs) {
+            let tmp = path.with_extension("tmp");
+            if std::fs::write(&tmp, bytes).is_ok() {
+                let _ = std::fs::rename(tmp, path);
+            }
         }
     }
 }
@@ -260,11 +315,13 @@ pub(crate) fn handle_key(s: &mut AppState, ev: &rune::KeyEvent, _tx: &mut Tx) ->
         }
         if ev.is_command('-') && s.grid.dimensions.can_zoom_out() {
             s.grid.dimensions = s.grid.dimensions.zoomed_out();
+            s.grid.save(s);
             s.attach_terminals();
             return true;
         }
         if (ev.is_command('=') || ev.is_command('+')) && s.grid.dimensions.can_zoom_in() {
             s.grid.dimensions = s.grid.dimensions.zoomed_in();
+            s.grid.save(s);
             s.attach_terminals();
             return true;
         }
@@ -479,11 +536,29 @@ pub(crate) fn view(s: &AppState) -> El {
             .scroll(rune::ScrollSpec::default())
             .padding(PADDING)
             .gap(GUTTER)
-            .on_layout_any(|[_, _, _, height], tx| {
-                tx.live_only();
-                let _ = height;
+            .on_layout(|s: &mut AppState, [_, _, _, height]| {
+                if (s.grid.container_height - height).abs() > 0.5 {
+                    s.grid.container_height = height;
+                }
+            })
+            .on_wheel(|s: &mut AppState, ev: WheelEvent, _| {
+                if !(ev.mods.cmd || ev.mods.ctrl) || ev.dy.abs() < 0.1 {
+                    return false;
+                }
+                if ev.dy > 0.0 && s.grid.dimensions.can_zoom_in() {
+                    s.grid.dimensions = s.grid.dimensions.zoomed_in();
+                    s.grid.save(s);
+                    s.attach_terminals();
+                    return true;
+                }
+                if ev.dy < 0.0 && s.grid.dimensions.can_zoom_out() {
+                    s.grid.dimensions = s.grid.dimensions.zoomed_out();
+                    s.grid.save(s);
+                    s.attach_terminals();
+                    return true;
+                }
+                false
             });
-        // Track container height for tile sizing via an outer measurement wrapper below.
         for chunk in visible.chunks(layout.column_count) {
             let mut tile_row = row().w_full().gap(GUTTER);
             for session in chunk {
@@ -503,15 +578,7 @@ pub(crate) fn view(s: &AppState) -> El {
         .grow(1.0)
         .min_h(0.0)
         .fill(color(dark::surfaces::CANVAS))
-        .on_layout_any(|[_, _, _, height], _tx| {
-            let _ = height;
-        })
         .child(body);
-
-    // Update container height on layout changes using `on_any_press`/layout callback?
-    // Rune's `on_layout_any` does not mutate `&mut AppState`, so we measure cleanly when needed,
-    // and `resolve_grid_layout` falls back to `MINIMUM_TILE_HEIGHT` (180pt) when `container_height == 0.0`.
-    // Wait: we can also keep `container_height` updated if needed, or let tiles fill cleanly!
     if let Some(picker) = s.grid.picker {
         container = container
             .child(
@@ -571,16 +638,46 @@ fn empty_state(s: &AppState, title: &str, description: &str, show_new_session: b
     content
 }
 
+fn tile_at_point(rects: &HashMap<String, [f32; 4]>, point: [f32; 2]) -> Option<String> {
+    rects
+        .iter()
+        .find(|(_, [x, y, w, h])| {
+            point[0] >= *x && point[0] <= *x + *w && point[1] >= *y && point[1] <= *y + *h
+        })
+        .map(|(id, _)| id.clone())
+}
+
+pub(crate) fn reorder_tile(s: &mut AppState, source_id: &str, target_id: &str) {
+    if source_id == target_id {
+        return;
+    }
+    let Some(from) = s.grid_membership.iter().position(|id| id == source_id) else {
+        return;
+    };
+    let Some(to) = s.grid_membership.iter().position(|id| id == target_id) else {
+        return;
+    };
+    let item = s.grid_membership.remove(from);
+    s.grid_membership.insert(to, item);
+}
+
 fn tile_view(s: &AppState, session: &CoreSessionRecord, is_active: bool, height: f32) -> El {
     let needs_input = session.status == Some(SessionStatus::WaitingForInput);
-    let border_color = if is_active {
+    let drop_target = s.grid.drag.as_ref().is_some_and(|drag| {
+        drag.active
+            && drag.session_id != session.id
+            && tile_at_point(&s.grid.tile_rects, drag.pointer).as_deref() == Some(session.id.as_str())
+    });
+    let border_color = if drop_target || is_active {
         color(dark::accent::OCEAN)
     } else if needs_input {
         color(dark::status::WAITING).alpha(0.8)
     } else {
         color(dark::stroke::SUBTLE)
     };
-    let border_width = if is_active || needs_input {
+    let border_width = if drop_target {
+        borders::THICK
+    } else if is_active || needs_input {
         borders::MEDIUM
     } else {
         borders::THIN
@@ -590,6 +687,7 @@ fn tile_view(s: &AppState, session: &CoreSessionRecord, is_active: bool, height:
     } else {
         1.0
     };
+    let rect_id = session.id.clone();
 
     col()
         .key(format!("grid-tile-{}", session.id))
@@ -602,6 +700,9 @@ fn tile_view(s: &AppState, session: &CoreSessionRecord, is_active: bool, height:
         .fill(color(dark::surfaces::TERMINAL))
         .border(border_width, border_color)
         .opacity(opacity)
+        .on_layout(move |s: &mut AppState, rect| {
+            s.grid.tile_rects.insert(rect_id.clone(), rect);
+        })
         .child(tile_bar(s, session, is_active))
         .child(tile_body(s, session, is_active))
 }
@@ -704,6 +805,7 @@ fn tile_bar(s: &AppState, session: &CoreSessionRecord, is_active: bool) -> El {
             }),
         );
 
+    let drag_id = id.clone();
     row()
         .key(format!("session-bar-{id}"))
         .w_full()
@@ -715,6 +817,33 @@ fn tile_bar(s: &AppState, session: &CoreSessionRecord, is_active: bool) -> El {
         .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE))
         .on_press_tx(move |s: &mut AppState, tx| {
             activate_tile(s, &activate_id, tx);
+        })
+        .on_drag(move |s: &mut AppState, drag, _tx| match drag.phase {
+            Phase::Down => {
+                s.grid.drag = Some(GridDragState {
+                    session_id: drag_id.clone(),
+                    pointer: drag.window_point(),
+                    active: false,
+                });
+            }
+            Phase::Move => {
+                if let Some(state) = s.grid.drag.as_mut() {
+                    state.pointer = drag.window_point();
+                    if drag.dx.hypot(drag.dy) >= 4.0 {
+                        state.active = true;
+                    }
+                }
+            }
+            Phase::Up => {
+                let state = s.grid.drag.take();
+                if let Some(state) = state.filter(|state| state.active && !drag.cancelled()) {
+                    if let Some(target_id) =
+                        tile_at_point(&s.grid.tile_rects, drag.window_point())
+                    {
+                        reorder_tile(s, &state.session_id, &target_id);
+                    }
+                }
+            }
         })
         .child(identity)
         .child(actions)
@@ -761,12 +890,17 @@ fn tile_body(s: &AppState, session: &CoreSessionRecord, is_active: bool) -> El {
         ));
     } else {
         let restart_id = id.clone();
+        let exit = s.exited_sessions.get(id).copied();
+        let crashed = exit.is_some_and(|code| code.is_none_or(|v| v != 0))
+            || session.status == Some(SessionStatus::Crashed);
+        let (title, detail) = super::session::recovery_state(exit, crashed);
+        let can_restart = s.ready && !s.fixture && !s.busy;
         body = body.center().child(
             col()
                 .center()
                 .gap(spacing::SMALL)
-                .child(text("Agent Stopped").font(theme::LABEL))
-                .child(caption("This session is no longer running."))
+                .child(text(title).font(theme::LABEL))
+                .child(caption(detail))
                 .child(
                     icon_button(
                         s,
@@ -774,6 +908,8 @@ fn tile_body(s: &AppState, session: &CoreSessionRecord, is_active: bool) -> El {
                         "Restart Session",
                         "rotate-ccw",
                     )
+                    .disabled(!can_restart)
+                    .opacity(if can_restart { 1.0 } else { 0.45 })
                     .on_press(move |s: &mut AppState| {
                         s.request(Request::Restart {
                             id: restart_id.clone(),
@@ -827,11 +963,14 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                                 color(dark::stroke::SUBTLE)
                             },
                         )
-                        .on_pointer_move_any(move |_, _| {})
+                        .on_pointer_move_local(move |s: &mut AppState, _, _| {
+                            s.grid.hover_dimensions = Some(candidate);
+                        })
                         .on_press(move |s: &mut AppState| {
                             s.grid.dimensions = candidate;
                             s.grid.picker = None;
                             s.grid.hover_dimensions = None;
+                            s.grid.save(s);
                             s.attach_terminals();
                         }),
                     );
@@ -869,9 +1008,11 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                 .on_step(|s: &mut AppState, steps, _| {
                     s.grid.dim_intensity =
                         (s.grid.dim_intensity + steps as f32 * 0.05).clamp(0.0, MAX_DIM_INTENSITY);
+                    s.grid.save(s);
                 })
                 .on_set_value(|s: &mut AppState, value, _| {
                     s.grid.dim_intensity = (value as f32).clamp(0.0, MAX_DIM_INTENSITY);
+                    s.grid.save(s);
                 })
                 .on_drag(move |s: &mut AppState, drag, tx| match drag.phase {
                     rune::Phase::Down => {
@@ -883,7 +1024,9 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                         tx.instant();
                     }
                     rune::Phase::Up if drag.cancelled() => s.grid.dim_intensity = drag.data,
-                    rune::Phase::Up => {}
+                    rune::Phase::Up => {
+                        s.grid.save(s);
+                    }
                 })
                 .child(
                     el().size(width, 4.0)
@@ -921,6 +1064,7 @@ fn popover_overlay(s: &AppState, picker: GridPicker) -> El {
                                 })
                                 .on_press(|s: &mut AppState| {
                                     s.grid.dim_enabled = !s.grid.dim_enabled;
+                                    s.grid.save(s);
                                 }),
                         ),
                 )
@@ -1213,5 +1357,19 @@ mod tests {
 
         let _ = tmux_cmd(&["kill-server"]);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn reorder_tile_moves_session_within_membership() {
+        let mut state = fixture_state("mixed-statuses");
+        let ids: Vec<String> = state.sessions.iter().take(3).map(|s| s.id.clone()).collect();
+        assert_eq!(ids.len(), 3);
+        state.grid_membership = ids.clone();
+
+        reorder_tile(&mut state, &ids[0], &ids[2]);
+        assert_eq!(state.grid_membership, vec![ids[1].clone(), ids[2].clone(), ids[0].clone()]);
+
+        let layout = resolve_grid_layout(800.0, 3, GridDimensions::new(2, 2));
+        assert!(layout.tile_height > MINIMUM_TILE_HEIGHT);
     }
 }

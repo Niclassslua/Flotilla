@@ -295,13 +295,22 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
         .grow(1.0)
         .min_w(0.0)
         .h_full()
-        .child(header.padding(spacing::MEDIUM))
+        .child(
+            header
+                .padding(spacing::MEDIUM)
+                .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE)),
+        )
         .child(
             row()
                 .grow(1.0)
                 .min_h(0.0)
                 .w_full()
-                .child(left)
+                .child(
+                    left.border_sides(
+                        [0.0, borders::HAIRLINE, 0.0, 0.0],
+                        color(dark::stroke::SUBTLE),
+                    ),
+                )
                 .child(detail(s, knowledge, root, kind)),
         )
 }

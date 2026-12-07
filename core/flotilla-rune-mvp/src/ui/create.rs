@@ -1,5 +1,51 @@
 use super::*;
-use flotilla_core::{agents::agent_descriptor, domain::SessionMode};
+use flotilla_core::{
+    agents::agent_descriptor,
+    domain::SessionMode,
+    project::issues::{self, IssueSummary},
+    store::CoreIssueLinkRecord,
+};
+use std::sync::mpsc::{self, Receiver, TryRecvError};
+
+#[derive(Default)]
+pub(crate) struct LauncherIssuePicker {
+    pub(crate) open: bool,
+    pub(crate) query: TextEdit,
+    pub(crate) results: Option<Result<Vec<IssueSummary>, String>>,
+    rx: Option<Receiver<Result<Vec<IssueSummary>, String>>>,
+}
+
+impl LauncherIssuePicker {
+    pub(crate) fn load(&mut self, root_path: String) {
+        let query = self.query.text.clone();
+        let (tx, rx) = mpsc::channel();
+        self.rx = Some(rx);
+        self.results = None;
+        std::thread::spawn(move || {
+            let res = issues::open_issues(&root_path, &query).map_err(|e| e.to_string());
+            let _ = tx.send(res);
+        });
+    }
+
+    pub(crate) fn poll(&mut self) -> bool {
+        let Some(rx) = &self.rx else {
+            return false;
+        };
+        match rx.try_recv() {
+            Ok(res) => {
+                self.rx = None;
+                self.results = Some(res);
+                true
+            }
+            Err(TryRecvError::Disconnected) => {
+                self.rx = None;
+                self.results = Some(Err("Issue loader stopped".into()));
+                true
+            }
+            Err(TryRecvError::Empty) => false,
+        }
+    }
+}
 
 pub(super) fn view(s: &AppState) -> El {
     let descriptor = agent_descriptor(s.draft.agent);
@@ -35,9 +81,23 @@ pub(super) fn view(s: &AppState) -> El {
     );
     if let Some((issue, _)) = &s.issue_draft {
         workspace = workspace.child(caption(workspace_label)).child(
-            caption(format!("Linked issue #{} · {}", issue.number, issue.title))
-                .key("launcher-linked-issue")
-                .wrap(),
+            row()
+                .w_full()
+                .center_y()
+                .gap(spacing::X_SMALL)
+                .child(
+                    caption(format!("Linked issue #{} · {}", issue.number, issue.title))
+                        .key("launcher-linked-issue")
+                        .grow(1.0)
+                        .wrap(),
+                )
+                .child(
+                    button("launcher-clear-issue", "×").on_press(|s: &mut AppState| {
+                        if let Some((_, previous_goal)) = s.issue_draft.take() {
+                            s.goal = previous_goal;
+                        }
+                    }),
+                ),
         );
     } else {
         workspace = workspace
@@ -52,6 +112,7 @@ pub(super) fn view(s: &AppState) -> El {
                         s.projects.iter().find(|project| &project.id == id).cloned()
                     });
                     s.select_draft_project(project.as_ref());
+                    s.launcher_issues.open = false;
                     if let Some(project) = project {
                         s.directory = TextEdit::new(&project.root_path);
                     } else {
@@ -69,6 +130,86 @@ pub(super) fn view(s: &AppState) -> El {
                         &mut s.directory
                     }),
             );
+        if let Some(proj) = project {
+            let root = proj.root_path.clone();
+            workspace = workspace.child(
+                button("launcher-from-issue", "From Issue…").on_press(move |s: &mut AppState| {
+                    s.launcher_issues.open = !s.launcher_issues.open;
+                    if s.launcher_issues.open && s.launcher_issues.results.is_none() && !s.fixture {
+                        s.launcher_issues.load(root.clone());
+                    }
+                }),
+            );
+            if s.launcher_issues.open {
+                let search_root = proj.root_path.clone();
+                let mut issue_box = col()
+                    .key("launcher-issue-picker")
+                    .w_full()
+                    .gap(spacing::X_SMALL)
+                    .padding(spacing::SMALL)
+                    .fill(color(dark::surfaces::ELEVATED))
+                    .radius(radii::SMALL)
+                    .child(
+                        row()
+                            .w_full()
+                            .gap(spacing::X_SMALL)
+                            .child(
+                                field(&s.launcher_issues.query, "launcher-issue-search", "Search issues…")
+                                    .single_line()
+                                    .grow(1.0)
+                                    .on_edit(|s: &mut AppState| &mut s.launcher_issues.query),
+                            )
+                            .child(button("launcher-issue-refresh", "Go").on_press(
+                                move |s: &mut AppState| {
+                                    if !s.fixture {
+                                        s.launcher_issues.load(search_root.clone());
+                                    }
+                                },
+                            )),
+                    );
+                match &s.launcher_issues.results {
+                    None => issue_box = issue_box.child(caption("Loading issues…")),
+                    Some(Err(err)) => {
+                        issue_box = issue_box.child(caption(err).color(color(dark::status::CRASHED)))
+                    }
+                    Some(Ok(list)) => {
+                        let mut scroll = col()
+                            .w_full()
+                            .max_h(140.0)
+                            .scroll(rune::ScrollSpec::default())
+                            .gap(2.0);
+                        for item in list.iter().take(20) {
+                            let number = item.number;
+                            let title = item.title.clone();
+                            let url = item.url.clone();
+                            scroll = scroll.child(
+                                button(
+                                    format!("launcher-issue-{}", item.number),
+                                    &format!("#{} {}", item.number, item.title),
+                                )
+                                .w_full()
+                                .on_press(move |s: &mut AppState| {
+                                    let goal_text = format!("Resolve issue #{number}: {title}");
+                                    let previous_goal =
+                                        std::mem::replace(&mut s.goal, TextEdit::new(&goal_text));
+                                    s.issue_draft = Some((
+                                        CoreIssueLinkRecord {
+                                            number,
+                                            title: title.clone(),
+                                            url: url.clone(),
+                                        },
+                                        previous_goal,
+                                    ));
+                                    s.launcher_issues.open = false;
+                                }),
+                            );
+                        }
+                        issue_box = issue_box.child(scroll);
+                    }
+                }
+                workspace = workspace.child(issue_box);
+            }
+        }
     }
     if !is_worktree && supports_worktree {
         workspace = workspace.child(
@@ -243,6 +384,33 @@ pub(super) fn view(s: &AppState) -> El {
         .child(agent_tile)
         .child(launch_tile);
 
+    let attachments_row = row()
+        .key("launcher-attachments")
+        .w_full()
+        .center_y()
+        .gap(spacing::X_SMALL)
+        .child(
+            field(
+                &s.attachment_input,
+                "launcher-attach-input",
+                "Attach file or image path…",
+            )
+            .single_line()
+            .grow(1.0)
+            .on_edit(|s: &mut AppState| &mut s.attachment_input),
+        )
+        .child(
+            button("launcher-attach-add", "Attach")
+                .disabled(s.attachment_input.text.trim().is_empty())
+                .on_press(|s: &mut AppState| {
+                    let path = s.attachment_input.text.trim().to_owned();
+                    if !path.is_empty() && !s.attachments.contains(&path) {
+                        s.attachments.push(path);
+                    }
+                    s.attachment_input = TextEdit::new("");
+                }),
+        );
+
     let mut body = col()
         .w_full()
         .min_h(0.0)
@@ -253,7 +421,39 @@ pub(super) fn view(s: &AppState) -> El {
                 .h(layout::terminal::MIN_HEIGHT / 2.2)
                 .on_edit(|s: &mut AppState| &mut s.goal),
         )
-        .child(tiles);
+        .child(attachments_row);
+
+    if !s.attachments.is_empty() {
+        let mut strip = row().w_full().gap(spacing::X_SMALL);
+        for (idx, path) in s.attachments.iter().enumerate() {
+            let name = std::path::Path::new(path)
+                .file_name()
+                .and_then(|n| n.to_str())
+                .unwrap_or(path);
+            strip = strip.child(
+                row()
+                    .center_y()
+                    .gap(4.0)
+                    .px(6.0)
+                    .py(3.0)
+                    .radius(radii::SMALL)
+                    .fill(color(dark::surfaces::PANEL))
+                    .child(caption(name).font(theme::MONO_CAPTION))
+                    .child(
+                        button(format!("launcher-remove-attachment-{idx}"), "×").on_press(
+                            move |s: &mut AppState| {
+                                if idx < s.attachments.len() {
+                                    s.attachments.remove(idx);
+                                }
+                            },
+                        ),
+                    ),
+            );
+        }
+        body = body.child(strip);
+    }
+
+    body = body.child(tiles);
 
     if let Some(message) = &s.message {
         body = body.child(

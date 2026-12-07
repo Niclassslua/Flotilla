@@ -59,34 +59,38 @@ pub(super) fn view(s: &AppState, id: &str) -> El {
         .w(560.0)
         .min_w(0.0)
         .grow(1.0)
-        .padding(24.0)
-        .items_center()
+        .child(masthead(
+            s,
+            project,
+            repo,
+            active,
+            days.iter().map(|day| day.count).sum(),
+        ))
         .child(
             col()
                 .w_full()
-                .max_w(820.0)
-                .gap(spacing::MEDIUM)
-                .child(masthead(
-                    s,
-                    project,
-                    repo,
-                    active,
-                    days.iter().map(|day| day.count).sum(),
-                ))
-                .child(feed(s, project, &sessions, commits, repo)),
+                .padding(24.0)
+                .items_center()
+                .child(
+                    col()
+                        .w_full()
+                        .max_w(820.0)
+                        .gap(spacing::MEDIUM)
+                        .child(feed(s, project, &sessions, commits, repo)),
+                ),
         );
     root.child(
         row()
             .w_full()
-            .flex_wrap()
+            .min_h(0.0)
+            .grow(1.0)
             .items_start()
             .child(details)
             .child(
                 context(s, project, repo, &sessions, &days, active)
                     .w(344.0)
                     .max_w(344.0)
-                    .min_w(0.0)
-                    .grow(1.0),
+                    .min_w(0.0),
             ),
     )
 }
@@ -147,9 +151,9 @@ fn masthead(
         .key("project-overview-masthead")
         .w_full()
         .gap(spacing::MEDIUM)
-        .padding(spacing::MEDIUM)
-        .fill(color(dark::surfaces::ELEVATED))
-        .radius(radii::MEDIUM)
+        .px(28.0)
+        .py(20.0)
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
         .child(
             row()
                 .w_full()
@@ -160,7 +164,7 @@ fn masthead(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
-                        .child(heading(&project.name, 28.0))
+                        .child(heading(&project.name, 26.0))
                         .child(
                             caption(&project.root_path)
                                 .font(theme::MONO_CAPTION)
@@ -428,14 +432,19 @@ fn context(
     )
     .child(icon(s, "chevron-right", 13.0));
     let chart = week_chart(s.home.clock(), project, days, active);
+    let section_rule = || el().w_full().h(borders::HAIRLINE).fill(color(dark::stroke::SUBTLE));
     col()
         .key("project-context")
         .label("Project context")
+        .h_full()
         .padding(spacing::MEDIUM)
         .gap(spacing::MEDIUM)
         .fill(color(dark::surfaces::PANEL))
+        .border_sides([0.0, 0.0, 0.0, borders::HAIRLINE], color(dark::stroke::SUBTLE))
         .child(working_tree)
+        .child(section_rule())
         .child(worktrees(s, project, repo, sessions))
+        .child(section_rule())
         .child(chart)
 }
 
@@ -486,11 +495,12 @@ fn week_chart(
         );
         bars = bars.child(link);
     }
-    panel()
+    col()
         .key("project-commit-week-chart")
         .label("This week")
         .w_full()
-        .child(heading("This week", 15.0))
+        .gap(spacing::SMALL)
+        .child(caption("THIS WEEK").font(theme::MONO_CAPTION))
         .child(bars)
         .child(caption(format!(
             "{} · {}",
