@@ -289,7 +289,11 @@ struct FlotillaApp: App {
             )
             .environment(companionHost)
             .environment(screenshotMonitor)
-            .preferredColorScheme(FleetFixtureLoader.fixtureName == nil ? settingsViewModel.settings.appearance.colorScheme : .dark)
+            .preferredColorScheme(
+                FleetFixtureLoader.fixtureName == nil
+                    ? settingsViewModel.settings.appearance.colorScheme
+                    : (FleetFixtureLoader.fixtureAppearance == "light" ? .light : .dark)
+            )
             .environment(\.editorFontSize, settingsViewModel.settings.terminal.editorFontSize)
             .onChange(of: settingsViewModel.settings.notifications.delivery) { _, delivery in
                 foregroundNotificationGate.withLock { $0 = (delivery == .always) }

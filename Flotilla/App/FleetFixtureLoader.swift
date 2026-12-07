@@ -7,6 +7,7 @@ enum FleetFixtureLoader {
     static let demoValue = ProcessInfo.processInfo.environment["FLOTILLA_DEMO_DATA"]
     static let fixtureName = demoValue.flatMap { $0 == "1" || $0.isEmpty ? nil : $0 }
         ?? ProcessInfo.processInfo.environment["FLOTILLA_FIXTURE"]
+    static let fixtureAppearance = ProcessInfo.processInfo.environment["FLOTILLA_FIXTURE_APPEARANCE"]
     static let isDemo = demoValue == "1" || fixtureName != nil
 
     static func seed(into repository: any SessionRepository, name: String) {

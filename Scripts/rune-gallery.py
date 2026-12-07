@@ -23,15 +23,16 @@ def run(args, **kwargs):
     return subprocess.run(args, check=True, timeout=40, **kwargs)
 
 
-def capture_mac(app, output, fixture, stem, geometry=()):
+def capture_mac(app, output, fixture, stem, geometry=(), appearance="dark"):
     # The Ephemeral executable has a separate bundle identifier, preferences, and socket.
     if not (app / "Contents/MacOS/Flotilla Ephemeral").is_file():
         raise ValueError(f"{app} is not a Flotilla Ephemeral app bundle")
+    env = dict(os.environ, FLOTILLA_FIXTURE_APPEARANCE=appearance)
     with tempfile.TemporaryDirectory(prefix="flotilla-mac-gallery-") as support:
         run([
             "swift", Path(__file__).with_name("rune-gallery-mac.swift"), app, fixture, support,
             output / f"{stem}.mac.png", output / f"{stem}.mac.json", *geometry,
-        ])
+        ], env=env)
 
 
 @contextmanager
@@ -47,10 +48,10 @@ def rune_profile():
                                capture_output=True, timeout=5)
 
 
-def capture_rune(binary, output, fixture, display, stem):
+def capture_rune(binary, output, fixture, display, stem, appearance="dark"):
     with rune_profile() as env:
         run([
-            binary, "--fixture", fixture, "--size", "1280x820", "--scale", "1",
+            binary, "--fixture", fixture, "--appearance", appearance, "--size", "1280x820", "--scale", "1",
             "--at", "1", "--realtime", "--settle", "--snap", output / f"{stem}.rune.png",
             "--tree", output / f"{stem}.rune.json",
         ], env=env)
@@ -202,13 +203,13 @@ def png_size(path):
     return struct.unpack(">II", header[16:24])
 
 
-def baseline_cases():
+def baseline_cases(appearance="dark"):
     for fixture in FIXTURES:
         selected = first_session(fixture)
         yield {
             "fixture": fixture,
             "surface": "focus" if selected else "overview",
-            "appearance": "dark",
+            "appearance": appearance,
             "size": list(SIZE),
             "scale": 1,
             "project": selected["project_id"] if selected else None,
@@ -404,7 +405,7 @@ def controls_for(case):
             "Terminal surface": (f"TerminalView-{title}", "terminal-surface"),
         })
     elif case["surface"] == "overview":
-        controls["Overview"] = ("HomeDashboard", "session-view")
+        controls["Overview"] = ("HomeDashboard", "home-dashboard")
     controls.update(case.get("controls", {}))
     return controls
 
@@ -582,7 +583,7 @@ def main():
     source.add_argument("--rune-bin", type=Path)
     source.add_argument("--compare", action="store_true")
     parser.add_argument("--whole-window", action="store_true", help="use the whole-window capture names and report")
-    parser.add_argument("--suite", choices=("baseline", "wave1", "wave2"), default="baseline",
+    parser.add_argument("--suite", choices=("baseline", "baseline-light", "wave1", "wave2"), default="baseline",
                         help="built-in whole-window case suite when --cases is omitted")
     parser.add_argument("--cases", type=Path, help="JSON case list for a whole-window comparison")
     parser.add_argument("--display", choices=("x11", "wayland"), help="also save a native Linux capture for diagnostics")
@@ -594,23 +595,26 @@ def main():
     if args.whole_window:
         if args.cases:
             cases = json.loads(args.cases.read_text())
+        elif args.suite == "baseline-light":
+            cases = list(baseline_cases("light"))
         elif args.suite == "wave1":
             cases = wave1_cases()
         elif args.suite == "wave2":
             cases = wave2_cases()
         else:
-            cases = list(baseline_cases())
+            cases = list(baseline_cases("dark"))
         if not isinstance(cases, list) or not cases:
             parser.error("--cases must contain a nonempty JSON list")
         if args.compare:
             return int(write_whole_window_gallery(args.output, cases) > 0)
         for case in cases:
             fixture = case["fixture"]
+            appearance = case.get("appearance", "dark")
             stem = case_stem(case)
             if args.mac_app:
-                capture_mac(args.mac_app.resolve(), args.output, fixture, stem, (*map(str, SIZE), "1"))
+                capture_mac(args.mac_app.resolve(), args.output, fixture, stem, (*map(str, SIZE), "1"), appearance=appearance)
             else:
-                capture_rune(args.rune_bin.resolve(), args.output, fixture, args.display, stem)
+                capture_rune(args.rune_bin.resolve(), args.output, fixture, args.display, stem, appearance=appearance)
         write_whole_window_gallery(args.output, cases)
         return 0
     failures = 0
