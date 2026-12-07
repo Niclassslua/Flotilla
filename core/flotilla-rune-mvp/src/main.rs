@@ -1,11 +1,12 @@
 #![forbid(unsafe_code)]
 mod api;
+mod desktop;
 mod ui;
 include!(concat!(env!("OUT_DIR"), "/fixtures.rs"));
 use api::{Action, Request, SessionService, Update};
 use flotilla_core::{
     core::Event,
-    domain::AgentKind,
+    domain::{AgentKind, SessionStatus},
     git::{Git, GitDiffStat},
     present::{
         draft::SessionDraft,
@@ -114,6 +115,8 @@ struct AppState {
     project_knowledge: HashMap<(String, KnowledgeKind), ui::project_knowledge::Knowledge>,
     issue_draft: Option<(CoreIssueLinkRecord, TextEdit)>,
     monaco: ui::monaco::Monaco,
+    keep_awake: desktop::KeepAwake,
+    window_active: bool,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -135,6 +138,8 @@ impl AppState {
             ),
             handoff: None,
             session_actions: None,
+            keep_awake: desktop::KeepAwake::default(),
+            window_active: true,
             service,
             fixture: false,
             live: HashSet::new(),
@@ -942,6 +947,23 @@ impl AppState {
                             if operation == "deliver_message" && matches!(action, Some(Action::DeliverCiFix(_))) => {}
                         Event::OperationFailed { message, .. } => errors.push(message),
                         Event::RestoreRetryFreshRecommended { .. } => errors.push("The saved agent conversation was not found. Use Restart fresh to begin a new one.".into()),
+                        Event::WaitingNotificationRequested { session_id, .. } => {
+                            let prefs = &self.settings.values.notifications;
+                            if prefs.waiting_for_input_enabled && desktop::should_deliver(prefs, self.window_active) {
+                                if let Some(session) = self.sessions.iter().find(|row| row.id == session_id) {
+                                    desktop::notify("Needs Your Input", &format!("{} is waiting for a response.", session.title));
+                                }
+                            }
+                        }
+                        Event::StatusChanged { session_id, from, to: SessionStatus::ReadyForReview, .. }
+                            if from != Some(SessionStatus::ReadyForReview) => {
+                            let prefs = &self.settings.values.notifications;
+                            if prefs.finished_enabled && desktop::should_deliver(prefs, self.window_active) {
+                                if let Some(session) = self.sessions.iter().find(|row| row.id == session_id) {
+                                    desktop::notify("Session Finished", &format!("{} has finished.", session.title));
+                                }
+                            }
+                        }
                         _ => {}
                     }
                 }
@@ -1853,6 +1875,7 @@ fn main() {
     })
     .args(args)
     .on_key_capture(on_key)
+    .on_focus(|s, focused, _| s.window_active = focused)
     .on_ime(on_ime)
     .run();
 }
