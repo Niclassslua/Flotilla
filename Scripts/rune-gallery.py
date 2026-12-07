@@ -362,8 +362,8 @@ def wave2_cases():
             "project": None,
             "session": None,
             "controls": {
-                "Settings general tab": ("settings.sidebar.general", "settings-tab-general"),
-                "Settings appearance tab": ("settings.sidebar.appearance", "settings-tab-appearance"),
+                "Settings general tab": ("settings.sidebar.general", "settings.sidebar.general"),
+                "Settings appearance tab": ("settings.sidebar.appearance", "settings.sidebar.appearance"),
             },
         },
     ]

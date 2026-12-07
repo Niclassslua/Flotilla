@@ -18,14 +18,15 @@ enum Tab {
     Agents,
 }
 
-const TABS: [(Tab, &str, &str); 7] = [
-    (Tab::General, "general", "General"),
-    (Tab::Appearance, "appearance", "Appearance"),
-    (Tab::Sessions, "sessions", "Sessions"),
-    (Tab::Terminal, "terminal", "Terminal"),
-    (Tab::Git, "git", "Git & Worktrees"),
-    (Tab::Notifications, "notifications", "Notifications"),
-    (Tab::Agents, "agents", "Agents"),
+/// Tab, key id, title, icon, and the macOS system tint of its icon tile.
+const TABS: [(Tab, &str, &str, &str, u32); 7] = [
+    (Tab::General, "general", "General", "settings", 0x8E8E93),
+    (Tab::Appearance, "appearance", "Appearance", "palette", 0x0A84FF),
+    (Tab::Sessions, "sessions", "Sessions", "layout-grid", 0x5E5CE6),
+    (Tab::Terminal, "terminal", "Terminal", "terminal", 0x32ADE6),
+    (Tab::Git, "git", "Git & Worktrees", "git-branch", 0xFF9F0A),
+    (Tab::Notifications, "notifications", "Notifications", "bell", 0xFF453A),
+    (Tab::Agents, "agents", "Agents", "cpu", 0xBF5AF2),
 ];
 
 pub(crate) struct SettingsState {
@@ -188,10 +189,93 @@ fn option(key: impl Into<String>, label: &str, selected: bool, busy: bool) -> El
         }))
 }
 
-fn group(label: &str) -> El {
+/// Accent icon and title above a grouped card, like the Mac `SettingsSectionHeader`.
+fn section(s: &AppState, title: &str, glyph: &str, rows: Vec<El>) -> El {
+    let accent = color(dark::accent::OCEAN);
+    let mut card = col()
+        .w_full()
+        .radius(radii::MEDIUM)
+        .fill(color(dark::surfaces::ELEVATED))
+        .border(borders::HAIRLINE, color(dark::stroke::SUBTLE));
+    for (index, row) in rows.into_iter().enumerate() {
+        if index > 0 {
+            card = card.child(el().w_full().h(borders::HAIRLINE).fill(color(dark::stroke::SUBTLE)));
+        }
+        card = card.child(row);
+    }
     col()
+        .w_full()
         .gap(spacing::SMALL)
-        .child(text(label).font(theme::LABEL))
+        .child(
+            row()
+                .center_y()
+                .gap(spacing::SMALL)
+                .px(spacing::SMALL)
+                .child(icon(s, glyph, 14.0).pixels_tint(accent))
+                .child(
+                    text(title)
+                        .font(rune::TextStyle::new(13.0, 600.0).family(theme::BODY.family))
+                        .color(accent),
+                ),
+        )
+        .child(card)
+}
+
+/// Label on the left, control on the right.
+fn form_row(label: &str, control: El) -> El {
+    row()
+        .w_full()
+        .min_h(36.0)
+        .center_y()
+        .justify_between()
+        .gap(spacing::MEDIUM)
+        .px(spacing::MEDIUM)
+        .py(spacing::SMALL)
+        .child(text(label).font(rune::TextStyle::new(13.0, 400.0).family(theme::BODY.family)))
+        .child(control)
+}
+
+/// Muted explanatory text inside a card.
+fn note(message: &str) -> El {
+    caption(message)
+        .w_full()
+        .px(spacing::MEDIUM)
+        .py(spacing::SMALL)
+        .wrap()
+}
+
+/// Capsule switch with a sliding thumb.
+fn switch(key: &str, label: &str, value: bool, busy: bool) -> El {
+    let thumb = el()
+        .size(14.0, 14.0)
+        .radius(7.0)
+        .fill(rune::Color::WHITE);
+    let track = row()
+        .w(32.0)
+        .h(18.0)
+        .padding(2.0)
+        .radius(9.0)
+        .center_y()
+        .fill(color(if value {
+            dark::accent::OCEAN
+        } else {
+            dark::stroke::MEDIUM
+        }));
+    let track = if value {
+        track.child(el().grow(1.0)).child(thumb)
+    } else {
+        track.child(thumb)
+    };
+    row()
+        .key(key)
+        .label(label)
+        .role("checkbox")
+        .focusable(true)
+        .checked(value)
+        .disabled(busy)
+        .radius(9.0)
+        .focus_border(color(dark::accent::OCEAN))
+        .child(track)
 }
 
 fn setting_toggle(
@@ -201,17 +285,17 @@ fn setting_toggle(
     busy: bool,
     change: impl Fn(&mut CoreAppSettings, bool) + 'static,
 ) -> El {
-    row()
-        .center_y()
-        .justify_between()
-        .gap(spacing::SMALL)
-        .child(text(label))
-        .child(
-            option(key, if value { "On" } else { "Off" }, value, busy)
-                .label(label)
-                .role("checkbox")
-                .on_press(move |s: &mut AppState| save(s, |settings| change(settings, !value))),
-        )
+    form_row(
+        label,
+        switch(key, label, value, busy)
+            .on_press(move |s: &mut AppState| save(s, |settings| change(settings, !value))),
+    )
+}
+
+fn choose_button(key: &str) -> El {
+    button_content(key, "Choose…")
+        .fill(rune::Color::TRANSPARENT)
+        .child(caption("Choose…").color(color(dark::accent::OCEAN)))
 }
 
 pub(super) fn view(s: &AppState) -> El {
@@ -228,22 +312,35 @@ pub(super) fn view(s: &AppState) -> El {
                 .single_line()
                 .on_edit(|s: &mut AppState| &mut s.settings.search),
         );
-    for (tab, id, label) in TABS {
+    for (tab, id, label, glyph, tint) in TABS {
         if label.to_lowercase().contains(&query) {
+            let selected = state.tab == tab;
             tabs = tabs.child(
-                option(
-                    format!("settings.sidebar.{id}"),
-                    label,
-                    state.tab == tab,
-                    false,
-                )
-                .on_press(move |s: &mut AppState| s.settings.tab = tab),
+                button_content(format!("settings.sidebar.{id}"), label)
+                    .checked(selected)
+                    .gap(spacing::SMALL)
+                    .px(spacing::SMALL)
+                    .py(5.0)
+                    .fill(if selected {
+                        color(dark::stroke::MEDIUM)
+                    } else {
+                        rune::Color::TRANSPARENT
+                    })
+                    .child(
+                        el().size(22.0, 22.0)
+                            .center()
+                            .radius(5.0)
+                            .fill(theme::color(tint))
+                            .child(icon(s, glyph, 13.0).pixels_tint(rune::Color::WHITE)),
+                    )
+                    .child(text(label))
+                    .on_press(move |s: &mut AppState| s.settings.tab = tab),
             );
         }
     }
     if !TABS
         .iter()
-        .any(|(_, _, label)| label.to_lowercase().contains(&query))
+        .any(|(_, _, label, _, _)| label.to_lowercase().contains(&query))
     {
         tabs = tabs.child(caption("No matching settings."));
     }
@@ -293,65 +390,111 @@ fn content(s: &AppState) -> El {
     let state = &s.settings;
     let values = &state.values;
     let busy = s.busy || !s.ready;
-    let section = col().gap(spacing::LARGE);
+    let page = col().gap(spacing::X_LARGE).pr(spacing::SMALL);
     match state.tab {
-        Tab::General => section
-            .child(
-                group("Worktree base directory").child(
-                    field(
-                        &state.path,
-                        "Settings.WorktreeBaseDirectory",
-                        "Absolute directory path",
-                    )
-                    .single_line()
-                    .on_edit(|s: &mut AppState| &mut s.settings.path)
-                    .on_input_key(|s: &mut AppState, event, _| {
-                        if event.key != rune::Key::Enter {
-                            return false;
-                        }
-                        save_path(s);
-                        true
-                    })
-                    .on_focus_change(|s: &mut AppState, focused, _| {
-                        if !focused {
-                            save_path_if_changed(s);
-                        }
-                    }),
-                ),
-            )
-            .child(setting_toggle(
-                "settings-rail-labels",
-                "Show labels in the project tool rail",
-                values.workspace.sidebar_rail_labels,
-                busy,
-                |settings, value| settings.workspace.sidebar_rail_labels = value,
+        Tab::General => page
+            .child(section(
+                s,
+                "Worktrees",
+                "layers",
+                vec![
+                    form_row(
+                        "Base directory",
+                        row()
+                            .center_y()
+                            .gap(spacing::SMALL)
+                            .child(
+                                field(
+                                    &state.path,
+                                    "Settings.WorktreeBaseDirectory",
+                                    "Absolute directory path",
+                                )
+                                .w(260.0)
+                                .single_line()
+                                .on_edit(|s: &mut AppState| &mut s.settings.path)
+                                .on_input_key(|s: &mut AppState, event, _| {
+                                    if event.key != rune::Key::Enter {
+                                        return false;
+                                    }
+                                    save_path(s);
+                                    true
+                                })
+                                .on_focus_change(|s: &mut AppState, focused, _| {
+                                    if !focused {
+                                        save_path_if_changed(s);
+                                    }
+                                }),
+                            )
+                            .child(
+                                choose_button("Settings.WorktreeBaseDirectoryChoose")
+                                    .disabled(busy)
+                                    .on_press_tx(|_: &mut AppState, tx| {
+                                        tx.open_folder(
+                                            rune::FileDialogOptions::default(),
+                                            |s: &mut AppState, result, _| match result {
+                                                Ok(Some(path)) => {
+                                                    s.settings.path =
+                                                        TextEdit::new(path.to_string_lossy());
+                                                    save_path(s);
+                                                }
+                                                Err(error) => {
+                                                    s.settings.error = Some(error.to_string())
+                                                }
+                                                Ok(None) => {}
+                                            },
+                                        );
+                                    }),
+                            ),
+                    ),
+                    note("New isolated checkouts are created here. Existing sessions are never moved. Sessions and their local terminal data stay on this computer."),
+                ],
+            ))
+            .child(section(
+                s,
+                "Sidebar",
+                "panel-left",
+                vec![
+                    setting_toggle(
+                        "settings-rail-labels",
+                        "Show labels on sidebar icons",
+                        values.workspace.sidebar_rail_labels,
+                        busy,
+                        |settings, value| settings.workspace.sidebar_rail_labels = value,
+                    ),
+                    note("Labels appear under Home, Git, Issues, Files, Skills, and Rules on the tool rail, at the cost of a wider rail."),
+                ],
             )),
         Tab::Appearance => {
-            let mut options = row()
+            let mut options = segmented()
                 .key("Settings.AppearancePicker")
                 .label("Theme")
-                .gap(spacing::SMALL);
+                .w(240.0);
             for (id, label, mode) in [
                 ("system", "System", CoreAppearanceMode::System),
-                ("dark", "Dark", CoreAppearanceMode::Dark),
                 ("light", "Light", CoreAppearanceMode::Light),
+                ("dark", "Dark", CoreAppearanceMode::Dark),
             ] {
                 options = options.child(
-                    option(
-                        format!("settings-theme-{id}"),
-                        label,
-                        values.appearance == mode,
-                        busy,
-                    )
-                    .on_press(move |s: &mut AppState| {
-                        save(s, |settings| settings.appearance = mode.clone())
-                    }),
+                    segment(format!("settings-theme-{id}"), label, values.appearance == mode)
+                        .disabled(busy)
+                        .on_press(move |s: &mut AppState| {
+                            save(s, |settings| settings.appearance = mode.clone())
+                        }),
                 );
             }
-            section.child(group("Theme").child(options))
+            page.child(section(
+                s,
+                "Appearance",
+                "sun",
+                vec![form_row("Appearance", options)],
+            ))
         }
         Tab::Sessions => {
-            let mut agents = group("Default coding agent");
+            let mut agents = row()
+                .flex_wrap()
+                .justify_end()
+                .gap(spacing::X_SMALL)
+                .max_w(320.0);
             for descriptor in all_agent_descriptors() {
                 let key = descriptor.settings_key;
                 agents = agents.child(
@@ -368,21 +511,37 @@ fn content(s: &AppState) -> El {
                     }),
                 );
             }
-            section.child(agents).child(setting_toggle(
-                "settings-default-worktree",
-                "Create worktrees by default",
-                values.session_defaults.create_worktree_by_default,
-                busy,
-                |settings, value| settings.session_defaults.create_worktree_by_default = value,
+            page.child(section(
+                s,
+                "Defaults",
+                "sliders-horizontal",
+                vec![
+                    form_row("Coding agent", agents),
+                    note("New sessions open with this agent preselected."),
+                    setting_toggle(
+                        "settings-default-worktree",
+                        "Create a worktree for project sessions",
+                        values.session_defaults.create_worktree_by_default,
+                        busy,
+                        |settings, value| {
+                            settings.session_defaults.create_worktree_by_default = value
+                        },
+                    ),
+                ],
             ))
         }
-        Tab::Terminal => section.child(
-            group("Font size").child(
+        Tab::Terminal => page.child(section(
+            s,
+            "Terminal",
+            "terminal",
+            vec![form_row(
+                "Font size",
                 row()
                     .center_y()
                     .gap(spacing::SMALL)
                     .child(
-                        button("settings-terminal-smaller", "Decrease")
+                        button_content("settings-terminal-smaller", "Decrease")
+                            .child(icon(s, "minus", 11.0))
                             .disabled(busy || values.terminal.font_size <= 9.0)
                             .on_press(|s: &mut AppState| {
                                 save(s, |settings| {
@@ -391,9 +550,10 @@ fn content(s: &AppState) -> El {
                                 })
                             }),
                     )
-                    .child(text(format!("{} px", values.terminal.font_size)))
+                    .child(caption(format!("{} pt", values.terminal.font_size)).font(theme::MONO_CAPTION))
                     .child(
-                        button("settings-terminal-larger", "Increase")
+                        button_content("settings-terminal-larger", "Increase")
+                            .child(icon(s, "plus", 11.0))
                             .disabled(busy || values.terminal.font_size >= 28.0)
                             .on_press(|s: &mut AppState| {
                                 save(s, |settings| {
@@ -402,28 +562,24 @@ fn content(s: &AppState) -> El {
                                 })
                             }),
                     ),
-            ),
-        ),
+            )],
+        )),
         Tab::Git => {
-            let mut actions = row()
+            let mut actions = segmented()
                 .key("Settings.WorktreeOnSessionDelete")
                 .label("Worktree on session delete")
-                .gap(spacing::SMALL);
+                .w(220.0);
             for (id, label, mode) in [
-                ("keep", "Keep worktree", CoreWorktreeOnSessionDelete::Keep),
-                (
-                    "remove",
-                    "Delete worktree",
-                    CoreWorktreeOnSessionDelete::Remove,
-                ),
+                ("keep", "Keep", CoreWorktreeOnSessionDelete::Keep),
+                ("remove", "Remove", CoreWorktreeOnSessionDelete::Remove),
             ] {
                 actions = actions.child(
-                    option(
+                    segment(
                         format!("settings-worktree-{id}"),
                         label,
                         values.git.worktree_on_session_delete == mode,
-                        busy,
                     )
+                    .disabled(busy)
                     .on_press(move |s: &mut AppState| {
                         save(s, |settings| {
                             settings.git.worktree_on_session_delete = mode.clone()
@@ -431,87 +587,106 @@ fn content(s: &AppState) -> El {
                     }),
                 );
             }
-            section
-                .child(group("When deleting a session").child(actions))
-                .child(setting_toggle(
-                    "settings-delete-branch",
-                    "Delete branch with worktree",
-                    values.git.delete_branch_with_worktree,
-                    busy,
-                    |settings, value| settings.git.delete_branch_with_worktree = value,
-                ))
-                .child(setting_toggle(
-                    "settings-fetch-before-worktree",
-                    "Fetch before creating a worktree",
-                    values.git.fetch_before_creating_worktree,
-                    busy,
-                    |settings, value| settings.git.fetch_before_creating_worktree = value,
-                ))
+            page.child(section(
+                s,
+                "Worktree Lifecycle",
+                "git-branch",
+                vec![
+                    form_row("When deleting a session", actions),
+                    note("Pre-selects Keep or Remove in the delete confirmation. You can still change it each time. The main checkout is never deleted."),
+                    setting_toggle(
+                        "settings-delete-branch",
+                        "Delete branch when deleting its worktree",
+                        values.git.delete_branch_with_worktree,
+                        busy,
+                        |settings, value| settings.git.delete_branch_with_worktree = value,
+                    ),
+                    note("Applies when the delete confirmation chooses Remove worktree."),
+                ],
+            ))
+            .child(section(
+                s,
+                "Worktree Creation",
+                "circle-arrow-down",
+                vec![
+                    setting_toggle(
+                        "settings-fetch-before-worktree",
+                        "Fetch before creating a worktree",
+                        values.git.fetch_before_creating_worktree,
+                        busy,
+                        |settings, value| settings.git.fetch_before_creating_worktree = value,
+                    ),
+                    note("Refreshes remote-tracking branches first, so a new worktree isn't cut from stale refs. Off by default to keep session launch fast; a failed fetch never blocks worktree creation."),
+                ],
+            ))
         }
         Tab::Notifications => {
             let prefs = &values.notifications;
-            let mut delivery = row()
+            let mut delivery = segmented()
                 .key("Settings.NotificationDeliveryPicker")
                 .label("Show notifications")
-                .gap(spacing::SMALL);
+                .w(300.0);
             for (id, label, mode) in [
                 ("always", "Always", CoreNotificationDelivery::Always),
                 (
                     "inactive",
-                    "When Flotilla isn’t focused",
+                    "When Inactive",
                     CoreNotificationDelivery::OnlyWhenNotActive,
                 ),
                 ("never", "Never", CoreNotificationDelivery::Never),
             ] {
                 delivery = delivery.child(
-                    option(
-                        format!("settings-notify-{id}"),
-                        label,
-                        prefs.delivery == mode,
-                        busy,
-                    )
-                    .on_press(move |s: &mut AppState| {
-                        save(s, |settings| settings.notifications.delivery = mode.clone())
-                    }),
+                    segment(format!("settings-notify-{id}"), label, prefs.delivery == mode)
+                        .disabled(busy)
+                        .on_press(move |s: &mut AppState| {
+                            save(s, |settings| settings.notifications.delivery = mode.clone())
+                        }),
                 );
             }
             let off = busy || prefs.delivery == CoreNotificationDelivery::Never;
-            section
-                .child(group("Show notifications").child(delivery))
-                .child(setting_toggle(
-                    "settings-notify-waiting",
-                    "Agent is waiting for input",
-                    prefs.waiting_for_input_enabled,
-                    off,
-                    |settings, value| settings.notifications.waiting_for_input_enabled = value,
-                ))
-                .child(setting_toggle(
-                    "settings-notify-finished",
-                    "Session finished",
-                    prefs.finished_enabled,
-                    off,
-                    |settings, value| settings.notifications.finished_enabled = value,
-                ))
-                .child(setting_toggle(
-                    "settings-notify-ci",
-                    "CI failed on a session's branch",
-                    prefs.ci_failed_enabled,
-                    off,
-                    |settings, value| settings.notifications.ci_failed_enabled = value,
-                ))
-                .child(
-                    caption(if cfg!(target_os = "macos") {
-                        "Notifications use the system notification center. They never approve agent prompts."
+            page.child(section(
+                s,
+                "Session Events",
+                "bell",
+                vec![
+                    form_row("Show notifications", delivery),
+                    setting_toggle(
+                        "settings-notify-waiting",
+                        "Agent is waiting for input",
+                        prefs.waiting_for_input_enabled,
+                        off,
+                        |settings, value| settings.notifications.waiting_for_input_enabled = value,
+                    ),
+                    setting_toggle(
+                        "settings-notify-finished",
+                        "Session finished",
+                        prefs.finished_enabled,
+                        off,
+                        |settings, value| settings.notifications.finished_enabled = value,
+                    ),
+                    setting_toggle(
+                        "settings-notify-ci",
+                        "CI failed on a session's branch",
+                        prefs.ci_failed_enabled,
+                        off,
+                        |settings, value| settings.notifications.ci_failed_enabled = value,
+                    ),
+                    note(if cfg!(target_os = "macos") {
+                        "Notifications use the system notification center. They observe terminal output and process state and never approve agent prompts."
                     } else {
-                        "Notifications are sent with notify-send and follow your desktop’s Do Not Disturb setting. They never approve agent prompts."
-                    })
-                    .wrap(),
-                )
+                        "Notifications are sent with notify-send and follow your desktop’s Do Not Disturb setting. They observe terminal output and process state and never approve agent prompts."
+                    }),
+                ],
+            ))
         }
         Tab::Agents => {
-            let mut agents = col().gap(spacing::X_SMALL);
+            let mut agents = row().flex_wrap().gap(spacing::X_SMALL);
+            let mut selected_name = String::new();
             for descriptor in all_agent_descriptors() {
                 let agent = descriptor.kind;
+                if state.agent == agent {
+                    selected_name = descriptor.display_name.clone();
+                }
                 agents = agents.child(
                     option(
                         format!("settings-agent-{}", agent.case_name()),
@@ -522,38 +697,76 @@ fn content(s: &AppState) -> El {
                     .on_press(move |s: &mut AppState| s.settings.select_agent(agent)),
                 );
             }
-            section
-                .child(agents)
-                .child(
-                    group("Executable").child(
-                        field(
-                            &state.executable,
-                            "settings-agent-executable",
-                            "Default executable",
-                        )
-                        .single_line()
-                        .on_edit(|s: &mut AppState| &mut s.settings.executable)
-                        .on_input_key(|s: &mut AppState, event, _| {
-                            if event.key != rune::Key::Enter {
-                                return false;
-                            }
-                            save_agent(s);
-                            true
-                        })
-                        .on_focus_change(|s: &mut AppState, focused, _| {
-                            if !focused {
-                                save_agent_if_changed(s);
-                            }
-                        }),
+            page.child(section(
+                s,
+                "Your Agents",
+                "users",
+                vec![
+                    row().w_full().px(spacing::MEDIUM).py(spacing::SMALL).child(agents),
+                    note("Choose an agent to edit how Flotilla launches it."),
+                ],
+            ))
+            .child(section(
+                s,
+                &selected_name,
+                "cpu",
+                vec![
+                    form_row(
+                        "Executable",
+                        row()
+                            .center_y()
+                            .gap(spacing::SMALL)
+                            .child(
+                                field(
+                                    &state.executable,
+                                    "settings-agent-executable",
+                                    "Default executable",
+                                )
+                                .w(260.0)
+                                .single_line()
+                                .on_edit(|s: &mut AppState| &mut s.settings.executable)
+                                .on_input_key(|s: &mut AppState, event, _| {
+                                    if event.key != rune::Key::Enter {
+                                        return false;
+                                    }
+                                    save_agent(s);
+                                    true
+                                })
+                                .on_focus_change(|s: &mut AppState, focused, _| {
+                                    if !focused {
+                                        save_agent_if_changed(s);
+                                    }
+                                }),
+                            )
+                            .child(
+                                choose_button("settings-agent-executable-choose")
+                                    .disabled(busy)
+                                    .on_press_tx(|_: &mut AppState, tx| {
+                                        tx.open_file(
+                                            rune::FileDialogOptions::default(),
+                                            |s: &mut AppState, result, _| match result {
+                                                Ok(Some(path)) => {
+                                                    s.settings.executable =
+                                                        TextEdit::new(path.to_string_lossy());
+                                                    save_agent(s);
+                                                }
+                                                Err(error) => {
+                                                    s.settings.error = Some(error.to_string())
+                                                }
+                                                Ok(None) => {}
+                                            },
+                                        );
+                                    }),
+                            ),
                     ),
-                )
-                .child(
-                    group("Arguments (one per line)").child(
+                    form_row(
+                        "Arguments",
                         field(
                             &state.arguments,
                             "settings-agent-arguments",
                             "Additional arguments",
                         )
+                        .w(260.0)
                         .h(78.0)
                         .on_edit(|s: &mut AppState| &mut s.settings.arguments)
                         .on_focus_change(|s: &mut AppState, focused, _| {
@@ -562,7 +775,9 @@ fn content(s: &AppState) -> El {
                             }
                         }),
                     ),
-                )
+                    note("Enter one argument per line. The session goal is delivered through the PTY after launch."),
+                ],
+            ))
         }
     }
 }
