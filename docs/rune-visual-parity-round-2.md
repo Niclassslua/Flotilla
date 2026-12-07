@@ -96,7 +96,7 @@ These remain Mac-specific and are **out of scope** for Round 2:
 ## Round 2 Checklist
 
 - [ ] **Settings UI:** Add colored rounded-square tab icons, orange icon section headers, grouped card rows with footers, `Choose…` path button, and pill toggle switches.
-- [ ] **Project Tools chrome:** Add shared `< Overview / Project / Tool` return bar across all project tools; align `Project Git` underlined tabs, `Files` pane header, `Issues` segmented filter placement + empty/error icon, and `Rules`/`Skills` segmented controls.
+- [x] **Project Tools chrome:** Add shared `< Overview / Project / Tool` return bar across all project tools; align `Project Git` underlined tabs, `Files` pane header, `Issues` segmented filter placement + empty/error icon, and `Rules`/`Skills` segmented controls. *Deferred (new features, not chrome): Git `Create PR`, Files `Open in App` and Markdown `Preview | Edit`, Rules `+ Add Template`.*
 - [ ] **New Session Launcher:** Soften goal border, clean up permanent attachment path box, place `Model`/`Effort` capsules side-by-side, fill primary `Launch` button in orange, and add footer shortcut hints.
 - [ ] **Board cards:** Replace full-perimeter status border with neutral border + top status-colored tint, and add status icons in pills + git-branch icon before branch names.
 - [ ] **Home & Project Overview:** Add `YOUR WORK STARTS HERE` kicker + tilted folder-plus graphic on Empty Home, replace `Edit project identity` pill buttons with avatar pencil badge, and lighten Project Overview timeline + worktree rows.

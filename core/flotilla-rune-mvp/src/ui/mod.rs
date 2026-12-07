@@ -130,6 +130,7 @@ impl Assets {
             icon!("git-commit-horizontal"),
             icon!("file"),
             icon!("hash"),
+            icon!("arrow-up-down"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))

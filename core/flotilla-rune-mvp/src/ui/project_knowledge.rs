@@ -229,15 +229,30 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
     let search_key = (root.to_owned(), kind);
     let refresh_key = search_key.clone();
     let sort_key = search_key.clone();
-    let mut header = row()
+    let header = row()
         .w_full()
         .center_y()
         .gap(spacing::SMALL)
-        .child(text(title))
-        .child(caption(knowledge.items.len().to_string()))
+        .px(spacing::LARGE)
+        .py(spacing::SMALL + 2.0)
+        .fill(color(dark::surfaces::PANEL))
+        .child(text(title).font(rune::TextStyle::new(13.0, 600.0).family(theme::BODY.family)))
+        .child(
+            caption(knowledge.items.len().to_string())
+                .label(&format!("{} {title}", knowledge.items.len()))
+                .font(theme::MONO_CAPTION)
+                .color(color(dark::text::MUTED))
+                .px(6.0)
+                .py(2.0)
+                .radius(8.0)
+                .fill(color(dark::surfaces::ELEVATED)),
+        )
         .child(el().grow(1.0))
         .child(
-            button("project-knowledge-refresh", "Refresh")
+            button_content("project-knowledge-refresh", "Refresh")
+                .help(&format!("Refresh {}", title.to_lowercase()))
+                .fill(rune::Color::TRANSPARENT)
+                .child(icon(s, "rotate-ccw", 12.0))
                 .disabled(knowledge.scan.is_some())
                 .on_press(move |s: &mut AppState| {
                     s.project_knowledge
@@ -246,34 +261,35 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
                         .refresh(&refresh_key.0, kind);
                 }),
         );
-    if let Some(message) = &knowledge.error {
-        header = header.child(status(message));
-    } else if knowledge.scan.is_some() {
-        header = header.child(status("Loading catalog…"));
-    }
-    let mut filters = row().gap(3.0).center_y();
+    let mut scopes = segmented().key("project-knowledge-scope").w(220.0);
     for (scope, key, label) in [
         (Scope::All, "project-knowledge-all", "All"),
-        (Scope::Project, "project-knowledge-project", "Project"),
         (Scope::Global, "project-knowledge-global", "Global"),
+        (Scope::Project, "project-knowledge-project", "Project"),
     ] {
         let catalog = search_key.clone();
-        filters = filters.child(
-            button(key, label)
-                .checked(knowledge.scope == scope)
+        scopes = scopes.child(segment(key, label, knowledge.scope == scope).on_press(
+            move |s: &mut AppState| s.project_knowledge.get_mut(&catalog).unwrap().scope = scope,
+        ));
+    }
+    let sort_label = knowledge.sort.label();
+    let filters = row()
+        .w_full()
+        .center_y()
+        .gap(spacing::SMALL)
+        .child(scopes)
+        .child(el().grow(1.0))
+        .child(
+            button_content("project-knowledge-sort", &format!("Sort by {sort_label}"))
+                .help(&format!("Sort by {sort_label}"))
+                .fill(rune::Color::TRANSPARENT)
+                .child(icon(s, "arrow-up-down", 11.0))
+                .child(caption(sort_label))
                 .on_press(move |s: &mut AppState| {
-                    s.project_knowledge.get_mut(&catalog).unwrap().scope = scope
+                    let catalog = s.project_knowledge.get_mut(&sort_key).unwrap();
+                    catalog.sort = catalog.sort.next();
                 }),
         );
-    }
-    filters = filters.child(
-        button("project-knowledge-sort", knowledge.sort.label()).on_press(
-            move |s: &mut AppState| {
-                let catalog = s.project_knowledge.get_mut(&sort_key).unwrap();
-                catalog.sort = catalog.sort.next();
-            },
-        ),
-    );
 
     let left = col()
         .w(350.0)
@@ -289,16 +305,14 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
                 }),
         )
         .child(filters)
-        .child(rows(knowledge, root, kind));
+        .child(rows(s, knowledge, root, kind));
     col()
         .key(key)
         .grow(1.0)
         .min_w(0.0)
         .h_full()
         .child(
-            header
-                .padding(spacing::MEDIUM)
-                .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE)),
+            header.border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE)),
         )
         .child(
             row()
@@ -315,7 +329,7 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
         )
 }
 
-fn rows(knowledge: &Knowledge, root: &str, kind: Kind) -> El {
+fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
     let mut list = col()
         .key("project-knowledge-list")
         .grow(1.0)
@@ -323,8 +337,17 @@ fn rows(knowledge: &Knowledge, root: &str, kind: Kind) -> El {
         .gap(3.0)
         .scroll(rune::ScrollSpec::default());
     let visible = knowledge.visible();
-    if visible.is_empty() && knowledge.scan.is_none() && knowledge.error.is_none() {
-        return list.child(status("No matching instruction files."));
+    if let Some(message) = &knowledge.error {
+        return unavailable(s, "alert-triangle", "Couldn’t Load Catalog", message)
+            .key("project-knowledge-error");
+    }
+    if knowledge.scan.is_some() && knowledge.items.is_empty() {
+        return list.child(status("Loading catalog…"));
+    }
+    if visible.is_empty() {
+        let searching = !knowledge.search.text.trim().is_empty();
+        let (glyph, title, message) = empty_state(kind, knowledge.scope, searching);
+        return unavailable(s, glyph, &title, message).key("project-knowledge-empty");
     }
     let mut group = None;
     for item in visible {
@@ -360,6 +383,33 @@ fn rows(knowledge: &Knowledge, root: &str, kind: Kind) -> El {
             );
     }
     list
+}
+
+/// Same copy as the Mac `KnowledgeEmptyState`.
+fn empty_state(kind: Kind, scope: Scope, searching: bool) -> (&'static str, String, &'static str) {
+    let (glyph, plural) = match kind {
+        Kind::Skills => ("skills", "Skills"),
+        Kind::Rules => ("rules", "Rules"),
+    };
+    if searching {
+        return (
+            "search",
+            "No Matches".into(),
+            match kind {
+                Kind::Skills => "No skill matches your search. Try a different term or clear the filter.",
+                Kind::Rules => "No rule matches your search. Try a different term or clear the filter.",
+            },
+        );
+    }
+    let message = match (kind, scope) {
+        (Kind::Skills, Scope::All) => "Add SKILL.md to .claude/skills/, .agents/skills/, .codex/skills/, .cursor/skills/, or .gemini/skills/ (globally or in this project).",
+        (Kind::Skills, Scope::Global) => "No global skills found in ~/.claude/skills/, ~/.agents/skills/, ~/.codex/skills/, ~/.cursor/skills/, or ~/.gemini/skills/.",
+        (Kind::Skills, Scope::Project) => "No project-scoped skills found in project skills folders.",
+        (Kind::Rules, Scope::All) => "No rule instruction files found. Add AGENTS.md, CLAUDE.md, GEMINI.md, or .cursorrules to get started.",
+        (Kind::Rules, Scope::Global) => "No global rules found in ~/.claude/ or ~/.agents/.",
+        (Kind::Rules, Scope::Project) => "No project-scoped rules found in this workspace root.",
+    };
+    (glyph, format!("No {plural} Found"), message)
 }
 
 fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
