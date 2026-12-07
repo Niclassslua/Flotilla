@@ -125,6 +125,9 @@ impl Assets {
             icon!("globe"),
             icon!("app-window"),
             icon!("layers"),
+            icon!("git-branch"),
+            icon!("file-search"),
+            icon!("git-commit-horizontal"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
