@@ -107,12 +107,6 @@ fn git_link(
     })
 }
 
-pub(super) fn return_to_overview(id: &str) -> El {
-    let id = id.to_owned();
-    button("project-return-to-overview", "Project Overview")
-        .on_press(move |s: &mut AppState| s.navigate(Destination::Project(id.clone())))
-}
-
 fn masthead(
     s: &AppState,
     project: &CoreProjectRecord,

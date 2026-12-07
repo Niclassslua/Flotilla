@@ -396,7 +396,6 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
         .gap(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
         .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE))
-        .child(super::project_overview::return_to_overview(&project.id))
         .child(
             button("project-git-scope", &format!("Scope: {scope_label}")).on_press({
                 let id = project.id.clone();
