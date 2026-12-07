@@ -690,6 +690,7 @@ struct Activity {
     /// Lines added/removed per day, today first, over the widget's window.
     lines: Vec<(i64, i64)>,
     share: HashMap<&'static str, usize>,
+    share_lines: HashMap<&'static str, (i64, i64)>,
     hours: [[usize; 24]; 7],
     /// Net lines per week, this week first.
     growth: Vec<i64>,
@@ -702,6 +703,7 @@ impl Activity {
             contributions: [0; 371],
             lines: vec![(0, 0); window.max(1)],
             share: HashMap::new(),
+            share_lines: HashMap::new(),
             hours: [[0; 24]; 7],
             growth: vec![0; (window / 7).max(1)],
             today_hours: [0; 24],
@@ -728,6 +730,9 @@ impl Activity {
             }
             if ago < window {
                 *activity.share.entry(contributor(commit)).or_default() += 1;
+                let lines = activity.share_lines.entry(contributor(commit)).or_default();
+                lines.0 += commit.stat.additions;
+                lines.1 += commit.stat.deletions;
                 activity.hours[weekday(day)][clock.hour(stamp)] += 1;
             }
             let week = (week_start - day + 6).div_euclid(7) as usize;
@@ -765,61 +770,5 @@ fn contributor(commit: &GitCommit) -> &'static str {
         ("cursor" | "cursor agent", _, _) | (_, "cursor", _) => "Cursor Agent",
         _ => "You",
     }
-}
-
-fn hour_grid(hours: &[[usize; 24]; 7]) -> El {
-    let peak = hours.iter().flatten().copied().max().unwrap_or(0).max(1);
-    let mut grid = col().w_full().gap(2.0);
-    for (weekday, hours) in WEEKDAYS.into_iter().zip(hours) {
-        let mut day = row()
-            .w_full()
-            .gap(2.0)
-            .center_y()
-            .child(caption(weekday).w(26.0));
-        for (hour, &count) in hours.iter().enumerate() {
-            let ink = if count == 0 {
-                color(dark::stroke::SUBTLE)
-            } else {
-                color(dark::accent::OCEAN).alpha(0.25 + 0.75 * count as f32 / peak as f32)
-            };
-            day = day.child(
-                el().grow(1.0)
-                    .min_w(0.0)
-                    .h(8.0)
-                    .radius(2.0)
-                    .fill(ink)
-                    .help(format!("{weekday} {hour:02}:00 · {count} commits")),
-            );
-        }
-        grid = grid.child(day);
-    }
-    grid
-}
-
-fn bars(values: impl Iterator<Item = i64> + Clone, signed: bool) -> El {
-    let max = values
-        .clone()
-        .map(i64::unsigned_abs)
-        .max()
-        .unwrap_or(1)
-        .max(1);
-    values.fold(
-        row().w_full().h(46.0).items_end().gap(2.0),
-        |bars, value| {
-            let ink = match value {
-                0 => color(dark::stroke::SUBTLE),
-                _ if signed && value < 0 => color(dark::diff::REMOVED),
-                _ => color(dark::accent::OCEAN),
-            };
-            bars.child(
-                el().grow(1.0)
-                    .min_w(0.0)
-                    .radius(2.0)
-                    .fill(ink)
-                    .h(2.0 + 44.0 * value.unsigned_abs() as f32 / max as f32)
-                    .help(value.to_string()),
-            )
-        },
-    )
 }
 
