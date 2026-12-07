@@ -380,47 +380,79 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
             .child(caption("Loading project Git…"));
     };
 
-    let scope_label = state
-        .worktrees
-        .iter()
-        .find(|w| w.path == state.scope_path)
-        .map(|w| w.branch.as_str())
-        .or(state.branch.as_deref())
-        .unwrap_or("Main repository");
+    let main_scope = state.scope_path == project.root_path;
+    let scope_label = if main_scope {
+        format!("Main ({})", project.name)
+    } else {
+        state
+            .worktrees
+            .iter()
+            .find(|w| w.path == state.scope_path)
+            .map(|w| w.branch.clone())
+            .or_else(|| state.branch.clone())
+            .unwrap_or_else(|| state.scope_path.clone())
+    };
 
     let mut top = row()
         .w_full()
-        .h(44.0)
-        .px(spacing::MEDIUM)
+        .h(36.0)
+        .px(spacing::LARGE)
         .center_y()
-        .gap(spacing::SMALL)
+        .gap(spacing::MEDIUM)
         .fill(color(dark::surfaces::PANEL))
-        .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE))
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
         .child(
-            button("project-git-scope", &format!("Scope: {scope_label}")).on_press({
-                let id = project.id.clone();
-                move |s: &mut AppState| {
-                    if let Some(st) = s.project_git.get_mut(&id) {
-                        st.scope_picker_open = !st.scope_picker_open;
+            row()
+                .key("project-git-scope")
+                .label(&format!("Scope: {scope_label}"))
+                .role("button")
+                .focusable(true)
+                .center_y()
+                .gap(4.0)
+                .px(7.0)
+                .py(3.0)
+                .radius(10.0)
+                .fill(color(dark::surfaces::ELEVATED))
+                .hover_fill(color(dark::stroke::SUBTLE))
+                .focus_border(color(dark::accent::OCEAN))
+                .child(icon(s, if main_scope { "home" } else { "git-branch" }, 10.0))
+                .child(
+                    caption(&scope_label)
+                        .font(rune::TextStyle::new(11.0, 500.0).family(theme::MONO_CAPTION.family)),
+                )
+                .child(icon(s, "chevron-down", 8.0))
+                .on_press({
+                    let id = project.id.clone();
+                    move |s: &mut AppState| {
+                        if let Some(st) = s.project_git.get_mut(&id) {
+                            st.scope_picker_open = !st.scope_picker_open;
+                        }
                     }
-                }
-            }),
+                }),
         )
         .child(el().w(1.0).h(16.0).fill(color(dark::stroke::SUBTLE)))
-        .child(subtab_button(
-            &project.id,
-            "project-git-subtab-changes",
-            "Changes",
-            SubTab::Changes,
-            state.subtab == SubTab::Changes,
-        ))
-        .child(subtab_button(
-            &project.id,
-            "project-git-subtab-commits",
-            "Commits",
-            SubTab::Commits,
-            state.subtab == SubTab::Commits,
-        ))
+        .child(
+            row()
+                .h_full()
+                .child(subtab_button(
+                    s,
+                    &project.id,
+                    "project-git-subtab-changes",
+                    "Changes",
+                    "file-search",
+                    SubTab::Changes,
+                    state.subtab == SubTab::Changes,
+                ))
+                .child(subtab_button(
+                    s,
+                    &project.id,
+                    "project-git-subtab-commits",
+                    "Commits",
+                    "git-commit-horizontal",
+                    SubTab::Commits,
+                    state.subtab == SubTab::Commits,
+                )),
+        )
         .child(el().grow(1.0))
         .child(button("project-git-refresh", "Refresh").on_press({
             let id = project.id.clone();
@@ -529,19 +561,49 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
 }
 
 fn subtab_button(
+    s: &AppState,
     project_id: &str,
     key: &'static str,
     label: &'static str,
+    glyph: &str,
     tab: SubTab,
     active: bool,
 ) -> El {
     let pid = project_id.to_owned();
-    button(key, label)
+    let tint = color(if active {
+        dark::text::PRIMARY
+    } else {
+        dark::text::MUTED
+    });
+    col()
+        .key(key)
+        .label(label)
+        .role("button")
+        .focusable(true)
         .checked(active)
-        .fill(color(if active {
-            dark::stroke::MEDIUM
+        .h_full()
+        .px(spacing::SMALL + 2.0)
+        .focus_border(color(dark::accent::OCEAN))
+        .child(el().grow(1.0))
+        .child(
+            row()
+                .center_y()
+                .gap(4.0)
+                .child(icon(s, glyph, 11.0).pixels_tint(tint))
+                .child(
+                    caption(label)
+                        .font(rune::TextStyle::new(
+                            theme::CAPTION.size,
+                            if active { 600.0 } else { 400.0 },
+                        ).family(theme::BODY.family))
+                        .color(tint),
+                ),
+        )
+        .child(el().grow(1.0))
+        .child(el().w_full().h(2.0).fill(if active {
+            color(dark::accent::OCEAN)
         } else {
-            dark::surfaces::ELEVATED
+            rune::Color::TRANSPARENT
         }))
         .on_press(move |s: &mut AppState| {
             if let Some(st) = s.project_git.get_mut(&pid) {
