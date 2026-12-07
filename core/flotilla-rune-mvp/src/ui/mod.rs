@@ -35,6 +35,7 @@ use std::collections::HashMap;
 pub(crate) struct Assets {
     logos: HashMap<AgentKind, Image>,
     icons: HashMap<&'static str, Image>,
+    pub(crate) cache: ImageCache,
 }
 impl Assets {
     pub fn new(waker: Waker) -> Self {
@@ -101,6 +102,22 @@ impl Assets {
             icon!("chevron-left"),
             icon!("terminal"),
             icon!("alert-triangle"),
+            icon!("hand"),
+            icon!("circle-check"),
+            icon!("scissors"),
+            icon!("scan"),
+            icon!("flame"),
+            icon!("sun"),
+            icon!("clock"),
+            icon!("shield"),
+            icon!("grid-3x3"),
+            icon!("activity"),
+            icon!("chart-pie"),
+            icon!("trending-up"),
+            icon!("pencil"),
+            icon!("globe"),
+            icon!("app-window"),
+            icon!("layers"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
@@ -109,7 +126,7 @@ impl Assets {
             "sailboat",
             cache.load(include_bytes!("../../assets/sailboat.fill.png").as_slice()),
         );
-        Self { logos, icons }
+        Self { logos, icons, cache }
     }
 }
 
