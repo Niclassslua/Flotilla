@@ -1133,7 +1133,9 @@ name = "flotilla-rune-mvp"
 version = "0.1.0"
 dependencies = [
  "alacritty_terminal",
+ "base64",
  "flotilla-core",
+ "image",
  "rune",
  "serde",
  "serde_json",

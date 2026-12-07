@@ -171,7 +171,8 @@ fn masthead(
                                 .w_full()
                                 .truncate(),
                         ),
-                ),
+                )
+                .child(super::project_identity::edit_button(s, project)),
         )
         .child(instruments)
 }

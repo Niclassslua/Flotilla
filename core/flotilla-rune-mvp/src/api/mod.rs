@@ -56,6 +56,8 @@ pub enum Request {
     ImportProject {
         path: String,
     },
+    ImportWorkspace { path: String },
+    SaveProjectIdentity { id: String, icon: Option<flotilla_core::store::CoreProjectIcon>, accent_color: Option<String> },
     Handoff {
         id: String,
         agent: AgentKind,
@@ -67,6 +69,8 @@ pub enum Request {
 pub enum Action {
     Create,
     ImportProject,
+    ImportWorkspace,
+    SaveProjectIdentity,
     Reattach,
     Restart,
     Delete,
@@ -374,6 +378,39 @@ fn run(
                 };
                 (Some(Action::ImportProject), events)
             }
+            Ok(Request::ImportWorkspace { path }) => {
+                let mut projects = core.fleet_snapshot().map_err(|error| error.to_string())?.projects;
+                let mut events = Vec::new();
+                match workspace_projects(&path) {
+                    Ok(paths) => {
+                        for path in paths {
+                            let path = path.to_string_lossy();
+                            let Ok(project) = import_project(&path, &projects) else { continue };
+                            let saved = execute(Command::SaveProject { project: project.clone() })?;
+                            if saved.iter().any(|event| matches!(event, Event::ProjectSaved { project: row } if row.id == project.id)) {
+                                projects.push(project);
+                            }
+                            events.extend(saved);
+                        }
+                        if events.is_empty() {
+                            events.push(project_error("import_workspace", "No new Git projects found in that folder.".into()));
+                        }
+                    }
+                    Err(message) => events.push(project_error("import_workspace", message)),
+                }
+                (Some(Action::ImportWorkspace), events)
+            }
+            Ok(Request::SaveProjectIdentity { id, icon, accent_color }) => {
+                let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
+                let events = if let Some(mut project) = fleet.projects.into_iter().find(|row| row.id == id) {
+                    project.icon = icon;
+                    project.accent_color = accent_color;
+                    execute(Command::SaveProject { project })?
+                } else {
+                    vec![project_error("save_project_identity", "This project is no longer available.".into())]
+                };
+                (Some(Action::SaveProjectIdentity), events)
+            }
             Ok(request) => {
                 let (action, events) = handle(request, &agents, &mut execute)?;
                 (Some(action), events)
@@ -406,16 +443,42 @@ fn run(
     }
 }
 
-fn import_project(path: &str, projects: &[CoreProjectRecord]) -> Result<CoreProjectRecord, String> {
-    let path = if let Some(relative) = path.strip_prefix("~/") {
+fn project_error(operation: &str, message: String) -> Event {
+    Event::OperationFailed { operation: operation.into(), session_id: None, message }
+}
+
+fn workspace_projects(path: &str) -> Result<Vec<PathBuf>, String> {
+    let mut paths = Vec::new();
+    let children = std::fs::read_dir(expand_project_path(path)?)
+        .map_err(|error| format!("Could not open workspace folder: {error}"))?;
+    for child in children {
+        let child = child.map_err(|error| format!("Could not scan workspace folder: {error}"))?;
+        let path = child.path();
+        if child.file_name().to_string_lossy().starts_with('.') || !path.is_dir() {
+            continue;
+        }
+        let git = path.join(".git");
+        if git.is_dir() || git.is_file() {
+            paths.push(path);
+        }
+    }
+    paths.sort_unstable();
+    Ok(paths)
+}
+
+fn expand_project_path(path: &str) -> Result<PathBuf, String> {
+    Ok(if let Some(relative) = path.strip_prefix("~/") {
         std::env::var_os("HOME")
             .map(PathBuf::from)
             .ok_or("Could not resolve your home directory.")?
             .join(relative)
     } else {
         PathBuf::from(path)
-    };
-    let root = path
+    })
+}
+
+fn import_project(path: &str, projects: &[CoreProjectRecord]) -> Result<CoreProjectRecord, String> {
+    let root = expand_project_path(path)?
         .canonicalize()
         .map_err(|error| format!("Could not open project folder: {error}"))?;
     if !root.is_dir() {
@@ -526,7 +589,8 @@ fn handle(
                 agent,
             },
         ),
-        Request::SaveSettings(_) | Request::Rename(_) | Request::ImportProject { .. } => {
+        Request::SaveSettings(_) | Request::Rename(_) | Request::ImportProject { .. }
+        | Request::ImportWorkspace { .. } | Request::SaveProjectIdentity { .. } => {
             unreachable!("handled by the service worker")
         }
     };
@@ -713,6 +777,55 @@ mod tests {
                 return u;
             }
         }
+    }
+
+    #[test]
+    fn workspace_import_persists_checkouts_and_worktrees_once() {
+        let sb = Sandbox::new("workspace");
+        let project = sb.root.join("repo");
+        let worktree = sb.root.join("worktree");
+        std::fs::create_dir(project.join(".git")).unwrap();
+        std::fs::create_dir_all(sb.root.join(".hidden/.git")).unwrap();
+        std::fs::create_dir_all(sb.root.join("other/nested/.git")).unwrap();
+        std::fs::create_dir(&worktree).unwrap();
+        std::fs::write(worktree.join(".git"), "gitdir: ../repo/.git/worktrees/worktree").unwrap();
+
+        let mut config = sb.config(None);
+        config.tmux = None;
+        let service = SessionService::start_with_config(config.clone());
+        let batches = |service: &SessionService| {
+            service.send(Request::ImportWorkspace { path: sb.root.to_str().unwrap().into() }).unwrap();
+            let Update::Batch { events, .. } = recv_until(&service.updates, Duration::from_secs(5), |update| {
+                matches!(update, Update::Batch { action: Some(Action::ImportWorkspace), .. })
+            }) else { unreachable!() };
+            events
+        };
+        let saved: Vec<_> = batches(&service).into_iter().filter_map(|event| match event {
+            Event::ProjectSaved { project } => Some(project),
+            _ => None,
+        }).collect();
+        assert_eq!(saved.iter().map(|project| project.name.as_str()).collect::<Vec<_>>(), ["repo", "worktree"]);
+
+        let edited = &saved[0];
+        let icon = Some(flotilla_core::store::CoreProjectIcon::Emoji { value: "🚀".into() });
+        service.send(Request::SaveProjectIdentity {
+            id: edited.id.clone(), icon: icon.clone(), accent_color: Some("#F59E0B".into()),
+        }).unwrap();
+        recv_until(&service.updates, Duration::from_secs(5), |update| {
+            matches!(update, Update::Batch { action: Some(Action::SaveProjectIdentity), .. })
+        });
+        drop(service);
+
+        let reopened = SessionService::start_with_config(config);
+        let Update::Catalog { projects, .. } = recv_until(&reopened.updates, Duration::from_secs(5), |update| {
+            matches!(update, Update::Catalog { .. })
+        }) else { unreachable!() };
+        assert_eq!(projects.len(), 2);
+        let persisted = projects.iter().find(|row| row.id == edited.id).unwrap();
+        assert!(matches!(&persisted.icon, Some(flotilla_core::store::CoreProjectIcon::Emoji { value }) if value == "🚀"));
+        assert_eq!(persisted.accent_color.as_deref(), Some("#F59E0B"));
+        assert_eq!(persisted.root_path, edited.root_path);
+        assert!(matches!(batches(&reopened).as_slice(), [Event::OperationFailed { .. }]));
     }
 
     #[test]
