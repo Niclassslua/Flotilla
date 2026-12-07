@@ -1,6 +1,7 @@
 use super::*;
 use flotilla_core::{
     git::{Git, GitCommit, GitDiffStat, GitWorktree},
+    store::CorePermissionPatternCount,
     present::sidebar::FleetSmartList,
     session::lifecycle::now_unix_ms,
     store::{CoreProjectIcon, CoreProjectRecord},
@@ -14,6 +15,10 @@ use std::{
 const DAY: i64 = 86_400;
 const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HISTORY_LIMIT: i64 = 1_500;
+
+mod screenshots;
+mod widgets;
+use widgets::Widget;
 
 pub(super) struct Checkout {
     pub(super) tree: GitWorktree,
@@ -106,6 +111,15 @@ pub(crate) struct Home {
     editing: bool,
     adding_widget: bool,
     widgets: Vec<Widget>,
+    grid_width: f32,
+    permissions: Vec<CorePermissionPatternCount>,
+    permissions_at: Option<Instant>,
+    shots: Vec<widgets::Shot>,
+    shots_worker: Option<Receiver<Vec<screenshots::RawShot>>>,
+    shots_at: Option<Instant>,
+    churn: Vec<(String, i64)>,
+    churn_worker: Option<Receiver<Vec<(String, i64)>>>,
+    churn_at: Option<Instant>,
 }
 
 impl Default for Home {
@@ -118,17 +132,23 @@ impl Default for Home {
             editing: false,
             adding_widget: false,
             widgets: Widget::DEFAULT.to_vec(),
+            grid_width: widgets::DEFAULT_GRID_WIDTH,
+            permissions: Vec::new(),
+            permissions_at: None,
+            shots: Vec::new(),
+            shots_worker: None,
+            shots_at: None,
+            churn: Vec::new(),
+            churn_worker: None,
+            churn_at: None,
         }
     }
 }
 
 impl Home {
     pub(crate) fn load_widgets(&mut self, support: &Path) {
-        if let Ok(saved) = std::fs::read_to_string(support.join("home-widgets")) {
-            self.widgets = Widget::ALL
-                .into_iter()
-                .filter(|widget| saved.lines().any(|id| id == widget.id()))
-                .collect();
+        if let Some(saved) = widgets::load(support) {
+            self.widgets = saved;
         }
     }
 
@@ -149,7 +169,7 @@ impl Home {
 }
 
 pub(crate) fn poll(s: &mut AppState) -> bool {
-    let mut changed = false;
+    let mut changed = widgets::poll_feeds(s);
     if let Some(worker) = &s.home.worker {
         loop {
             match worker.try_recv() {
@@ -658,7 +678,7 @@ pub(super) fn view(s: &AppState) -> El {
         )
         .child(recent);
     if !s.projects.is_empty() {
-        body = body.child(widgets(s));
+        body = body.child(widgets::section(s));
     }
     col()
         .key("home-dashboard")
@@ -690,188 +710,13 @@ pub(super) fn panel() -> El {
         .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
-enum Widget {
-    Contributions,
-    Rhythm,
-    Share,
-    Hours,
-    Growth,
-    NeedsYou,
-    Review,
-}
-
-impl Widget {
-    const DEFAULT: [Self; 5] = [
-        Self::Contributions,
-        Self::Rhythm,
-        Self::Share,
-        Self::Hours,
-        Self::Growth,
-    ];
-    const ALL: [Self; 7] = [
-        Self::Contributions,
-        Self::Rhythm,
-        Self::Share,
-        Self::Hours,
-        Self::Growth,
-        Self::NeedsYou,
-        Self::Review,
-    ];
-
-    fn id(self) -> &'static str {
-        match self {
-            Self::Contributions => "contributions",
-            Self::Rhythm => "weekly-rhythm",
-            Self::Share => "agent-share",
-            Self::Hours => "busiest-hours",
-            Self::Growth => "codebase-growth",
-            Self::NeedsYou => "needs-you",
-            Self::Review => "review-queue",
-        }
-    }
-
-    fn title(self) -> &'static str {
-        match self {
-            Self::Contributions => "Contributions",
-            Self::Rhythm => "Weekly rhythm",
-            Self::Share => "Agent share",
-            Self::Hours => "Busiest hours",
-            Self::Growth => "Codebase growth",
-            Self::NeedsYou => "Needs you",
-            Self::Review => "Review queue",
-        }
-    }
-}
-
-fn save_widgets(s: &mut AppState) {
-    if s.fixture {
-        return;
-    }
-    let path = Path::new(&s.service.tmux.support_dir).join("home-widgets");
-    let temp = path.with_extension("tmp");
-    let settings = s
-        .home
-        .widgets
-        .iter()
-        .map(|widget| widget.id())
-        .collect::<Vec<_>>()
-        .join("\n");
-    if let Err(error) = std::fs::write(&temp, settings).and_then(|_| std::fs::rename(temp, path)) {
-        s.message = Some(format!("Could not save Home widgets: {error}"));
-    }
-}
-
-fn widgets(s: &AppState) -> El {
-    let mut controls = row().w_full().gap(spacing::SMALL).justify_end();
-    if s.home.editing {
-        controls = controls
-            .child(
-                button("home-widgets-add", "Add Widget")
-                    .on_press(|s: &mut AppState| s.home.adding_widget = !s.home.adding_widget),
-            )
-            .child(
-                button("home-widgets-reset", "Reset").on_press(|s: &mut AppState| {
-                    s.home.widgets = Widget::DEFAULT.to_vec();
-                    save_widgets(s);
-                }),
-            )
-            .child(
-                button("home-widgets-done", "Done").on_press_tx(|s: &mut AppState, tx| {
-                    s.home.editing = false;
-                    s.home.adding_widget = false;
-                    tx.focus("home-widgets-edit", true);
-                }),
-            );
-    } else {
-        controls = controls.child(button("home-widgets-edit", "Edit Widgets").on_press_tx(
-            |s: &mut AppState, tx| {
-                s.home.editing = true;
-                tx.focus("home-widgets-done", true);
-            },
-        ));
-    }
-    let mut section = col()
-        .key("home-widgets-grid")
-        .label("Home widgets")
-        .w_full()
-        .gap(spacing::MEDIUM)
-        .child(controls);
-    if s.home.adding_widget {
-        let mut gallery = row().flex_wrap().gap(spacing::SMALL);
-        for widget in Widget::ALL
-            .into_iter()
-            .filter(|widget| !s.home.widgets.contains(widget))
-        {
-            gallery = gallery.child(
-                button(format!("home-add-{}", widget.id()), widget.title()).on_press(
-                    move |s: &mut AppState| {
-                        s.home.widgets.push(widget);
-                        s.home
-                            .widgets
-                            .sort_by_key(|item| Widget::ALL.iter().position(|kind| kind == item));
-                        s.home.adding_widget = false;
-                        save_widgets(s);
-                    },
-                ),
-            );
-        }
-        if s.home.widgets.len() == Widget::ALL.len() {
-            gallery = gallery.child(caption("All available widgets are on Home."));
-        }
-        section = section.child(gallery);
-    }
-    let commits = s
-        .projects
-        .iter()
-        .filter_map(|project| s.home.repository(project))
-        .flat_map(|repo| repo.commits.iter())
-        .filter(|commit| commit.parents.len() < 2);
-    let activity = Activity::collect(&s.home.clock, commits);
-    let loading = !s.fixture
-        && s.projects
-            .iter()
-            .any(|project| s.home.repository(project).is_none());
-    let unavailable = !s.fixture
-        && !loading
-        && s.projects.iter().all(|project| {
-            s.home
-                .repository(project)
-                .is_some_and(|repo| repo.history_error.is_some())
-        });
-    if loading || unavailable {
-        section = section.child(
-            caption(if loading {
-                "Loading Git activity…"
-            } else {
-                "Git activity is unavailable."
-            })
-            .role("status"),
-        );
-    }
-    if s.home.widgets.is_empty() {
-        return section.child(caption("No widgets on Home."));
-    }
-    let mut compact = row().w_full().flex_wrap().gap(spacing::MEDIUM);
-    for &widget in &s.home.widgets {
-        let wide = matches!(widget, Widget::Contributions | Widget::Growth);
-        let card = widget_card(s, widget, &activity, loading || unavailable);
-        if wide {
-            section = section.child(compact).child(card.w_full());
-            compact = row().w_full().flex_wrap().gap(spacing::MEDIUM);
-        } else {
-            compact = compact.child(card.w(235.0).grow(1.0).min_w(0.0));
-        }
-    }
-    section.child(compact)
-}
-
 struct Activity {
     contributions: [usize; 371],
     rhythm: [(i64, i64); 28],
     share: HashMap<&'static str, usize>,
     hours: [[usize; 24]; 7],
     growth: [i64; 12],
+    today_hours: [usize; 24],
 }
 
 impl Activity {
@@ -882,6 +727,7 @@ impl Activity {
             share: HashMap::new(),
             hours: [[0; 24]; 7],
             growth: [0; 12],
+            today_hours: [0; 24],
         };
         let today = clock.today();
         let week_start = today - weekday(today) as i64;
@@ -893,6 +739,9 @@ impl Activity {
                 continue;
             }
             let ago = ago as usize;
+            if ago == 0 {
+                activity.today_hours[clock.hour(stamp)] += 1;
+            }
             if ago <= 52 * 7 + weekday(today) {
                 activity.contributions[ago] += 1;
             }
@@ -939,109 +788,6 @@ fn contributor(commit: &GitCommit) -> &'static str {
         ("cursor" | "cursor agent", _, _) | (_, "cursor", _) => "Cursor Agent",
         _ => "You",
     }
-}
-
-fn widget_card(s: &AppState, widget: Widget, activity: &Activity, pending: bool) -> El {
-    let mut label = row()
-        .w_full()
-        .center_y()
-        .justify_between()
-        .child(heading(widget.title(), 14.0));
-    if s.home.editing {
-        label = label.child(
-            button(format!("home-remove-{}", widget.id()), "Remove").on_press(
-                move |s: &mut AppState| {
-                    s.home.widgets.retain(|item| *item != widget);
-                    save_widgets(s);
-                },
-            ),
-        );
-    }
-    let total: usize = activity.contributions.iter().sum();
-    let rhythm_added: i64 = activity.rhythm.iter().map(|pair| pair.0).sum();
-    let rhythm_removed: i64 = activity.rhythm.iter().map(|pair| pair.1).sum();
-    let content = match widget {
-        Widget::NeedsYou => session_queue(s, FleetSmartList::NeedsYou),
-        Widget::Review => session_queue(s, FleetSmartList::Ready),
-        _ if pending && total == 0 => caption("No Git activity to show yet."),
-        Widget::Contributions => {
-            let today = s.home.clock.today();
-            let first = today - weekday(today) as i64 - 52 * 7;
-            let mut cells = row().w_full().gap(2.0);
-            for week in 0..53 {
-                let mut column = col().grow(1.0).min_w(0.0).gap(2.0);
-                for day in 0..7 {
-                    let ago = today - (first + week * 7 + day);
-                    let count = activity.contributions.get(ago as usize).copied();
-                    let ink = match count {
-                        Some(0) => color(dark::stroke::SUBTLE),
-                        Some(count) => {
-                            color(dark::accent::OCEAN).alpha((0.25 + 0.15 * count as f32).min(1.0))
-                        }
-                        None => rune::Color::TRANSPARENT,
-                    };
-                    let mut cell = el().w_full().h(9.0).radius(2.0).fill(ink);
-                    if let Some(count) = count {
-                        cell = cell.help(format!(
-                            "{} · {ago} days ago · {count} commits",
-                            WEEKDAYS[day as usize]
-                        ));
-                    }
-                    column = column.child(cell);
-                }
-                cells = cells.child(column);
-            }
-            col()
-                .w_full()
-                .gap(spacing::SMALL)
-                .child(caption(format!("{total} commits in the past year")))
-                .child(cells)
-        }
-        Widget::Rhythm => col()
-            .w_full()
-            .gap(spacing::SMALL)
-            .child(caption(format!(
-                "+{rhythm_added} / −{rhythm_removed} lines · last 28 days"
-            )))
-            .child(bars(
-                activity.rhythm.iter().rev().map(|&(add, del)| add + del),
-                false,
-            )),
-        Widget::Share => {
-            let total: usize = activity.share.values().sum();
-            let mut shares: Vec<_> = activity.share.iter().collect();
-            shares.sort_by_key(|(name, count)| (std::cmp::Reverse(**count), **name));
-            if total == 0 {
-                caption("No commits in the last 30 days.")
-            } else {
-                shares
-                    .into_iter()
-                    .fold(col().gap(4.0), |rows, (name, count)| {
-                        rows.child(caption(format!(
-                            "{name} · {count} ({:.0}%)",
-                            *count as f64 / total as f64 * 100.0
-                        )))
-                    })
-            }
-        }
-        Widget::Hours => col()
-            .w_full()
-            .gap(spacing::SMALL)
-            .child(caption("Commits by local hour · last 30 days"))
-            .child(hour_grid(&activity.hours)),
-        Widget::Growth => col()
-            .w_full()
-            .gap(spacing::SMALL)
-            .child(caption(format!(
-                "{:+} net lines · last 12 weeks",
-                activity.growth.iter().sum::<i64>()
-            )))
-            .child(bars(activity.growth.iter().rev().copied(), true)),
-    };
-    panel()
-        .key(format!("home-widget-{}", widget.id()))
-        .child(label)
-        .child(content)
 }
 
 fn hour_grid(hours: &[[usize; 24]; 7]) -> El {

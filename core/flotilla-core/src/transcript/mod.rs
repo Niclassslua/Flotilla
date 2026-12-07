@@ -728,7 +728,7 @@ fn sextet(c: u8) -> Option<u32> {
 /// nothing else but extra `=`. `ignore_unknown` skips non-alphabet
 /// characters, ignores everything after the padding, and accepts input that
 /// is only skippable characters when its length is a multiple of four.
-pub(crate) fn base64_decode(s: &str, ignore_unknown: bool) -> Option<Vec<u8>> {
+pub fn base64_decode(s: &str, ignore_unknown: bool) -> Option<Vec<u8>> {
     let bytes = s.as_bytes();
     let mut values = Vec::with_capacity(bytes.len());
     let mut i = 0;
