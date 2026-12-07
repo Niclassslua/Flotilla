@@ -27,6 +27,17 @@ pub const CAPTION: TextStyle =
         .family(BODY.family);
 pub const MONO_CAPTION: TextStyle = CAPTION.family(Family::Named(terminal::font::FAMILY_LINUX));
 
+pub const GRAPH_LANE_COLORS: [u32; 8] = [
+    0xFF6B35, // Flotilla orange
+    0x3B82F6, // Ocean blue
+    0x10B981, // Emerald
+    0xA855F7, // Purple
+    0xF59E0B, // Amber
+    0xEC4899, // Pink
+    0x06B6D4, // Cyan
+    0x84CC16, // Lime
+];
+
 pub const FONTS: &[&[u8]] = &[
     include_bytes!("../../assets/Inter.ttf"),
     include_bytes!("../../assets/JetBrainsMono.ttf"),

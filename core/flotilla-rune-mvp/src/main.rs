@@ -80,7 +80,7 @@ struct AppState {
     assets: Option<ui::Assets>,
     inspector_open: bool,
     inspector_tab: ui::inspector::Tab,
-    show_output: bool,
+    show_output_sessions: HashSet<String>,
     picker: Option<&'static str>,
     diff_stats: HashMap<String, GitDiffStat>,
     next_diff: Instant,
@@ -93,6 +93,9 @@ struct AppState {
     creating: bool,
     stay_on_create: bool,
     refocus_goal: bool,
+    attachments: Vec<String>,
+    attachment_input: TextEdit,
+    launcher_issues: ui::create::LauncherIssuePicker,
     ready: bool,
     busy: bool,
     confirmation: Option<Confirmation>,
@@ -119,10 +122,13 @@ impl Default for AppState {
 }
 impl AppState {
     fn with_service(service: SessionService) -> Self {
+        let support_path = std::path::Path::new(&service.tmux.support_dir).to_path_buf();
+        let mut grid = ui::grid::GridState::default();
+        grid.load(&support_path);
         Self {
             settings: ui::settings::SettingsState::new(
                 flotilla_core::settings::CoreAppSettings::default_with_worktree_dir(
-                    &std::path::Path::new(&service.tmux.support_dir)
+                    &support_path
                         .join("worktrees")
                         .to_string_lossy(),
                 ),
@@ -142,7 +148,7 @@ impl AppState {
             presentation: ui::shell::Presentation::default(),
             session_group: FleetGroup::default(),
             grid_membership: Vec::new(),
-            grid: ui::grid::GridState::default(),
+            grid,
             board: ui::board::BoardState::default(),
             ci_needs_you: HashSet::new(),
             checks: ui::inspector_checks::Checks::default(),
@@ -159,7 +165,7 @@ impl AppState {
             assets: None,
             inspector_open: false,
             inspector_tab: ui::inspector::Tab::default(),
-            show_output: false,
+            show_output_sessions: HashSet::new(),
             picker: None,
             diff_stats: HashMap::new(),
             next_diff: Instant::now(),
@@ -172,6 +178,9 @@ impl AppState {
             creating: false,
             stay_on_create: false,
             refocus_goal: false,
+            attachments: Vec::new(),
+            attachment_input: TextEdit::new(""),
+            launcher_issues: ui::create::LauncherIssuePicker::default(),
             ready: false,
             busy: false,
             confirmation: None,
@@ -229,7 +238,19 @@ impl AppState {
     }
 
     fn create(&mut self) {
-        match self.draft.launch(&self.directory.text, &self.goal.text) {
+        let mut goal = self.goal.text.clone();
+        if !self.attachments.is_empty() {
+            let refs: Vec<String> = self
+                .attachments
+                .iter()
+                .map(|path| format!("@{path}"))
+                .collect();
+            if !goal.trim().is_empty() {
+                goal.push_str("\n\n");
+            }
+            goal.push_str(&format!("Attachments: {}", refs.join(" ")));
+        }
+        match self.draft.launch(&self.directory.text, &goal) {
             Ok(input) => {
                 let request = match &self.issue_draft {
                     Some((issue, _)) => Request::CreateLinked(input, issue.clone()),
@@ -299,6 +320,9 @@ impl AppState {
             self.creating = true;
             self.stay_on_create = false;
             self.message = None;
+            self.attachments.clear();
+            self.attachment_input = TextEdit::new("");
+            self.launcher_issues = ui::create::LauncherIssuePicker::default();
             self.draft.requires_goal = false;
             let preferred = &self
                 .settings
@@ -649,7 +673,6 @@ impl AppState {
         self.destination = destination;
         self.enter_project_tool();
         self.rename_session = None;
-        self.show_output = false;
         self.grid.picker = None;
         if !self.fixture {
             self.attach_terminals();
@@ -895,10 +918,12 @@ impl AppState {
                         }
                         Event::SessionStarted { session_id, tmux_session: Some(_) } => {
                             self.exited_sessions.remove(&session_id);
+                            self.show_output_sessions.remove(&session_id);
                             did_start = true;
                         },
                         Event::SessionRestored { ref session_id, .. } => {
                             self.exited_sessions.remove(session_id);
+                            self.show_output_sessions.remove(session_id);
                             restored = true;
                         },
                         Event::ProcessExited { session_id, pane_exit } => {
@@ -910,6 +935,7 @@ impl AppState {
                         },
                         Event::SessionDeleted { session_id } => {
                             self.exited_sessions.remove(&session_id);
+                            self.show_output_sessions.remove(&session_id);
                             deleted = Some(session_id);
                         },
                         Event::OperationFailed { operation, .. }
@@ -975,6 +1001,9 @@ impl AppState {
                         },
                     );
                     self.draft.clear_goal();
+                    self.attachments.clear();
+                    self.attachment_input = TextEdit::new("");
+                    self.launcher_issues = ui::create::LauncherIssuePicker::default();
                     if self.stay_on_create {
                         self.stay_on_create = false;
                         self.refocus_goal = true;
@@ -985,7 +1014,9 @@ impl AppState {
                 } else if matches!(action, Some(Action::Create)) {
                     self.stay_on_create = false;
                 }
-                self.terminals.retain(|id, _| self.live.contains(id));
+                self.terminals.retain(|id, _| {
+                    self.live.contains(id) || self.exited_sessions.contains_key(id)
+                });
                 self.terminal_errors.retain(|id, _| self.live.contains(id));
                 self.attach_terminals();
             }
@@ -1025,6 +1056,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
             }
         }
     }
+    changed |= s.launcher_issues.poll();
     if !s.terminals.is_empty() {
         for (id, terminal) in &mut s.terminals {
             changed |= terminal.poll::<AppState>(tx);
@@ -1698,9 +1730,24 @@ mod tests {
             assert!(s.review.open);
             s.review.comments.push(ui::review::ReviewComment {
                 path: "src/lib.rs".into(),
+                side: None,
                 line: Some(12),
                 body: "Handle empty input".into(),
             });
+            s.review.comment_draft = Some((
+                "src/lib.rs".into(),
+                Some(ui::inspector::DiffSide::New),
+                Some(14),
+                TextEdit::new("Draft comment"),
+            ));
+            s.dismiss_overlay(tx);
+            assert!(!s.review.open);
+            ui::review::open(s, &review_id, tx);
+            assert!(s.review.open);
+            assert_eq!(
+                s.review.comment_draft.as_ref().map(|d| d.3.text.as_str()),
+                Some("Draft comment")
+            );
         });
         let prompt = rt.state.review.compile_prompt();
         assert!(prompt.contains("src/lib.rs"));

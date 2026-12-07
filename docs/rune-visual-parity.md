@@ -143,3 +143,19 @@ Home project cards now separate repository details from session attention and us
 The Focus Session Bar uses the available width to switch between full branch and worktree labels and compact icons with tooltips. It also shows elapsed time and links to a session’s associated issue when available. At 1280 × 820, the long-title fixture’s first session row starts at 139 pt and its title spans about 412 pt. At 1726 × 820, the title spans about 556 pt with metadata labels visible.
 
 Headless verification on macOS covered empty and populated Home, Light Home, narrow and wide Focus, and collapsing and re-expanding the many-project fixture. Native Linux verification remains open.
+
+## Functional and behavioral parity pass
+
+- [x] **Grid layout & interactions:** Fixed `.on_layout` container height tracking so tiles distribute available height, wired dimensions-swatch hover preview, persisted dimensions and dim settings (`grid-preferences.json`), added `Cmd/Ctrl + Scroll` zoom and tile drag-to-reorder, and aligned offline tile labels with `recovery_state`.
+- [x] **Board drop indicator:** Added the 28 pt bottom-of-column drop slot when dragging below the last card's midpoint (preserving within-column-only drag semantics).
+- [x] **Terminal recovery state model:** Scoped `show_output_sessions` per session, retained exited `Terminal` instances for "Show Output", disabled `Restart` in fixture/unready/busy states, and shared `recovery_state` across Focus and Grid.
+- [x] **Command Palette:** Fixed `Presentation` dispatch (`set_presentation` after collection check so Grid terminals attach), reset `selected_index` on query edit, and added dynamic `Handoff` entries.
+- [x] **Review:** Wired `Inline` vs `SideBySide` and `wrap_lines` into `diff_file_with_options`, added `Git::diff_branch` for `Scope::Branch`, upgraded the file list to a searchable collapsible tree, added line-anchored comments with edit/delete, sent-history cues, per-session persistence, editable send-sheet preview + "Launch New Session with Review", and preserved `comment_draft` across same-session reopen.
+- [x] **Checks:** Added a status dot on the `Checks` tab and an editable `fix_preview` step before sending `DeliverCiFix`.
+- [x] **Project Git Commits:** Wired `graph_rows` with an 8-color `GRAPH_LANE_COLORS` palette, aligned lane gutters, branch/ref chips, `+add/-del` diff stats, and a draggable `project-git-splitter`.
+- [x] **New Session launcher:** Added an inline `From Issue…` picker, removable linked-issue chip, and file/image path attachments strip.
+- [x] **Shared visual system & surface hierarchy pass:** Updated Global Bar capsules and active Grid/Board accent states, added active Tool Rail orange tint and edge indicator, switched Navigator row selection to neutral elevated fill, upgraded the Focus recovery state to a 56 pt circular icon badge with capsule action pills, gave Inspector tabs stronger selected emphasis, and updated Command Palette rows to edge-to-edge selection with color-coded icons.
+- [x] **Secondary surface parity (Overview, Tools, Settings):** Converted Project Overview masthead to a full-width header band and Context column to a single docked pane with hairline dividers; reordered Project Git tabs to `Changes` → `Commits`; moved Project Issues search/filters above the split; added extension-colored file badges and pane dividers to Files and Knowledge; resized Settings to 800 × 628 with a 220 pt sidebar, divider, and version footer.
+- [ ] **Remaining Home widgets & platform verification:** Missing Home widgets (Loose Ends, Agent Screenshots, Streak, Today, Hot Files, Top Permissions) and native Linux X11/Wayland verification.
+
+Verification on macOS: `flotilla-core` (`117` lib, `2` runtime integration, `4` session exit tests) and `flotilla-rune-mvp` (`4` lib, `35` binary tests) passed, and all five 1280 × 820 dark fixtures rendered headlessly. Native Linux verification remains open.

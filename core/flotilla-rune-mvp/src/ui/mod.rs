@@ -1,5 +1,5 @@
 pub(crate) mod board;
-mod create;
+pub(crate) mod create;
 pub(crate) mod grid;
 mod handoff;
 pub(crate) mod home;
@@ -99,6 +99,8 @@ impl Assets {
             icon!("coffee"),
             icon!("panel-left"),
             icon!("chevron-left"),
+            icon!("terminal"),
+            icon!("alert-triangle"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))

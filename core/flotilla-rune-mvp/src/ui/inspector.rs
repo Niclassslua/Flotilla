@@ -472,14 +472,42 @@ pub(super) fn view(s: &AppState) -> El {
             .w(0.0)
             .h(32.0)
             .center()
-            .border_sides([0.0, 0.0, borders::THIN, 0.0], color(ink))
-            .child(caption(name).color(color(if active {
-                dark::text::PRIMARY
-            } else if enabled {
-                dark::text::SECONDARY
+            .gap(4.0)
+            .fill(if active {
+                color(dark::surfaces::ELEVATED).alpha(0.65)
             } else {
-                dark::text::MUTED
-            })));
+                rune::Color::TRANSPARENT
+            })
+            .border_sides(
+                [
+                    0.0,
+                    0.0,
+                    if active { borders::MEDIUM } else { borders::THIN },
+                    0.0,
+                ],
+                color(ink),
+            )
+            .child(
+                caption(name)
+                    .font(rune::TextStyle {
+                        weight: if active { 600.0 } else { 500.0 },
+                        ..theme::CAPTION
+                    })
+                    .color(color(if active {
+                        dark::text::PRIMARY
+                    } else if enabled {
+                        dark::text::SECONDARY
+                    } else {
+                        dark::text::MUTED
+                    })),
+            );
+        if tab == Tab::Checks {
+            if let Some(id) = s.selected.as_deref() {
+                if let Some(dot) = super::inspector_checks::tab_dot(s, id) {
+                    tab_el = tab_el.child(dot);
+                }
+            }
+        }
         if enabled {
             tab_el = tab_el
                 .focusable(true)
@@ -810,38 +838,115 @@ fn composer(changes: &Changes, source: Target, current: bool, pending: bool) -> 
         )
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum DiffSide {
+    Old,
+    New,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct DiffRenderOptions {
+    pub(crate) side_by_side: bool,
+    pub(crate) wrap_lines: bool,
+    pub(crate) clickable_lines: bool,
+}
+
 pub(super) fn diff_file(file: &FileDiff, heading: Option<&str>) -> El {
+    diff_file_with_options(
+        file,
+        heading,
+        DiffRenderOptions {
+            side_by_side: true,
+            wrap_lines: true,
+            clickable_lines: false,
+        },
+    )
+}
+
+pub(super) fn diff_file_with_options(
+    file: &FileDiff,
+    heading: Option<&str>,
+    options: DiffRenderOptions,
+) -> El {
     let mut body = col().w_full().gap(spacing::X_SMALL);
     if let Some(heading) = heading {
         body = body.child(caption(heading).font(theme::LABEL));
     }
+    let paint = |line: String, prefix, ink| {
+        let style = if line.starts_with(prefix) {
+            ink
+        } else {
+            dark::text::SECONDARY
+        };
+        let label = caption(line)
+            .font(theme::MONO_CAPTION)
+            .color(color(style));
+        if options.wrap_lines {
+            label.min_w(0.0).w(0.0).grow(1.0).wrap_anywhere()
+        } else {
+            label
+        }
+    };
+    let mut hunks_col = col().w_full().gap(spacing::X_SMALL);
+    if !options.wrap_lines {
+        hunks_col = hunks_col.scroll_x();
+    }
     for hunk in &file.hunks {
-        body = body.child(caption(&hunk.header).font(theme::MONO_CAPTION).truncate());
-        for (old, new) in side_by_side(&hunk.lines) {
-            let paint = |line: String, prefix, ink| {
-                let style = if line.starts_with(prefix) {
-                    ink
-                } else {
-                    dark::text::SECONDARY
-                };
-                caption(line)
-                    .font(theme::MONO_CAPTION)
-                    .color(color(style))
-                    .min_w(0.0)
-                    .w(0.0)
-                    .grow(1.0)
-                    .wrap_anywhere()
-            };
-            body = body.child(
-                row()
+        hunks_col = hunks_col.child(caption(&hunk.header).font(theme::MONO_CAPTION).truncate());
+        if options.side_by_side {
+            for (idx, (old, new)) in side_by_side(&hunk.lines).into_iter().enumerate() {
+                let line_num = idx + 1;
+                let mut diff_row = row()
                     .w_full()
                     .gap(spacing::X_SMALL)
                     .child(paint(old, '-', dark::diff::REMOVED))
-                    .child(paint(new, '+', dark::diff::ADDED)),
-            );
+                    .child(paint(new, '+', dark::diff::ADDED));
+                if options.clickable_lines {
+                    let path = file.path.clone();
+                    diff_row = diff_row
+                        .key(format!("review-diff-line-{}-{line_num}", file.path))
+                        .hover_fill(color(dark::surfaces::ELEVATED).alpha(0.6))
+                        .on_press(move |s: &mut AppState| {
+                            s.review.comment_draft =
+                                Some((path.clone(), Some(DiffSide::New), Some(line_num), TextEdit::new("")));
+                        });
+                }
+                hunks_col = hunks_col.child(diff_row);
+            }
+        } else {
+            for (idx, line) in hunk.lines.iter().enumerate() {
+                let line_num = idx + 1;
+                let (side, prefix, ink) = if line.starts_with('-') {
+                    (DiffSide::Old, '-', dark::diff::REMOVED)
+                } else if line.starts_with('+') {
+                    (DiffSide::New, '+', dark::diff::ADDED)
+                } else {
+                    (DiffSide::New, ' ', dark::text::SECONDARY)
+                };
+                let label = caption(line)
+                    .font(theme::MONO_CAPTION)
+                    .color(color(if prefix == ' ' { dark::text::SECONDARY } else { ink }));
+                let label = if options.wrap_lines {
+                    label.w_full().wrap_anywhere()
+                } else {
+                    label
+                };
+                let mut diff_row = row().w_full().child(label);
+                if options.clickable_lines {
+                    let path = file.path.clone();
+                    diff_row = diff_row
+                        .key(format!("review-diff-line-{}-{line_num}", file.path))
+                        .hover_fill(color(dark::surfaces::ELEVATED).alpha(0.6))
+                        .on_press(move |s: &mut AppState| {
+                            s.review.comment_draft =
+                                Some((path.clone(), Some(side), Some(line_num), TextEdit::new("")));
+                        });
+                }
+                hunks_col = hunks_col.child(diff_row);
+            }
         }
     }
-    body
+    body.child(hunks_col)
 }
 pub(crate) fn side_by_side(lines: &[String]) -> Vec<(String, String)> {
     let mut result = Vec::new();

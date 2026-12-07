@@ -213,11 +213,17 @@ fn setting_toggle(
 pub(super) fn view(s: &AppState) -> El {
     let state = &s.settings;
     let query = state.search.text.trim().to_lowercase();
-    let mut tabs = col().w(190.0).gap(spacing::SMALL).child(
-        field(&state.search, "settings-search", "Search settings")
-            .single_line()
-            .on_edit(|s: &mut AppState| &mut s.settings.search),
-    );
+    let mut tabs = col()
+        .w(220.0)
+        .h_full()
+        .pr(spacing::MEDIUM)
+        .border_sides([0.0, borders::HAIRLINE, 0.0, 0.0], color(dark::stroke::SUBTLE))
+        .gap(spacing::SMALL)
+        .child(
+            field(&state.search, "settings-search", "Search settings")
+                .single_line()
+                .on_edit(|s: &mut AppState| &mut s.settings.search),
+        );
     for (tab, id, label) in TABS {
         if label.to_lowercase().contains(&query) {
             tabs = tabs.child(
@@ -237,13 +243,16 @@ pub(super) fn view(s: &AppState) -> El {
     {
         tabs = tabs.child(caption("No matching settings."));
     }
+    tabs = tabs
+        .child(el().grow(1.0))
+        .child(caption("Flotilla · Beta").color(color(dark::text::MUTED)));
 
     let mut panel = col()
         .key("settings-modal")
         .label("Settings")
         .role("dialog")
-        .w(760.0)
-        .h(550.0)
+        .w(800.0)
+        .h(628.0)
         .padding(spacing::X_LARGE)
         .gap(spacing::LARGE)
         .fill(color(dark::surfaces::PANEL))

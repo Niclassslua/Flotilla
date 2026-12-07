@@ -220,6 +220,7 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
         .padding(spacing::MEDIUM)
         .gap(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
+        .border_sides([0.0, borders::HAIRLINE, 0.0, 0.0], color(dark::stroke::SUBTLE))
         .child(
             row()
                 .center_y()
@@ -259,6 +260,17 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
         .child(document(s, files, root))
 }
 
+fn file_badge_color(path: &Path) -> u32 {
+    match path.extension().and_then(|e| e.to_str()) {
+        Some("rs") => 0xFF6B35,
+        Some("swift") => 0xF05138,
+        Some("md" | "txt") => 0x4A9EFF,
+        Some("json" | "toml" | "yml" | "yaml") => 0xF59E0B,
+        Some("ts" | "tsx" | "js" | "jsx") => 0x3B82F6,
+        _ => dark::text::MUTED,
+    }
+}
+
 fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list: El) -> El {
     let query = files.search.text.trim().to_lowercase();
     for entry in files.directories.get(directory).into_iter().flatten() {
@@ -277,23 +289,46 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
         };
         let row_path = path.clone();
         let row_root = root.to_owned();
-        list = list.child(
-            button(format!("project-files-row-{}", path.display()), &label)
-                .ml(depth.min(12) as f32 * 12.0)
-                .checked(if directory { expanded } else { selected })
-                .disabled(!directory && files.editor.dirty())
-                .on_press(move |s: &mut AppState| {
-                    let files = s.project_files.get_mut(&row_root).unwrap();
-                    files.error = None;
-                    if directory {
-                        if files.directories.remove(&row_path).is_none() {
-                            files.load_directory(Path::new(&row_root), row_path.clone());
-                        }
-                    } else {
-                        files.open(Path::new(&row_root), row_path.clone());
+        let mut btn = button_content(format!("project-files-row-{}", path.display()), &label)
+            .w_full()
+            .ml(depth.min(12) as f32 * 12.0)
+            .px(spacing::SMALL)
+            .py(4.0)
+            .gap(6.0)
+            .center_y()
+            .radius(radii::SMALL)
+            .fill(if selected {
+                color(dark::text::PRIMARY).alpha(0.08)
+            } else {
+                rune::Color::TRANSPARENT
+            })
+            .checked(if directory { expanded } else { selected })
+            .disabled(!directory && files.editor.dirty());
+        if !directory {
+            btn = btn.child(
+                el().size(6.0, 6.0)
+                    .radius(3.0)
+                    .fill(color(file_badge_color(path))),
+            );
+        }
+        btn = btn
+            .child(caption(&label).color(color(if selected {
+                dark::text::PRIMARY
+            } else {
+                dark::text::SECONDARY
+            })))
+            .on_press(move |s: &mut AppState| {
+                let files = s.project_files.get_mut(&row_root).unwrap();
+                files.error = None;
+                if directory {
+                    if files.directories.remove(&row_path).is_none() {
+                        files.load_directory(Path::new(&row_root), row_path.clone());
                     }
-                }),
-        );
+                } else {
+                    files.open(Path::new(&row_root), row_path.clone());
+                }
+            });
+        list = list.child(btn);
         if expanded {
             list = tree_rows(files, root, path, depth + 1, list);
         }

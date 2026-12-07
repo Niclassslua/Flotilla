@@ -412,12 +412,34 @@ fn column_view(
             .scroll(rune::ScrollSpec::default())
             .gap(10.0)
             .pb(8.0);
+        let show_bottom_slot = s.board.drag.as_ref().is_some_and(|drag| {
+            drag.active
+                && drag.origin == col_spec.status
+                && column_at_point(&s.board.column_rects, drag.pointer) == Some(col_spec.status)
+                && sessions.last().is_some_and(|last| {
+                    drag.session_id != last.id
+                        && s.board
+                            .card_rects
+                            .get(&last.id)
+                            .is_some_and(|rect| drag.pointer[1] >= rect[1] + rect[3] / 2.0)
+                })
+        });
         for session in sessions {
             let project_name = session
                 .project_id
                 .as_deref()
                 .and_then(|id| project_names.get(id).copied());
             list = list.child(card_view(s, session, col_spec.status, project_name));
+        }
+        if show_bottom_slot {
+            list = list.child(
+                el().key(format!("board-column-{}-bottom-slot", col_spec.slug))
+                    .w_full()
+                    .h(28.0)
+                    .radius(radii::MEDIUM)
+                    .fill(color(dark::accent::OCEAN).alpha(0.12))
+                    .border(borders::MEDIUM, color(dark::accent::OCEAN)),
+            );
         }
         list
     };

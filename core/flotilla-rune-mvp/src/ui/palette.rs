@@ -1,5 +1,9 @@
 use super::*;
 use crate::ui::shell::ProjectTool;
+use flotilla_core::{
+    domain::AgentKind,
+    transcript::handoff::{can_read, DESTINATIONS},
+};
 use rune::Tx;
 
 #[derive(Default)]
@@ -12,6 +16,7 @@ pub(crate) struct PaletteState {
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum PaletteSection {
     Navigation,
+    Handoff,
     Projects,
     Sessions,
 }
@@ -20,6 +25,7 @@ impl PaletteSection {
     fn title(self) -> &'static str {
         match self {
             Self::Navigation => "NAVIGATION",
+            Self::Handoff => "HANDOFF",
             Self::Projects => "PROJECTS",
             Self::Sessions => "ACTIVE SESSIONS",
         }
@@ -32,6 +38,7 @@ pub(crate) enum PaletteAction {
     Navigate(Destination),
     FocusTerminal,
     SelectSession(String),
+    Handoff { id: String, agent: AgentKind },
     OpenSettings,
     Presentation(super::shell::Presentation),
 }
@@ -194,6 +201,41 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
         PaletteAction::OpenSettings,
     );
 
+    if let Some(session) = s
+        .selected
+        .as_ref()
+        .and_then(|id| s.sessions.iter().find(|row| &row.id == id))
+    {
+        if can_read(session.agent) && session.pending_handoff.is_none() {
+            let enabled = s.ready
+                && !s.fixture
+                && !s.busy
+                && s.live.contains(&session.id)
+                && session.agent_session_id.is_some();
+            for agent in DESTINATIONS {
+                if agent == session.agent {
+                    continue;
+                }
+                let title = format!("Handoff to {}", agent.display_name());
+                let subtitle = format!("Move {} to {}", session.title, agent.display_name());
+                if matches_text(&title, &subtitle) {
+                    items.push(PaletteItem {
+                        key: format!("palette-handoff-{}", agent.case_name()),
+                        title,
+                        subtitle,
+                        icon: "arrow-right",
+                        section: PaletteSection::Handoff,
+                        enabled,
+                        action: PaletteAction::Handoff {
+                            id: session.id.clone(),
+                            agent,
+                        },
+                    });
+                }
+            }
+        }
+    }
+
     for project in &s.projects {
         if matches_text(&project.name, &project.root_path) {
             items.push(PaletteItem {
@@ -304,11 +346,17 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
                 }
             }
         }
+        PaletteAction::Handoff { id, agent } => {
+            s.dismiss_overlay(tx);
+            s.request(Request::Handoff { id, agent });
+        }
         PaletteAction::OpenSettings => s.open_settings(tx),
         PaletteAction::Presentation(presentation) => {
             s.dismiss_overlay(tx);
-            s.navigate(Destination::AllSessions);
-            s.presentation = presentation;
+            if !s.destination.is_collection() {
+                s.navigate(Destination::AllSessions);
+            }
+            s.set_presentation(presentation);
         }
     }
 }
@@ -344,7 +392,10 @@ pub(super) fn view(s: &AppState) -> El {
                 .single_line()
                 .border(0.0, rune::Color::TRANSPARENT)
                 .fill(rune::Color::TRANSPARENT)
-                .on_edit(|s: &mut AppState| &mut s.palette.query),
+                .on_edit(|s: &mut AppState| {
+                    s.palette.selected_index = 0;
+                    &mut s.palette.query
+                }),
             ),
         )
         .child(button("palette-dismiss", "esc").on_press_tx(AppState::dismiss_overlay));
@@ -353,8 +404,8 @@ pub(super) fn view(s: &AppState) -> El {
         .w_full()
         .grow(1.0)
         .min_h(0.0)
-        .padding(spacing::SMALL)
-        .gap(spacing::X_SMALL)
+        .py(spacing::SMALL)
+        .gap(1.0)
         .scroll(rune::ScrollSpec::default());
 
     if items.is_empty() {
@@ -374,37 +425,50 @@ pub(super) fn view(s: &AppState) -> El {
                 list = list.child(
                     caption(item.section.title())
                         .color(color(dark::text::SECONDARY))
-                        .px(spacing::SMALL)
-                        .pt(spacing::SMALL),
+                        .px(spacing::MEDIUM)
+                        .pt(spacing::SMALL)
+                        .pb(spacing::X_SMALL),
                 );
             }
             let is_selected = item.enabled && idx == selected;
+            let icon_tint = color(match item.section {
+                PaletteSection::Navigation => dark::text::INTERACTIVE,
+                PaletteSection::Handoff => dark::accent::OCEAN,
+                PaletteSection::Projects => dark::accent::CYAN,
+                PaletteSection::Sessions => dark::accent::SIGNAL,
+            });
             let action = item.action;
             let mut entry = button_content(item.key, &item.title)
                 .w_full()
-                .padding(spacing::SMALL)
-                .gap(spacing::SMALL)
+                .px(spacing::MEDIUM)
+                .py(spacing::SMALL)
+                .radius(0.0)
+                .gap(spacing::MEDIUM)
                 .fill(if is_selected {
-                    color(dark::accent::OCEAN).alpha(0.22)
+                    color(dark::text::INTERACTIVE).alpha(0.22)
                 } else {
                     rune::Color::TRANSPARENT
                 })
-                .border(
-                    borders::THIN,
-                    if is_selected {
-                        color(dark::accent::OCEAN).alpha(0.6)
-                    } else {
-                        rune::Color::TRANSPARENT
-                    },
-                )
-                .child(icon(s, item.icon, layout::sidebar::ICON_SIZE))
+                .border(0.0, rune::Color::TRANSPARENT)
+                .child(icon(s, item.icon, layout::sidebar::ICON_SIZE).pixels_tint(icon_tint))
                 .child(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(2.0)
-                        .child(text(item.title).truncate())
+                        .child(
+                            text(item.title)
+                                .font(rune::TextStyle {
+                                    weight: if is_selected { 600.0 } else { 500.0 },
+                                    ..theme::BODY
+                                })
+                                .truncate(),
+                        )
                         .child(caption(item.subtitle).truncate()),
+                )
+                .child(
+                    caption(if is_selected { "↩" } else { "" })
+                        .color(color(dark::text::SECONDARY)),
                 );
             if item.enabled {
                 entry = entry.on_press_tx(move |s: &mut AppState, tx| {

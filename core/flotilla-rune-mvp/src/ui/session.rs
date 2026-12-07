@@ -4,6 +4,28 @@ use flotilla_core::{
 };
 use std::path::Path;
 
+pub(super) fn recovery_state(exit: Option<Option<i32>>, crashed: bool) -> (&'static str, &'static str) {
+    let title = if exit.is_some() {
+        if crashed {
+            "Agent Crashed"
+        } else {
+            "Agent Exited"
+        }
+    } else if crashed {
+        "Agent Stopped"
+    } else {
+        "Session Not Running"
+    };
+    let detail = if exit.is_some() {
+        "This agent process has exited."
+    } else if crashed {
+        "This session is no longer running."
+    } else {
+        "No terminal process is attached."
+    };
+    (title, detail)
+}
+
 pub(super) fn view(s: &AppState) -> El {
     let frame = col().key("session-view").grow(1.0).min_w(0.0).h_full();
     let Some(session) = s
@@ -14,14 +36,18 @@ pub(super) fn view(s: &AppState) -> El {
         return frame.center().child(caption("Select a session"));
     };
     let id = &session.id;
+    let can_restart = s.ready && !s.fixture && !s.busy;
     let restart = |s: &AppState, key| {
         let id = id.clone();
-        icon_button(s, key, "Restart", "rotate-ccw").on_press(move |s: &mut AppState| {
-            s.request(Request::Restart {
-                id: id.clone(),
-                fresh: false,
+        icon_button(s, key, "Restart", "rotate-ccw")
+            .disabled(!can_restart)
+            .opacity(if can_restart { 1.0 } else { 0.45 })
+            .on_press(move |s: &mut AppState| {
+                s.request(Request::Restart {
+                    id: id.clone(),
+                    fresh: false,
+                })
             })
-        })
     };
     let rename_id = id.clone();
     let rename_title = session.title.clone();
@@ -215,13 +241,27 @@ pub(super) fn view(s: &AppState) -> El {
                 .on_press_tx(move |s: &mut AppState, tx| review::open(s, &review_id, tx))
         })
         .child(
-            bar_action("toggle-diff", "Changes", "panel-right")
+            button_content("toggle-diff", "Changes")
+                .size(24.0, 24.0)
+                .padding(0.0)
+                .center()
+                .radius(radii::SMALL)
+                .help("Changes")
                 .checked(s.inspector_open)
                 .fill(if s.inspector_open {
                     color(dark::accent::OCEAN).alpha(0.22)
                 } else {
                     rune::Color::TRANSPARENT
                 })
+                .border(
+                    if s.inspector_open { borders::THIN } else { 0.0 },
+                    color(dark::accent::OCEAN),
+                )
+                .child(icon(s, "panel-right", 13.0).pixels_tint(color(if s.inspector_open {
+                    dark::accent::OCEAN
+                } else {
+                    dark::text::PRIMARY
+                })))
                 .on_press_tx(inspector::toggle),
         );
 
@@ -248,7 +288,11 @@ pub(super) fn view(s: &AppState) -> El {
         .min_h(0.0)
         .padding(spacing::SMALL)
         .fill(color(dark::surfaces::TERMINAL));
-    if let Some(terminal) = s.terminals.get(id) {
+    if let Some(terminal) = s
+        .terminals
+        .get(id)
+        .filter(|_| !s.exited_sessions.contains_key(id))
+    {
         if let Some(error) = s.terminal_errors.get(id) {
             surface = surface.child(caption(error));
         }
@@ -267,20 +311,10 @@ pub(super) fn view(s: &AppState) -> El {
                 .unwrap_or("Connecting to terminal…"),
         ));
     } else {
-        let exit = s.exited_sessions.get(id);
+        let exit = s.exited_sessions.get(id).copied();
         let crashed = exit.is_some_and(|code| code.is_none_or(|value| value != 0))
             || session.status == Some(SessionStatus::Crashed);
-        let title = if exit.is_some() {
-            if crashed {
-                "Agent Crashed"
-            } else {
-                "Agent Exited"
-            }
-        } else if crashed {
-            "Agent Stopped"
-        } else {
-            "Session Not Running"
-        };
+        let (title, _) = recovery_state(exit, crashed);
         let description = match exit {
             Some(Some(0)) => format!(
                 "{} finished and closed. Restart to continue the conversation.",
@@ -299,66 +333,111 @@ pub(super) fn view(s: &AppState) -> El {
                 session.agent.display_name()
             ),
         };
-        if s.show_output && exit.is_some() {
-            let output = String::from_utf8_lossy(&session.terminal_scrollback);
-            surface = surface
-                .child(
-                    col()
-                        .w_full()
-                        .grow(1.0)
-                        .min_h(0.0)
-                        .scroll(rune::ScrollSpec::default())
-                        .child(
-                            caption(if output.is_empty() {
-                                "No output available"
-                            } else {
-                                &output
-                            })
-                            .font(theme::MONO_CAPTION)
-                            .selectable(true)
-                            .wrap(),
-                        ),
-                )
-                .child(
-                    row()
-                        .center()
-                        .gap(spacing::SMALL)
-                        .child(caption(title))
-                        .child(restart(s, "restart-exited")),
-                );
+        if s.show_output_sessions.contains(id) && exit.is_some() {
+            let output_body = if let Some(terminal) = s.terminals.get(id) {
+                col()
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .child(terminal.element::<AppState>())
+            } else {
+                let output = String::from_utf8_lossy(&session.terminal_scrollback);
+                col()
+                    .w_full()
+                    .grow(1.0)
+                    .min_h(0.0)
+                    .scroll(rune::ScrollSpec::default())
+                    .child(
+                        caption(if output.is_empty() {
+                            "No output available"
+                        } else {
+                            &output
+                        })
+                        .font(theme::MONO_CAPTION)
+                        .selectable(true)
+                        .wrap(),
+                    )
+            };
+            surface = surface.child(output_body).child(
+                row()
+                    .center()
+                    .gap(spacing::SMALL)
+                    .child(caption(title))
+                    .child(restart(s, "restart-exited")),
+            );
         } else {
             let mut recovery = row().center().gap(spacing::SMALL);
+            let pill = |key: &str, label: &str, glyph: &str| {
+                button_content(key, label)
+                    .center_y()
+                    .gap(6.0)
+                    .px(spacing::MEDIUM)
+                    .py(7.0)
+                    .radius(18.0)
+                    .fill(color(dark::surfaces::ELEVATED))
+                    .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
+                    .child(icon(s, glyph, 13.0))
+                    .child(caption(label).color(color(dark::text::PRIMARY)))
+            };
             if exit.is_some() {
+                let show_id = id.clone();
                 recovery = recovery.child(
-                    button("show-output", "Show Output")
-                        .on_press(|s: &mut AppState| s.show_output = true),
+                    pill("show-output", "Show Output", "terminal").on_press(
+                        move |s: &mut AppState| {
+                            s.show_output_sessions.insert(show_id.clone());
+                        },
+                    ),
                 );
             } else {
                 recovery = recovery.child(
-                    button("open-recovery-settings", "Open Settings")
+                    pill("open-recovery-settings", "Open Settings", "settings")
                         .on_press_tx(AppState::open_settings),
                 );
             }
+            let restart_pill_id = id.clone();
+            let restart_pill = pill("restart-exited", "Restart Session", "rotate-ccw")
+                .disabled(!can_restart)
+                .opacity(if can_restart { 1.0 } else { 0.45 })
+                .on_press(move |s: &mut AppState| {
+                    s.request(Request::Restart {
+                        id: restart_pill_id.clone(),
+                        fresh: false,
+                    })
+                });
             surface = surface.center().child(
                 col()
                     .center()
                     .max_w(440.0)
                     .gap(spacing::MEDIUM)
                     .child(
-                        icon(s, if crashed { "x" } else { "square" }, 28.0).pixels_tint(color(
-                            if crashed {
-                                dark::status::CRASHED
-                            } else {
-                                dark::text::SECONDARY
-                            },
-                        )),
+                        el().size(56.0, 56.0)
+                            .center()
+                            .radius(28.0)
+                            .fill(color(dark::surfaces::ELEVATED))
+                            .border(borders::THIN, color(dark::stroke::SUBTLE))
+                            .child(
+                                icon(
+                                    s,
+                                    if crashed {
+                                        "alert-triangle"
+                                    } else {
+                                        "terminal"
+                                    },
+                                    24.0,
+                                )
+                                .pixels_tint(color(if crashed {
+                                    dark::status::CRASHED
+                                } else {
+                                    dark::text::SECONDARY
+                                })),
+                            ),
                     )
                     .child(
                         text(title)
-                            .font(rune::TextStyle::new(22.0, 700.0).family(theme::BODY.family)),
+                            .font(rune::TextStyle::new(22.0, 600.0).family(theme::BODY.family)),
                     )
                     .child(caption(description).wrap())
-                    .child(recovery.child(restart(s, "restart-exited"))),
+                    .child(recovery.child(restart_pill)),
             );
         }
     }
@@ -414,12 +493,20 @@ pub(super) fn actions(s: &AppState) -> El {
                 },
             ),
         )
-        .child(button("delete-session", "Delete Session…").on_press_tx(
-            move |s: &mut AppState, tx| {
-                s.session_actions = None;
-                s.open_confirmation(Confirmation::Delete(delete_id.clone()), tx);
-            },
-        ))
+        .child(
+            button_content("delete-session", "Delete Session…")
+                .w_full()
+                .px(spacing::MEDIUM)
+                .py(spacing::SMALL)
+                .radius(radii::SMALL)
+                .fill(color(dark::status::CRASHED).alpha(0.14))
+                .border(borders::THIN, color(dark::status::CRASHED).alpha(0.45))
+                .child(caption("Delete Session…").color(color(dark::status::CRASHED)))
+                .on_press_tx(move |s: &mut AppState, tx| {
+                    s.session_actions = None;
+                    s.open_confirmation(Confirmation::Delete(delete_id.clone()), tx);
+                }),
+        )
         .child(button("session-actions-close", "Close").on_press_tx(AppState::dismiss_overlay))
 }
 
@@ -564,10 +651,18 @@ mod tests {
         let _ = view(&state);
 
         state.live.clear();
-        state.show_output = true;
+        state.show_output_sessions.insert(selected_id.clone());
         if let Some(session) = state.sessions.iter_mut().find(|s| s.id == selected_id) {
             session.status = Some(SessionStatus::Crashed);
         }
         let _ = view(&state);
+    }
+
+    #[test]
+    fn recovery_state_distinguishes_exit_crash_and_unattached() {
+        assert_eq!(recovery_state(Some(Some(0)), false).0, "Agent Exited");
+        assert_eq!(recovery_state(Some(Some(1)), true).0, "Agent Crashed");
+        assert_eq!(recovery_state(None, true).0, "Agent Stopped");
+        assert_eq!(recovery_state(None, false).0, "Session Not Running");
     }
 }

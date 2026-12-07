@@ -208,49 +208,60 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
         .min_h(0.0)
         .gap(3.0)
         .scroll(rune::ScrollSpec::default());
+    let header = row()
+        .w_full()
+        .px(spacing::MEDIUM)
+        .py(spacing::SMALL)
+        .gap(spacing::MEDIUM)
+        .center_y()
+        .fill(color(dark::surfaces::PANEL))
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
+        .child(
+            field(
+                &issues.search,
+                "project-issues-search",
+                "Search open issues",
+            )
+            .w(280.0)
+            .single_line()
+            .on_edit(move |s: &mut AppState| {
+                &mut s.project_issues.get_mut(&search_id).unwrap().search
+            }),
+        )
+        .child(filters)
+        .child(el().grow(1.0))
+        .child(
+            button("project-issues-refresh", "Refresh")
+                .disabled(issues.listing.is_some())
+                .on_press(move |s: &mut AppState| {
+                    s.project_issues
+                        .get_mut(&refresh_id)
+                        .unwrap()
+                        .refresh(s.fixture)
+                }),
+        );
     let left = col()
         .w(350.0)
         .h_full()
         .padding(spacing::MEDIUM)
         .gap(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
-        .child(
-            row()
-                .gap(spacing::X_SMALL)
-                .center_y()
-                .child(
-                    field(
-                        &issues.search,
-                        "project-issues-search",
-                        "Search open issues",
-                    )
-                    .grow(1.0)
-                    .min_w(0.0)
-                    .single_line()
-                    .on_edit(move |s: &mut AppState| {
-                        &mut s.project_issues.get_mut(&search_id).unwrap().search
-                    }),
-                )
-                .child(
-                    button("project-issues-refresh", "Refresh")
-                        .disabled(issues.listing.is_some())
-                        .on_press(move |s: &mut AppState| {
-                            s.project_issues
-                                .get_mut(&refresh_id)
-                                .unwrap()
-                                .refresh(s.fixture)
-                        }),
-                ),
-        )
-        .child(filters)
+        .border_sides([0.0, borders::HAIRLINE, 0.0, 0.0], color(dark::stroke::SUBTLE))
         .child(issue_rows(s, issues, project, list));
-    row()
+    col()
         .key("project-issues")
         .grow(1.0)
         .min_w(0.0)
         .h_full()
-        .child(left)
-        .child(detail(s, issues, project))
+        .child(header)
+        .child(
+            row()
+                .w_full()
+                .grow(1.0)
+                .min_h(0.0)
+                .child(left)
+                .child(detail(s, issues, project)),
+        )
 }
 
 fn issue_rows(s: &AppState, issues: &Issues, project: &str, mut list: El) -> El {

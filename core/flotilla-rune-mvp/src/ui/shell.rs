@@ -54,13 +54,15 @@ fn capsule() -> El {
     row()
         .center_y()
         .radius(18.0)
-        .fill(color(dark::stroke::SUBTLE))
+        .fill(color(dark::surfaces::PANEL))
+        .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
 }
 
 pub(super) fn global_bar(s: &AppState) -> El {
     let navigator = control(s, "toggle-navigator", "Navigator", "panel-left")
         .checked(s.navigator_visible)
         .fill(color(dark::surfaces::ELEVATED))
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
         .on_press(|s: &mut AppState| s.navigator_visible = !s.navigator_visible);
     let logo = row()
         .key("global-bar-logo")
@@ -119,6 +121,7 @@ pub(super) fn global_bar(s: &AppState) -> El {
         .pl(RAIL_WIDTH)
         .pr(spacing::SMALL)
         .fill(color(dark::surfaces::ELEVATED))
+        .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
         .child(
             row()
                 .w(if s.navigator_visible {
@@ -142,26 +145,52 @@ pub(super) fn global_bar(s: &AppState) -> El {
                 .gap(spacing::SMALL)
                 .child(
                     capsule()
-                        .child(
-                            control(s, "show-grid", "Grid", "grid")
-                                .checked(
-                                    s.destination.is_collection()
-                                        && s.presentation == Presentation::Grid,
-                                )
+                        .child({
+                            let active = s.destination.is_collection()
+                                && s.presentation == Presentation::Grid;
+                            button_content("show-grid", "Grid")
+                                .help("Grid")
+                                .center()
+                                .size(36.0, 36.0)
+                                .radius(18.0)
+                                .fill(if active {
+                                    color(dark::accent::OCEAN).alpha(0.18)
+                                } else {
+                                    rune::Color::TRANSPARENT
+                                })
+                                .checked(active)
+                                .child(icon(s, "grid", 18.0).pixels_tint(color(if active {
+                                    dark::accent::OCEAN
+                                } else {
+                                    dark::text::PRIMARY
+                                })))
                                 .on_press(|s: &mut AppState| {
                                     s.toggle_presentation(Presentation::Grid);
-                                }),
-                        )
-                        .child(
-                            control(s, "show-board", "Board", "board")
-                                .checked(
-                                    s.destination.is_collection()
-                                        && s.presentation == Presentation::Board,
-                                )
+                                })
+                        })
+                        .child({
+                            let active = s.destination.is_collection()
+                                && s.presentation == Presentation::Board;
+                            button_content("show-board", "Board")
+                                .help("Board")
+                                .center()
+                                .size(36.0, 36.0)
+                                .radius(18.0)
+                                .fill(if active {
+                                    color(dark::accent::OCEAN).alpha(0.18)
+                                } else {
+                                    rune::Color::TRANSPARENT
+                                })
+                                .checked(active)
+                                .child(icon(s, "board", 18.0).pixels_tint(color(if active {
+                                    dark::accent::OCEAN
+                                } else {
+                                    dark::text::PRIMARY
+                                })))
                                 .on_press(|s: &mut AppState| {
                                     s.toggle_presentation(Presentation::Board);
-                                }),
-                        ),
+                                })
+                        }),
                 )
                 .child(
                     capsule()
@@ -178,8 +207,13 @@ pub(super) fn global_bar(s: &AppState) -> El {
 }
 
 pub(super) fn rail(s: &AppState) -> El {
-    let rail_button = |key, label, glyph| {
-        if s.settings.values.workspace.sidebar_rail_labels {
+    let rail_button = |key, label, glyph, active: bool| {
+        let tint = color(if active {
+            dark::accent::OCEAN
+        } else {
+            dark::text::SECONDARY
+        });
+        let mut btn = if s.settings.values.workspace.sidebar_rail_labels {
             col()
                 .key(key)
                 .label(label)
@@ -190,14 +224,28 @@ pub(super) fn rail(s: &AppState) -> El {
                 .focusable(true)
                 .radius(radii::SMALL)
                 .focus_border(color(dark::accent::OCEAN))
-                .child(icon(s, glyph, 15.0))
-                .child(caption(label).max_w(46.0).truncate())
+                .child(icon(s, glyph, 15.0).pixels_tint(tint))
+                .child(caption(label).color(tint).max_w(46.0).truncate())
         } else {
-            control(s, key, label, glyph)
+            button_content(key, label)
+                .help(label)
+                .center()
                 .size(48.0, 40.0)
                 .radius(radii::SMALL)
+                .fill(rune::Color::TRANSPARENT)
+                .child(icon(s, glyph, 18.0).pixels_tint(tint))
+        };
+        if active {
+            btn = btn.child(
+                el().size(3.0, 20.0)
+                    .absolute(0.0, 10.0)
+                    .radius(1.5)
+                    .fill(color(dark::accent::OCEAN)),
+            );
         }
+        btn
     };
+    let home_active = s.destination == Destination::Home;
     let mut rail = col()
         .key("project-tool-rail")
         .label("Project tools")
@@ -212,9 +260,9 @@ pub(super) fn rail(s: &AppState) -> El {
         .fill(color(dark::surfaces::SIDEBAR))
         .gap(spacing::X_SMALL)
         .child(
-            rail_button("tool-home", "Home", "home")
-                .checked(s.destination == Destination::Home)
-                .fill(active_tool_fill(s.destination == Destination::Home))
+            rail_button("tool-home", "Home", "home", home_active)
+                .checked(home_active)
+                .fill(active_tool_fill(home_active))
                 .on_press(|s: &mut AppState| s.navigate(Destination::Home)),
         )
         .child(
@@ -228,14 +276,16 @@ pub(super) fn rail(s: &AppState) -> El {
     let project = s.active_project();
     for tool in ProjectTool::ALL {
         let (key, label, glyph) = tool.control();
-        let mut button = rail_button(key, label, glyph)
+        let destination = project.map(|p| Destination::ProjectTool(p.id.clone(), tool));
+        let active = project.is_some_and(|p| {
+            destination.as_ref() == Some(&s.destination)
+                || matches!(&s.destination, Destination::ProjectGitContext(id, _)
+                    if tool == ProjectTool::Git && id == &p.id)
+        });
+        let mut button = rail_button(key, label, glyph, active)
             .disabled(project.is_none())
             .opacity(if project.is_some() { 1.0 } else { 0.4 });
-        if let Some(project) = project {
-            let destination = Destination::ProjectTool(project.id.clone(), tool);
-            let active = s.destination == destination
-                || matches!(&s.destination, Destination::ProjectGitContext(id, _)
-                    if tool == ProjectTool::Git && id == &project.id);
+        if let Some(destination) = destination {
             button = button
                 .checked(active)
                 .fill(active_tool_fill(active))
@@ -248,7 +298,7 @@ pub(super) fn rail(s: &AppState) -> El {
 
 fn active_tool_fill(active: bool) -> rune::Color {
     if active {
-        color(dark::surfaces::ELEVATED)
+        color(dark::accent::OCEAN).alpha(0.12)
     } else {
         rune::Color::TRANSPARENT
     }

@@ -100,15 +100,29 @@ pub(super) fn view(s: &AppState) -> El {
         .key("navigator-footer")
         .w_full()
         .padding(spacing::SMALL)
-        .child(
+        .child({
+            let can_create = s.ready && !s.fixture && !s.busy;
             button_content("new-session", "New Session")
                 .size(layout::toolbar::HEIGHT, layout::toolbar::HEIGHT)
                 .center()
                 .radius(layout::toolbar::HEIGHT / 2.0)
+                .fill(color(if can_create {
+                    dark::text::PRIMARY
+                } else {
+                    dark::surfaces::ELEVATED
+                }))
+                .border(
+                    borders::HAIRLINE,
+                    color(dark::stroke::SUBTLE),
+                )
                 .help("New Session")
-                .child(icon(s, "plus", 17.0))
-                .on_press_tx(AppState::open_create),
-        );
+                .child(icon(s, "plus", 17.0).pixels_tint(color(if can_create {
+                    dark::surfaces::CANVAS
+                } else {
+                    dark::text::MUTED
+                })))
+                .on_press_tx(AppState::open_create)
+        });
     let mut sidebar = col()
         .key("sidebar")
         .label("Navigator")
@@ -249,7 +263,7 @@ fn project_row(
 
 fn selection_fill(selected: bool) -> rune::Color {
     if selected {
-        color(dark::accent::OCEAN).alpha(0.09)
+        color(dark::text::PRIMARY).alpha(0.08)
     } else {
         rune::Color::TRANSPARENT
     }

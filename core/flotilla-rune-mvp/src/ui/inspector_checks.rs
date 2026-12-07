@@ -35,6 +35,7 @@ struct Entry {
     poll: Option<Receiver<PollResult>>,
     logs: HashMap<LogId, Log>,
     expanded: Option<LogId>,
+    fix_preview: Option<(String, TextEdit)>,
     sending: Option<String>,
     fixing: bool,
     awaiting: bool,
@@ -59,6 +60,7 @@ impl Entry {
             poll: None,
             logs: HashMap::new(),
             expanded: None,
+            fix_preview: None,
             sending: None,
             fixing: false,
             awaiting: false,
@@ -81,6 +83,7 @@ impl Entry {
                 }
                 if commit != self.snapshot.status().map(|status| status.commit.as_str()) {
                     self.expanded = None;
+                    self.fix_preview = None;
                     self.logs.clear();
                     self.send_error = None;
                 }
@@ -232,7 +235,7 @@ fn current_entry<'a>(s: &'a mut AppState, id: &str, commit: &str) -> Option<&'a 
     (entry.snapshot.status()?.commit == commit).then_some(entry)
 }
 
-fn send_fix(s: &mut AppState, id: &str, commit: &str) {
+fn open_fix_preview(s: &mut AppState, id: &str, commit: &str) {
     let fixture = s.fixture;
     let live = s.live.contains(id);
     let status = s
@@ -257,6 +260,36 @@ fn send_fix(s: &mut AppState, id: &str, commit: &str) {
     }) else {
         return;
     };
+    entry.send_error = None;
+    entry.fix_preview = Some((commit.into(), TextEdit::new(prompt)));
+}
+
+fn send_fix_preview(s: &mut AppState, id: &str, commit: &str) {
+    let fixture = s.fixture;
+    let live = s.live.contains(id);
+    let status = s
+        .sessions
+        .iter()
+        .find(|session| session.id == id)
+        .and_then(|session| session.status);
+    if !s.ready || s.busy || (!fixture && !live) {
+        return;
+    }
+    let Some(entry) = current_entry(s, id, commit) else {
+        return;
+    };
+    if entry.sending.is_some() || entry.snapshot.fixing(status, Instant::now()) {
+        return;
+    }
+    let Some(prompt) = entry
+        .fix_preview
+        .as_ref()
+        .filter(|(c, edit)| c == commit && !edit.text.trim().is_empty())
+        .map(|(_, edit)| edit.text.clone())
+    else {
+        return;
+    };
+    entry.fix_preview = None;
     entry.send_error = None;
     if fixture {
         entry.snapshot.start_fix(commit.into(), Instant::now());
@@ -343,6 +376,17 @@ fn verdict_glyph(verdict: Verdict) -> &'static str {
         Verdict::Passing | Verdict::CommitPassing | Verdict::ReadyToMerge | Verdict::Merged => "✓",
         _ => "−",
     }
+}
+
+pub(crate) fn tab_dot(s: &AppState, id: &str) -> Option<El> {
+    let entry = s.checks.entries.get(id)?;
+    entry.snapshot.status()?;
+    Some(
+        el().key("checks-tab-badge")
+            .size(6.0, 6.0)
+            .radius(3.0)
+            .fill(verdict_color(entry.snapshot.verdict())),
+    )
 }
 
 pub(crate) fn badge(s: &AppState, id: &str) -> Option<El> {
@@ -518,7 +562,7 @@ pub(crate) fn view(s: &AppState) -> El {
             };
             actions = actions.child(
                 button("checks-fix", &format!("Fix {num_failures} {noun}"))
-                    .on_press(move |s: &mut AppState| send_fix(s, &fix_id, &fix_commit)),
+                    .on_press(move |s: &mut AppState| open_fix_preview(s, &fix_id, &fix_commit)),
             );
         }
         if status.blocking_failure() && !entry.snapshot.dismissed() {
@@ -530,6 +574,66 @@ pub(crate) fn view(s: &AppState) -> El {
             ));
         }
         panel = panel.child(actions);
+        if let Some((preview_commit, edit)) = &entry.fix_preview {
+            if preview_commit == &status.commit {
+                let send_id = id.clone();
+                let send_commit = status.commit.clone();
+                let edit_id = id.clone();
+                let cancel_id = id.clone();
+                panel = panel.child(
+                    col()
+                        .key("checks-fix-preview")
+                        .w_full()
+                        .gap(spacing::X_SMALL)
+                        .padding(spacing::SMALL)
+                        .fill(color(dark::surfaces::PANEL))
+                        .border(borders::THIN, color(dark::stroke::SUBTLE))
+                        .radius(radii::SMALL)
+                        .child(caption("Fix prompt preview").font(theme::LABEL))
+                        .child(
+                            text_input(edit, theme::MONO_CAPTION)
+                                .key("checks-fix-preview-editor")
+                                .w_full()
+                                .min_h(96.0)
+                                .padding(spacing::SMALL)
+                                .fill(color(dark::surfaces::ELEVATED))
+                                .radius(radii::SMALL)
+                                .on_edit(move |s: &mut AppState| {
+                                    &mut s
+                                        .checks
+                                        .entries
+                                        .get_mut(&edit_id)
+                                        .expect("checks entry exists")
+                                        .fix_preview
+                                        .as_mut()
+                                        .expect("fix_preview exists")
+                                        .1
+                                }),
+                        )
+                        .child(
+                            row()
+                                .gap(spacing::SMALL)
+                                .child(
+                                    button("checks-fix-send", "Send Fix")
+                                        .disabled(edit.text.trim().is_empty())
+                                        .on_press(move |s: &mut AppState| {
+                                            send_fix_preview(s, &send_id, &send_commit);
+                                        }),
+                                )
+                                .child(
+                                    button("checks-fix-cancel", "Cancel").on_press(
+                                        move |s: &mut AppState| {
+                                            if let Some(entry) = s.checks.entries.get_mut(&cancel_id)
+                                            {
+                                                entry.fix_preview = None;
+                                            }
+                                        },
+                                    ),
+                                ),
+                        ),
+                );
+            }
+        }
     }
     if let Some(error) = &entry.send_error {
         panel = panel.child(
