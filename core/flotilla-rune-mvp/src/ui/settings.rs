@@ -1,7 +1,9 @@
 use super::*;
 use flotilla_core::{
     agents::all_agent_descriptors,
-    settings::{CoreAppSettings, CoreAppearanceMode, CoreWorktreeOnSessionDelete},
+    settings::{
+        CoreAppSettings, CoreAppearanceMode, CoreNotificationDelivery, CoreWorktreeOnSessionDelete,
+    },
 };
 use std::{cell::Cell, path::Path};
 
@@ -12,15 +14,17 @@ enum Tab {
     Sessions,
     Terminal,
     Git,
+    Notifications,
     Agents,
 }
 
-const TABS: [(Tab, &str, &str); 6] = [
+const TABS: [(Tab, &str, &str); 7] = [
     (Tab::General, "general", "General"),
     (Tab::Appearance, "appearance", "Appearance"),
     (Tab::Sessions, "sessions", "Sessions"),
     (Tab::Terminal, "terminal", "Terminal"),
     (Tab::Git, "git", "Git & Worktrees"),
+    (Tab::Notifications, "notifications", "Notifications"),
     (Tab::Agents, "agents", "Agents"),
 ];
 
@@ -443,6 +447,66 @@ fn content(s: &AppState) -> El {
                     busy,
                     |settings, value| settings.git.fetch_before_creating_worktree = value,
                 ))
+        }
+        Tab::Notifications => {
+            let prefs = &values.notifications;
+            let mut delivery = row()
+                .key("Settings.NotificationDeliveryPicker")
+                .label("Show notifications")
+                .gap(spacing::SMALL);
+            for (id, label, mode) in [
+                ("always", "Always", CoreNotificationDelivery::Always),
+                (
+                    "inactive",
+                    "When Flotilla isn’t focused",
+                    CoreNotificationDelivery::OnlyWhenNotActive,
+                ),
+                ("never", "Never", CoreNotificationDelivery::Never),
+            ] {
+                delivery = delivery.child(
+                    option(
+                        format!("settings-notify-{id}"),
+                        label,
+                        prefs.delivery == mode,
+                        busy,
+                    )
+                    .on_press(move |s: &mut AppState| {
+                        save(s, |settings| settings.notifications.delivery = mode.clone())
+                    }),
+                );
+            }
+            let off = busy || prefs.delivery == CoreNotificationDelivery::Never;
+            section
+                .child(group("Show notifications").child(delivery))
+                .child(setting_toggle(
+                    "settings-notify-waiting",
+                    "Agent is waiting for input",
+                    prefs.waiting_for_input_enabled,
+                    off,
+                    |settings, value| settings.notifications.waiting_for_input_enabled = value,
+                ))
+                .child(setting_toggle(
+                    "settings-notify-finished",
+                    "Session finished",
+                    prefs.finished_enabled,
+                    off,
+                    |settings, value| settings.notifications.finished_enabled = value,
+                ))
+                .child(setting_toggle(
+                    "settings-notify-ci",
+                    "CI failed on a session's branch",
+                    prefs.ci_failed_enabled,
+                    off,
+                    |settings, value| settings.notifications.ci_failed_enabled = value,
+                ))
+                .child(
+                    caption(if cfg!(target_os = "macos") {
+                        "Notifications use the system notification center. They never approve agent prompts."
+                    } else {
+                        "Notifications are sent with notify-send and follow your desktop’s Do Not Disturb setting. They never approve agent prompts."
+                    })
+                    .wrap(),
+                )
         }
         Tab::Agents => {
             let mut agents = col().gap(spacing::X_SMALL);

@@ -143,6 +143,34 @@ pub(super) fn global_bar(s: &AppState) -> El {
             row()
                 .center_y()
                 .gap(spacing::SMALL)
+                .child(capsule().child({
+                    let on = s.keep_awake.is_on();
+                    button_content("keep-awake", "Keep Awake")
+                        .help(if on {
+                            "Keeping the computer awake — click to allow sleep"
+                        } else {
+                            "Keep the computer awake"
+                        })
+                        .center()
+                        .size(36.0, 36.0)
+                        .radius(18.0)
+                        .fill(if on {
+                            color(dark::accent::OCEAN).alpha(0.18)
+                        } else {
+                            rune::Color::TRANSPARENT
+                        })
+                        .checked(on)
+                        .child(icon(s, "coffee", 18.0).pixels_tint(color(if on {
+                            dark::accent::OCEAN
+                        } else {
+                            dark::text::PRIMARY
+                        })))
+                        .on_press(|s: &mut AppState| {
+                            if let Err(error) = s.keep_awake.toggle() {
+                                s.message = Some(error);
+                            }
+                        })
+                }))
                 .child(
                     capsule()
                         .child({

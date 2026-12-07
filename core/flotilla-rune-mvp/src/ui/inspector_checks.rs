@@ -40,6 +40,9 @@ struct Entry {
     fixing: bool,
     awaiting: bool,
     send_error: Option<String>,
+    /// Check name of a blocking failure that appeared since the last poll, for notification.
+    new_failure: Option<String>,
+    polled: bool,
 }
 
 struct PollResult {
@@ -65,6 +68,8 @@ impl Entry {
             fixing: false,
             awaiting: false,
             send_error: None,
+            new_failure: None,
+            polled: false,
         }
     }
 
@@ -87,6 +92,12 @@ impl Entry {
                     self.logs.clear();
                     self.send_error = None;
                 }
+                if let Some(current) = self.snapshot.status() {
+                    if self.polled && is_new_failure(before.status(), current) {
+                        self.new_failure = first_blocking_failure(current);
+                    }
+                }
+                self.polled = true;
                 changed |= self.snapshot != before;
             }
             Some(Err(TryRecvError::Disconnected)) => {
@@ -187,6 +198,12 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
             continue;
         };
         changed |= entry.collect(now);
+        if let Some(check) = entry.new_failure.take() {
+            let prefs = &s.settings.values.notifications;
+            if prefs.ci_failed_enabled && crate::desktop::should_deliver(prefs, s.window_active) {
+                crate::desktop::notify("CI Failed", &format!("{check} failed on {}.", session.title));
+            }
+        }
         let fixing = entry.snapshot.fixing(session.status, now);
         let awaiting = entry.snapshot.awaiting_ci(now);
         changed |= entry.fixing != fixing || entry.awaiting != awaiting;
@@ -211,6 +228,23 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
     changed |= attention != s.ci_needs_you;
     s.ci_needs_you = attention;
     changed
+}
+
+/// Like Mac `CIStatusStore.isNewFailure`: needs a baseline, so launching never replays old failures.
+fn is_new_failure(previous: Option<&CiStatus>, current: &CiStatus) -> bool {
+    current.actionable()
+        && current.blocking_failure()
+        && previous.is_none_or(|previous| {
+            !previous.blocking_failure() || previous.commit != current.commit
+        })
+}
+
+fn first_blocking_failure(status: &CiStatus) -> Option<String> {
+    status
+        .checks
+        .iter()
+        .find(|check| check.state == CheckState::Failing && check.required != Some(false))
+        .map(|check| check.name.clone())
 }
 
 pub(crate) fn delivered(s: &mut AppState, id: &str, error: Option<String>) {
@@ -706,4 +740,36 @@ pub(crate) fn view(s: &AppState) -> El {
         }
     }
     panel.child(list)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn status(commit: &str, failing: bool) -> CiStatus {
+        CiStatus {
+            commit: commit.into(),
+            checks: vec![ci::Check {
+                name: "build".into(),
+                workflow: "CI".into(),
+                state: if failing { CheckState::Failing } else { CheckState::Passing },
+                conclusion: String::new(),
+                duration: None,
+                url: None,
+                log: None,
+                required: None,
+            }],
+            pull_request: None,
+        }
+    }
+
+    #[test]
+    fn new_failure_only_on_transition() {
+        assert!(is_new_failure(None, &status("a", true)));
+        assert!(is_new_failure(Some(&status("a", false)), &status("a", true)));
+        assert!(is_new_failure(Some(&status("a", true)), &status("b", true)));
+        assert!(!is_new_failure(Some(&status("a", true)), &status("a", true)));
+        assert!(!is_new_failure(None, &status("a", false)));
+        assert_eq!(first_blocking_failure(&status("a", true)).as_deref(), Some("build"));
+    }
 }
