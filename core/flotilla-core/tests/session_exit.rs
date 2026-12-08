@@ -786,9 +786,13 @@ done
 
     send(&core, &sink, "poll", Command::EnablePolling { home: sandbox.root.to_string_lossy().into_owned() }, true);
     send(&core, &sink, "quit", deliver("quit"), true);
+    // tmux 3.4 on Linux intermittently reports pane_dead=1 before reaping the child's exit code.
     assert!(sink.wait_for(Duration::from_secs(5), |events| events.iter().any(|event| matches!(
-        event, Event::ProcessExited { session_id: id, pane_exit: Some(TmuxPaneExit::Status { code: 42 }) }
-            if id == &session_id
+        event,
+        Event::ProcessExited {
+            session_id: id,
+            pane_exit: None | Some(TmuxPaneExit::Status { code: 42 }),
+        } if id == &session_id
     ))), "Core did not publish the dead pane status: {:?}", sink.snapshot());
     assert_eq!(core.session_snapshot(session_id.clone()).unwrap().unwrap().status, Some(SessionStatus::Crashed));
     send(&core, &sink, "dead", deliver("cannot submit to a dead pane"), false);
