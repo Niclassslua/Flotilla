@@ -1209,10 +1209,116 @@ fn is_palette_shortcut(ev: &KeyEvent) -> bool {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Shortcut {
+    Home,
+    AllSessions,
+    Layout(ui::shell::Presentation),
+    Tool(ui::shell::ProjectTool),
+    StepSession(isize),
+    Back,
+    Forward,
+    Restart,
+    Delete,
+}
+
+/// The Mac `WorkspaceMenuCommands` keymap. `mod` is ⌘ on macOS and Ctrl elsewhere; off macOS
+/// ⌃⌘ becomes Ctrl+Shift, ⇧⌘K stays the palette so Skills is Ctrl+Shift+S, and ⌥⌘[ ]
+/// (AltGr types brackets on many layouts) becomes Ctrl+PageUp/PageDown, as in terminal tabs.
+fn shortcut(ev: &KeyEvent, platform: rune::KeyPlatform) -> Option<Shortcut> {
+    use rune::{KeyPlatform::{Linux, Windows}, Keybind};
+    use ui::shell::{Presentation, ProjectTool};
+    use Shortcut::*;
+    static MAP: std::sync::LazyLock<Vec<(Keybind, Shortcut)>> = std::sync::LazyLock::new(|| {
+        let off_mac = |mac: &str, other: &str| Keybind::new(mac).on(Linux, other).on(Windows, other);
+        vec![
+            (Keybind::new("mod+1"), Home),
+            (Keybind::new("mod+2"), AllSessions),
+            (off_mac("ctrl+mod+1", "ctrl+shift+1"), Layout(Presentation::Focus)),
+            (off_mac("ctrl+mod+3", "ctrl+shift+3"), Layout(Presentation::Board)),
+            (Keybind::new("mod+shift+u"), Tool(ProjectTool::Issues)),
+            (Keybind::new("mod+shift+f"), Tool(ProjectTool::Files)),
+            (off_mac("mod+shift+k", "ctrl+shift+s"), Tool(ProjectTool::Skills)),
+            (Keybind::new("mod+shift+i"), Tool(ProjectTool::Rules)),
+            (off_mac("alt+mod+[", "ctrl+pageup"), StepSession(-1)),
+            (off_mac("alt+mod+]", "ctrl+pagedown"), StepSession(1)),
+            (Keybind::new("mod+["), Back),
+            (Keybind::new("mod+]"), Forward),
+            (Keybind::new("mod+r"), Restart),
+            (Keybind::new("mod+backspace"), Delete),
+        ]
+    });
+    MAP.iter().find(|(bind, _)| bind.matches_on(ev, platform)).map(|(_, shortcut)| *shortcut)
+}
+
+/// Off macOS the primary modifier is Ctrl, which a shell needs (Ctrl+W, Ctrl+R, Ctrl+[):
+/// while a terminal has focus, Ctrl+key without Shift goes to it, not to the app.
+fn terminal_owns(ev: &KeyEvent, focused: Option<&str>, platform: rune::KeyPlatform) -> bool {
+    platform != rune::KeyPlatform::Mac
+        && focused.is_some_and(|key| key == "session-terminal" || key.starts_with("grid-terminal-"))
+        && (ev.mods.ctrl || ev.mods.cmd)
+        && !ev.mods.shift
+        && match &ev.key {
+            // Shells ignore Ctrl+digit and Ctrl+, so Home, All Sessions and Settings stay reachable.
+            Key::Command(c) => !c.is_ascii_digit() && *c != ',',
+            Key::Text(_) | Key::Backspace => true,
+            _ => false,
+        }
+}
+
+fn run_shortcut(s: &mut AppState, shortcut: Shortcut, tx: &mut Tx) -> bool {
+    match shortcut {
+        Shortcut::Home => s.navigate(Destination::Home),
+        Shortcut::AllSessions => {
+            s.navigate(Destination::AllSessions);
+            s.set_presentation(ui::shell::Presentation::Focus);
+        }
+        Shortcut::Layout(presentation) => {
+            s.navigate(Destination::AllSessions);
+            s.set_presentation(presentation);
+        }
+        Shortcut::Tool(tool) => {
+            let Some(project) = s.active_project().cloned() else { return false };
+            s.navigate(Destination::ProjectTool(project.id, tool));
+        }
+        Shortcut::StepSession(offset) => {
+            // Mac `step(by:)`: by recency, wrapping; with nothing selected, the most recent.
+            let mut sorted: Vec<_> = s.sessions.iter().collect();
+            sorted.sort_by_key(|session| std::cmp::Reverse(session.last_active_at_unix_ms));
+            let Some(first) = sorted.first() else { return false };
+            let target = s
+                .selected
+                .as_ref()
+                .and_then(|id| sorted.iter().position(|session| &session.id == id))
+                .map_or(first.id.clone(), |index| {
+                    let count = sorted.len() as isize;
+                    sorted[(index as isize + offset).rem_euclid(count) as usize].id.clone()
+                });
+            s.select(target);
+        }
+        Shortcut::Back | Shortcut::Forward => return s.travel(shortcut == Shortcut::Forward),
+        Shortcut::Restart => {
+            let Some(id) = s.selected.clone().filter(|_| s.ready && !s.fixture && !s.busy) else {
+                return false;
+            };
+            s.request(Request::Restart { id, fresh: false });
+        }
+        Shortcut::Delete => {
+            // A text field keeps its own delete-word / delete-line chord.
+            let Some(id) = s.selected.clone().filter(|_| !tx.text_focused()) else { return false };
+            s.open_confirmation(Confirmation::Delete(id), tx);
+        }
+    }
+    true
+}
+
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     if s.session_actions.is_some() && matches!(ev.key, Key::Escape) {
         s.dismiss_overlay(tx);
         return true;
+    }
+    if terminal_owns(ev, tx.focused(), rune::KeyPlatform::current()) {
+        return false;
     }
     if s.settings.open || s.review.open || s.handoff.is_some() || s.project_identity.is_some() || s.screenshots.preview_open() {
         if matches!(ev.key, Key::Escape) || (s.settings.open && ev.is_command(',')) {
@@ -1267,7 +1373,9 @@ fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
     } else if is_palette_shortcut(ev) {
         s.open_palette(tx);
         true
-    } else if ev.is_command('n') && !ev.mods.shift {
+    } else if let Some(shortcut) = shortcut(ev, rune::KeyPlatform::current()) {
+        run_shortcut(s, shortcut, tx)
+    } else if ev.is_command('n') && (!ev.mods.shift || !cfg!(target_os = "macos")) {
         s.open_create(tx);
         true
     } else if ev.is_command('g') && ev.mods.shift {
@@ -1332,6 +1440,61 @@ mod tests {
             AppState::with_service(SessionService::start_with_config(cfg)),
             dir,
         )
+    }
+
+    fn key(c: char, f: impl FnOnce(&mut rune::edit::Mods)) -> KeyEvent {
+        let mut ev = KeyEvent::from(Key::Command(c));
+        f(&mut ev.mods);
+        ev
+    }
+
+    #[test]
+    fn mac_menu_shortcuts_map_to_commands() {
+        use rune::KeyPlatform::Mac;
+        use ui::shell::{Presentation, ProjectTool};
+        assert_eq!(shortcut(&key('1', |m| m.cmd = true), Mac), Some(Shortcut::Home));
+        assert_eq!(shortcut(&key('2', |m| m.cmd = true), Mac), Some(Shortcut::AllSessions));
+        assert_eq!(
+            shortcut(&key('3', |m| (m.logo, m.ctrl) = (true, true)), Mac),
+            Some(Shortcut::Layout(Presentation::Board))
+        );
+        assert_eq!(
+            shortcut(&key('k', |m| (m.cmd, m.shift) = (true, true)), Mac),
+            Some(Shortcut::Tool(ProjectTool::Skills))
+        );
+        assert_eq!(shortcut(&key('[', |m| (m.cmd, m.alt) = (true, true)), Mac), Some(Shortcut::StepSession(-1)));
+        assert_eq!(shortcut(&key(']', |m| m.cmd = true), Mac), Some(Shortcut::Forward));
+        assert_eq!(shortcut(&key('r', |m| m.cmd = true), Mac), Some(Shortcut::Restart));
+        assert_eq!(shortcut(&key('r', |m| (m.cmd, m.shift) = (true, true)), Mac), None, "⇧⌘R is Review");
+        let mut delete = KeyEvent::from(Key::Backspace);
+        delete.mods.cmd = true;
+        assert_eq!(shortcut(&delete, Mac), Some(Shortcut::Delete));
+    }
+
+    #[test]
+    fn linux_shortcuts_avoid_the_palette_and_terminal_chords() {
+        use rune::KeyPlatform::Linux;
+        use ui::shell::{Presentation, ProjectTool};
+        assert_eq!(
+            shortcut(&key('1', |m| (m.ctrl, m.shift) = (true, true)), Linux),
+            Some(Shortcut::Layout(Presentation::Focus))
+        );
+        assert_eq!(
+            shortcut(&key('s', |m| (m.ctrl, m.shift) = (true, true)), Linux),
+            Some(Shortcut::Tool(ProjectTool::Skills))
+        );
+        assert_eq!(shortcut(&key('k', |m| (m.ctrl, m.shift) = (true, true)), Linux), None, "Ctrl+Shift+K is the palette");
+        let mut page_down = KeyEvent::from(Key::PageDown);
+        page_down.mods.ctrl = true;
+        assert_eq!(shortcut(&page_down, Linux), Some(Shortcut::StepSession(1)));
+
+        let terminal = Some("session-terminal");
+        assert!(terminal_owns(&key('r', |m| m.ctrl = true), terminal, Linux), "Ctrl+R is reverse search");
+        assert!(terminal_owns(&key('w', |m| m.ctrl = true), Some("grid-terminal-a"), Linux));
+        assert!(!terminal_owns(&key('1', |m| m.ctrl = true), terminal, Linux));
+        assert!(!terminal_owns(&key('f', |m| (m.ctrl, m.shift) = (true, true)), terminal, Linux));
+        assert!(!terminal_owns(&key('r', |m| m.ctrl = true), Some("sidebar"), Linux));
+        assert!(!terminal_owns(&key('r', |m| m.cmd = true), terminal, rune::KeyPlatform::Mac));
     }
 
     #[test]

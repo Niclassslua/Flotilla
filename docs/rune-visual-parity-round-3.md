@@ -55,6 +55,14 @@ Rune has `⌘/Ctrl` N, K, ⇧R, ⇧G, S, W, / and F, plus Alt ←/→ for histor
 
 Check for clashes with terminal input before claiming a Ctrl chord on Linux. Each new binding is a behavioural contract, so give it a unit test like `cmd_k`/`ctrl_shift_k` in `main.rs`.
 
+*Done December 8, 2026:* the whole table, as a `Keybind` map in `main.rs` (`shortcut`, `run_shortcut`), with unit tests on both platforms. Off macOS:
+- ⌃⌘ becomes Ctrl+Shift (Focus Ctrl+Shift+1, Board Ctrl+Shift+3).
+- Skills is Ctrl+Shift+S, because Ctrl+Shift+K is the palette.
+- Previous/Next Session is Ctrl+PageUp/PageDown, because AltGr types brackets on many layouts.
+- New Session also takes Ctrl+Shift+N.
+
+**Behaviour change:** while a session or grid terminal has focus, plain Ctrl+letter now goes to the shell (Ctrl+W, Ctrl+R, Ctrl+[ …) instead of the app (`terminal_owns`). Ctrl+digit and Ctrl+, still reach the app, and every app chord answers with Shift added. `Scripts/test-rune-headless.py` now checks both halves (Ctrl+W stays in the terminal; Ctrl+Shift+W goes Home). GNOME's IBus may claim Ctrl+Shift+U (Issues) for Unicode entry.
+
 ### 3. Startup tool check
 *References:* [Mac StartupWarningBanner.swift](../Flotilla/Features/Settings/StartupWarningBanner.swift) · [StartupCheckViewModel.swift](../Flotilla/Features/Settings/StartupCheckViewModel.swift) · [Rune shell.rs `banners`](../core/flotilla-rune-mvp/src/ui/shell.rs)
 
