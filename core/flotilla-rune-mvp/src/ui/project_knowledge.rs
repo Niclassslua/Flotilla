@@ -615,7 +615,7 @@ fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
             "Instruction contents",
         ));
     }
-    let content = text(contents).key("project-knowledge-reader").wrap();
+    let content = super::markdown::view(contents).key("project-knowledge-reader");
     panel.child(
         col()
             .key("project-knowledge-document-scroll")

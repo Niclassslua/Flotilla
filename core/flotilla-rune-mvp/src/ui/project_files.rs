@@ -157,6 +157,8 @@ pub(crate) struct Files {
     operation_error: Option<String>,
     editor: Editor,
     error: Option<String>,
+    /// Markdown files open as a preview until the user picks Edit.
+    edit_markdown: bool,
 }
 
 impl Files {
@@ -189,12 +191,20 @@ impl Files {
     fn open(&mut self, root: &Path, path: PathBuf) {
         if !self.editor.dirty() {
             self.editor.open(&path, files::read_file(root, &path));
+            self.edit_markdown = false;
             self.active = Some(path);
         }
     }
 
     pub(crate) fn document(&self) -> Option<&Editor> {
-        self.editor.content().map(|_| &self.editor)
+        self.editor
+            .content()
+            .filter(|_| !self.previewing())
+            .map(|_| &self.editor)
+    }
+
+    fn previewing(&self) -> bool {
+        !self.edit_markdown && self.active.as_deref().is_some_and(is_markdown)
     }
 
     pub(crate) fn apply_monaco(&mut self, root: &str, id: u64, content: &str, save: bool) -> bool {
@@ -745,7 +755,9 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
                 .child(
                     caption(Path::new(root).join(path).display().to_string())
                         .font(rune::TextStyle::new(10.5, 400.0).family(theme::MONO_CAPTION.family))
-                        .color(color(dark::text::MUTED)),
+                        .color(color(dark::text::MUTED))
+                        .w_full()
+                        .truncate_middle(),
                 ),
         );
     if editor.dirty() {
@@ -773,6 +785,28 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
                 }
             }),
     );
+    if is_markdown(path) {
+        let (preview_root, edit_root) = (root.to_owned(), root.to_owned());
+        header = header.child(
+            segmented()
+                .key("project-files-mode")
+                .w(130.0)
+                .child(segment("project-files-preview", "Preview", files.previewing()).on_press(
+                    move |s: &mut AppState| {
+                        if let Some(files) = s.project_files.get_mut(&preview_root) {
+                            files.edit_markdown = false;
+                        }
+                    },
+                ))
+                .child(segment("project-files-edit", "Edit", !files.previewing()).on_press(
+                    move |s: &mut AppState| {
+                        if let Some(files) = s.project_files.get_mut(&edit_root) {
+                            files.edit_markdown = true;
+                        }
+                    },
+                )),
+        );
+    }
     header = header.child(
         button("project-files-save", "Save")
             .disabled(!editor.dirty())
@@ -785,7 +819,23 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
     if editor.content().is_none() {
         return panel;
     }
+    if files.previewing() {
+        return panel.child(
+            col()
+                .key("project-files-preview-scroll")
+                .grow(1.0)
+                .min_h(0.0)
+                .scroll(rune::ScrollSpec::default())
+                .child(super::markdown::view(editor.content().unwrap_or_default())),
+        );
+    }
     panel.child(super::monaco::view(s, editor, "File contents"))
+}
+
+fn is_markdown(path: &Path) -> bool {
+    path.extension()
+        .and_then(|ext| ext.to_str())
+        .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "md" | "markdown" | "mdx"))
 }
 
 /// `file://` URL with every byte outside the unreserved set and `/` percent-encoded.

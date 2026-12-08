@@ -2,6 +2,7 @@ pub(crate) mod board;
 pub(crate) mod create;
 pub(crate) mod grid;
 mod handoff;
+mod markdown;
 pub(crate) mod home;
 pub(crate) mod inspector;
 pub(crate) mod inspector_branches;
