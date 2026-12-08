@@ -145,6 +145,7 @@ impl Assets {
             icon!("circle-dashed"),
             icon!("folder-plus"),
             icon!("paperclip"),
+            icon!("import"),
             icon!("square-arrow-out-up-right"),
         ]
         .into_iter()

@@ -213,6 +213,18 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
     changed
 }
 
+/// Weekday-first date order for a POSIX locale name, like the Mac's
+/// locale-formatted "Monday, 7. December" / "Monday, December 7".
+fn date_format(locale: &str) -> &'static str {
+    let tag = locale.split(['.', '@']).next().unwrap_or_default();
+    let (language, region) = tag.split_once('_').unwrap_or((tag, ""));
+    match (language, region) {
+        ("" | "C" | "POSIX", _) | ("en", "US" | "CA" | "PH") => "%A, %B %e",
+        ("de" | "da" | "nb" | "nn" | "no" | "fi" | "cs" | "sk" | "pl" | "hu", _) => "%A, %e. %B",
+        _ => "%A %e %B",
+    }
+}
+
 pub(super) struct Clock {
     updated: Instant,
     date: String,
@@ -232,8 +244,13 @@ impl Clock {
 
     fn local() -> Self {
         let mut clock = Self::utc();
+        let locale = ["LC_ALL", "LC_TIME", "LANG"]
+            .iter()
+            .find_map(|key| std::env::var(key).ok().filter(|value| !value.is_empty()))
+            .unwrap_or_default();
+        // `date` already translates names for LC_TIME; only the order is ours.
         let output = std::process::Command::new("date")
-            .arg("+%z|%A, %B %e")
+            .arg(format!("+%z|{}", date_format(&locale)))
             .output();
         let Some(output) = output.ok().filter(|output| output.status.success()) else {
             clock.date = "Today".into();
@@ -533,6 +550,20 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
             s.home.import_path = Some(TextEdit::new(""));
             tx.focus("home-import-path", true);
         });
+    let import_workspace = button_content("home-import-workspace", "Import Workspace")
+        .px(spacing::MEDIUM)
+        .h(32.0)
+        .fill(color(dark::surfaces::ELEVATED))
+        .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
+        .focus_border(color(dark::text::PRIMARY))
+        .disabled(s.fixture || s.busy)
+        .child(icon(s, "import", 14.0))
+        .child(text("Import Workspace").font(theme::LABEL))
+        .on_press_tx(|s: &mut AppState, tx| {
+            s.home.importing_workspace = true;
+            s.home.import_path = Some(TextEdit::new(""));
+            tx.focus("home-import-path", true);
+        });
     let empty = s.ready && projects.is_empty();
     let mut header = row().w_full().center_y().justify_between().child(
         row()
@@ -548,7 +579,12 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
             })),
     );
     if !empty {
-        header = header.child(add_project.clone());
+        header = header.child(
+            row()
+                .gap(spacing::SMALL)
+                .child(import_workspace.clone())
+                .child(add_project.clone()),
+        );
     }
     let mut recent = col()
         .key("home-recent-projects")
@@ -579,15 +615,7 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
                         )
                         .child(heading("Bring your projects aboard", 24.0))
                         .child(caption("Add a local repository to see its branches, changes, and sessions together in one place.").wrap())
-                        .child(row().gap(spacing::SMALL).child(add_project).child(
-                            button("home-import-workspace", "Import Workspace")
-                                .disabled(s.fixture || s.busy)
-                                .on_press_tx(|s: &mut AppState, tx| {
-                                    s.home.importing_workspace = true;
-                                    s.home.import_path = Some(TextEdit::new(""));
-                                    tx.focus("home-import-path", true);
-                                }),
-                        )),
+                        .child(row().gap(spacing::SMALL).child(add_project).child(import_workspace)),
                 )
                 .child(
                     // Two tilted cards behind a folder-plus, like the Mac launchpad.
@@ -862,6 +890,17 @@ fn first_name(gecos: Option<&str>, user: Option<&str>) -> Option<String> {
     let user = user.filter(|user| !user.is_empty())?;
     let mut chars = user.chars();
     Some(chars.next()?.to_uppercase().chain(chars).collect())
+}
+
+#[cfg(test)]
+mod date_format_tests {
+    #[test]
+    fn orders_by_locale() {
+        assert_eq!(super::date_format("en_US.UTF-8"), "%A, %B %e");
+        assert_eq!(super::date_format(""), "%A, %B %e");
+        assert_eq!(super::date_format("de_DE.UTF-8"), "%A, %e. %B");
+        assert_eq!(super::date_format("en_GB.UTF-8"), "%A %e %B");
+    }
 }
 
 #[cfg(test)]
