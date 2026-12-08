@@ -74,3 +74,31 @@ extension SessionKit.SessionWaitingReason {
     }
 }
 
+// MARK: - FFI CheckoutMode Conversions
+
+extension FlotillaCore.CheckoutMode {
+    public var swift: SessionKit.CheckoutMode {
+        switch self {
+        case .mainCheckout: return .mainCheckout
+        case .newWorktree: return .newWorktree
+        }
+    }
+
+    init(_ swift: SessionKit.CheckoutMode) {
+        self = swift.ffi
+    }
+}
+
+extension SessionKit.CheckoutMode {
+    public var ffi: FlotillaCore.CheckoutMode {
+        switch self {
+        case .mainCheckout: return .mainCheckout
+        case .newWorktree: return .newWorktree
+        }
+    }
+
+    init(_ ffi: FlotillaCore.CheckoutMode) {
+        self = ffi.swift
+    }
+}
+
