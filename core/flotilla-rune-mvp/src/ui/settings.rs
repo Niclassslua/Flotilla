@@ -92,7 +92,7 @@ impl SettingsState {
     }
 }
 
-fn save(s: &mut AppState, change: impl FnOnce(&mut CoreAppSettings)) {
+pub(super) fn save(s: &mut AppState, change: impl FnOnce(&mut CoreAppSettings)) {
     if !s.ready || s.busy {
         return;
     }
@@ -251,7 +251,7 @@ fn note(message: &str) -> El {
 }
 
 /// Capsule switch with a sliding thumb.
-fn switch(key: &str, label: &str, value: bool, busy: bool) -> El {
+pub(super) fn switch(key: &str, label: &str, value: bool, busy: bool) -> El {
     let thumb = el()
         .size(14.0, 14.0)
         .radius(7.0)
@@ -459,6 +459,18 @@ fn content(s: &AppState) -> El {
                     note("New isolated checkouts are created here. Existing sessions are never moved. Sessions and their local terminal data stay on this computer."),
                 ],
             ))
+            // The Mac reopens it from Help; Linux has no menu bar.
+            .child(section(
+                s,
+                "Welcome",
+                "sparkles",
+                vec![form_row(
+                    "First-run tour",
+                    button("settings-onboarding", "Welcome to Flotilla (Beta)…")
+                        .disabled(busy)
+                        .on_press_tx(|s: &mut AppState, tx| super::onboarding::reopen(s, tx)),
+                )],
+            ))
             .child(section(
                 s,
                 "Sidebar",
@@ -505,7 +517,8 @@ fn content(s: &AppState) -> El {
                 .justify_end()
                 .gap(spacing::X_SMALL)
                 .max_w(320.0);
-            for descriptor in all_agent_descriptors() {
+            let enabled = flotilla_core::onboarding::enabled_agents(&values.session_defaults);
+            for descriptor in all_agent_descriptors().into_iter().filter(|d| enabled.contains(&d.kind)) {
                 let key = descriptor.settings_key;
                 agents = agents.child(
                     option(
@@ -971,6 +984,10 @@ pub(super) fn apply_appearance(
         CoreAppearanceMode::Light => true,
         CoreAppearanceMode::Dark => false,
     });
+}
+
+pub(super) fn is_light() -> bool {
+    LIGHT.get()
 }
 
 pub(super) fn color(rgb: u32) -> rune::Color {

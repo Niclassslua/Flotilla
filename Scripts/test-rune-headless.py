@@ -539,6 +539,57 @@ def test_startup_tool_banner(binary: Path, root: Path) -> None:
         subprocess.run(["tmux", "-L", socket, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
 
 
+def test_onboarding(binary: Path, root: Path) -> None:
+    """First run: the sheet shows, Skip remembers it, and Launch applies the choices."""
+    socket = "flotilla-onboarding-" + uuid.uuid4().hex[:8]
+    env = make_env(root, socket)
+    env["FLOTILLA_RUNE_SHOW_ONBOARDING"] = "1"
+    settings = root / "data" / "settings.json"
+    try:
+        shown = run_scene_tree(binary, root, env, "onboarding-shown", [], at=1.5)
+        assert list(find_nodes(shown["accessibility"], key="onboarding-sheet")), "first run should show onboarding"
+        skipped = run_scene_tree(
+            binary, root, env, "onboarding-skip",
+            [{"t": 0.6, "key": "onboarding-skip", "type": "tap", "wait_s": 5}], at=2.0,
+        )
+        assert not list(find_nodes(skipped["accessibility"], key="onboarding-sheet")), "Skip should close it"
+        assert json.loads(settings.read_text()).get("onboardingVersion") == 1, settings.read_text()
+        again = run_scene_tree(binary, root, env, "onboarding-relaunch", [], at=1.5)
+        assert not list(find_nodes(again["accessibility"], key="onboarding-sheet")), "Skip should be remembered"
+
+        # A fresh profile walks every page and launches into a repository picked in the folder dialog.
+        fresh = root / "fresh"
+        env = make_env(fresh, socket + "b")
+        env["FLOTILLA_RUNE_SHOW_ONBOARDING"] = "1"
+        repo = fresh / "repo"
+        init_git_repo(repo, env)
+        tap = lambda t, key: {"t": t, "key": key, "type": "tap", "wait_s": 5}
+        launched = run_scene_tree(
+            binary, fresh, env, "onboarding-launch",
+            [
+                tap(0.6, "onboarding-primary"),
+                tap(1.0, "onboarding-agent-codexCLI"),
+                tap(1.4, "onboarding-primary"),
+                tap(1.8, "onboarding-primary"),
+                tap(2.2, "onboarding-choose-project"),
+                {"t": 2.6, "type": "file-dialog", "path": str(repo)},
+                tap(3.0, "onboarding-primary"),
+            ],
+            at=7.0,
+        )
+        assert not list(find_nodes(launched["accessibility"], key="onboarding-sheet")), "Launch should close it"
+        assert list(find_nodes(launched["accessibility"], key="create-session-modal")), "Launch should open the launcher"
+        saved = json.loads((fresh / "data" / "settings.json").read_text())
+        assert saved.get("onboardingVersion") == 1, saved
+        assert "codexCLI" in saved["sessionDefaults"]["enabledAgentRawValues"], saved
+        with sqlite3.connect(fresh / "data" / "sessions.sqlite") as db:
+            roots = [row[0] for row in db.execute("SELECT rootPath FROM project")]
+        assert any(Path(r).resolve() == repo.resolve() for r in roots), roots
+    finally:
+        for sock in (socket, socket + "b"):
+            subprocess.run(["tmux", "-L", sock, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
+
+
 def test_desktop_parity_flows(binary: Path, root: Path) -> None:
     socket = "flotilla-l3-l7-" + uuid.uuid4().hex[:12]
     env = make_env(root, socket)
@@ -781,10 +832,11 @@ def main():
         test_desktop_parity_flows(binary, root / "parity")
         test_failure_modes(binary, root / "failures")
         test_startup_tool_banner(binary, root / "tools")
+        test_onboarding(binary, root / "onboarding")
         failed = False
         print(
             "PASS: isolated create, real agent launch, persisted selection, terminal I/O + resize, "
-            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, startup tool banner, and failure modes"
+            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, startup tool banner, onboarding, and failure modes"
         )
     finally:
         if failed:

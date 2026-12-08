@@ -126,6 +126,7 @@ struct AppState {
     monaco: ui::monaco::Monaco,
     keep_awake: desktop::KeepAwake,
     window_active: bool,
+    onboarding: ui::onboarding::Onboarding,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -149,6 +150,7 @@ impl AppState {
             session_actions: None,
             keep_awake: desktop::KeepAwake::default(),
             window_active: true,
+            onboarding: ui::onboarding::Onboarding::default(),
             service,
             fixture: false,
             fixture_appearance: None,
@@ -907,6 +909,7 @@ impl AppState {
                 }
                 self.ready = true;
                 self.message = None;
+                ui::onboarding::present_if_needed(self);
             }
             Update::Catalog { projects, agents } => {
                 self.projects = projects;
@@ -1208,6 +1211,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     changed |= ui::project_issues::poll(s);
     changed |= ui::project_knowledge::poll(s);
     changed |= ui::monaco::poll(s, tx);
+    changed |= ui::onboarding::poll(s, tx);
     if let Some(rx) = &s.stats_rx {
         match rx.try_recv() {
             Ok(stats) => {
@@ -1364,6 +1368,10 @@ fn run_shortcut(s: &mut AppState, shortcut: Shortcut, tx: &mut Tx) -> bool {
 }
 
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    // The sheet owns the keyboard: Esc skips, Enter is the primary button (Mac default action).
+    if s.onboarding.is_open() {
+        return ui::onboarding::key(s, ev, tx);
+    }
     if s.session_actions.is_some() && matches!(ev.key, Key::Escape) {
         s.dismiss_overlay(tx);
         return true;

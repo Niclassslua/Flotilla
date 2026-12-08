@@ -5,7 +5,7 @@ edition = "2021"
 publish = false
 
 [dependencies]
-rune = { git = "https://github.com/anomalyco/rune.git", branch = "dev" }
+rune = { git = "https://github.com/anomalyco/rune.git", branch = "dev", features = ["native-file-dialog"] }
 flotilla-core = { path = "../flotilla-core" }
 alacritty_terminal = "=0.26.0"
 serde = { version = "1", features = ["derive"] }

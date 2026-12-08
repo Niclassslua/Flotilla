@@ -40,6 +40,7 @@ pub(crate) enum PaletteAction {
     SelectSession(String),
     Handoff { id: String, agent: AgentKind },
     OpenSettings,
+    Onboarding,
     Presentation(super::shell::Presentation),
 }
 
@@ -200,6 +201,14 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
         true,
         PaletteAction::OpenSettings,
     );
+    push_cmd(
+        "onboarding",
+        "Welcome to Flotilla (Beta)…",
+        "Replay the first-run tour and setup",
+        "sparkles",
+        s.ready && !s.busy,
+        PaletteAction::Onboarding,
+    );
 
     if let Some(session) = s
         .selected
@@ -351,6 +360,7 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
             s.request(Request::Handoff { id, agent });
         }
         PaletteAction::OpenSettings => s.open_settings(tx),
+        PaletteAction::Onboarding => super::onboarding::reopen(s, tx),
         PaletteAction::Presentation(presentation) => {
             s.dismiss_overlay(tx);
             if !s.destination.is_collection() {

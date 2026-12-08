@@ -9,6 +9,7 @@ pub(crate) mod inspector_branches;
 pub(crate) mod inspector_checks;
 pub(crate) mod inspector_log;
 pub(crate) mod monaco;
+pub(crate) mod onboarding;
 pub(crate) mod palette;
 pub(crate) mod project_files;
 pub(crate) mod project_git;
@@ -40,6 +41,7 @@ use std::collections::HashMap;
 pub(crate) struct Assets {
     logos: HashMap<AgentKind, Image>,
     icons: HashMap<&'static str, Image>,
+    large: HashMap<&'static str, Image>,
     pub(crate) cache: std::sync::Arc<ImageCache>,
 }
 impl Assets {
@@ -167,15 +169,34 @@ impl Assets {
             icon!("eye"),
             icon!("copy-plus"),
             icon!("copy-slash"),
+            icon!("bell-ring"),
+            icon!("arrow-left-right"),
+            icon!("badge-check"),
+            icon!("smartphone"),
+            icon!("send"),
+            icon!("circle-user"),
+            icon!("lock"),
+            icon!("circle-x"),
+            icon!("ellipsis"),
+            icon!("signal"),
+            icon!("wifi"),
+            icon!("battery-full"),
+            icon!("file-text"),
+            icon!("square-terminal"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
         .collect();
+        // Onboarding's tool columns draw 30 pt glyphs; the sidebar size would blur.
+        let large = [icon!("git-branch"), icon!("square-terminal"), icon!("badge-check")]
+            .into_iter()
+            .map(|(name, bytes)| (name, cache.svg(bytes, 32.0, 2.0)))
+            .collect();
         icons.insert(
             "sailboat",
             cache.load(include_bytes!("../../assets/sailboat.fill.png").as_slice()),
         );
-        Self { logos, icons, cache }
+        Self { logos, icons, large, cache }
     }
 }
 
@@ -187,7 +208,7 @@ fn graphic(image: Option<&Image>, size: f32) -> El {
     )
 }
 
-fn logo(s: &AppState, agent: AgentKind, size: f32) -> El {
+pub(crate) fn logo(s: &AppState, agent: AgentKind, size: f32) -> El {
     graphic(
         s.assets
             .as_ref()
@@ -198,7 +219,12 @@ fn logo(s: &AppState, agent: AgentKind, size: f32) -> El {
 
 fn icon(s: &AppState, name: &str, size: f32) -> El {
     graphic(
-        s.assets.as_ref().and_then(|assets| assets.icons.get(name)),
+        s.assets.as_ref().and_then(|assets| {
+            (size > 20.0)
+                .then(|| assets.large.get(name))
+                .flatten()
+                .or_else(|| assets.icons.get(name))
+        }),
         size,
     )
     .pixels_tint(color(dark::text::SECONDARY))
@@ -383,6 +409,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 && s.handoff.is_none()
                 && s.project_identity.is_none()
                 && !s.screenshots.preview_open()
+                && !s.onboarding.is_open()
             {
                 if let Some(terminal) = s.focused_terminal(tx.focused()) {
                     terminal.paste(text);
@@ -419,7 +446,18 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             ),
         )
         .child(shell::rail(s));
-    if s.creating
+    if s.onboarding.is_open() {
+        // A sheet: no click-outside dismissal, Esc goes through the sheet's own key handler.
+        root = root.child(
+            col()
+                .key("modal-backdrop")
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .fill(color(dark::surfaces::CANVAS).alpha(0.72))
+                .center()
+                .on_press(|_: &mut AppState| {})
+                .child(onboarding::view(s, cx.is_reduced_motion()).modal_tx(false, |s: &mut AppState, _| onboarding::skip(s))),
+        );
+    } else if s.creating
         || s.confirmation.is_some()
         || s.palette.open
         || s.settings.open

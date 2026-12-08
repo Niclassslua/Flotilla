@@ -427,7 +427,10 @@ pub(super) fn view(s: &AppState) -> El {
         AgentKind::CodexCli,
         AgentKind::OpenCode,
         AgentKind::Antigravity,
-    ] {
+    ]
+    .into_iter()
+    .filter(|agent| flotilla_core::onboarding::enabled_agents(&s.settings.values.session_defaults).contains(agent))
+    {
         let enabled = s.agents.contains(&agent);
         let mut segment =
             button_content(format!("agent-{}", agent.case_name()), agent.display_name())

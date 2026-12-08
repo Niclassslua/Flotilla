@@ -7,7 +7,7 @@ use flotilla_core::{domain::AgentKind, runtime::path::locate_executable_in};
 /// Git is required; tmux and gh are optional enhancements.
 pub(crate) const TOOLS: [&str; 3] = ["git", "gh", "tmux"];
 
-/// Before the user chooses agents (Rune has no onboarding), the Mac only nags about these.
+/// Before the user chooses agents in onboarding, the Mac only nags about these.
 const WATCHED_AGENTS: [AgentKind; 2] = [AgentKind::ClaudeCode, AgentKind::CodexCli];
 
 #[derive(Default)]
@@ -41,14 +41,14 @@ impl Tools {
 }
 
 /// Banner items: missing tools, then watched agents that aren't installed.
-pub(crate) fn missing(tools: &Tools, installed_agents: &[AgentKind]) -> Vec<String> {
+pub(crate) fn missing(tools: &Tools, installed_agents: &[AgentKind], watched: &[AgentKind]) -> Vec<String> {
     tools
         .found
         .iter()
         .filter(|(_, location)| location.is_none())
         .map(|(name, _)| (*name).to_owned())
         .chain(
-            WATCHED_AGENTS
+            watched
                 .iter()
                 .filter(|agent| !tools.pinned && !installed_agents.contains(agent))
                 .map(|agent| agent.display_name().to_owned()),
@@ -60,7 +60,13 @@ pub(super) fn banner(s: &AppState) -> Option<El> {
     if s.fixture || !s.ready || s.tools.dismissed {
         return None;
     }
-    let items = missing(&s.tools, &s.agents);
+    let defaults = &s.settings.values.session_defaults;
+    let watched = if defaults.enabled_agent_raw_values.is_some() {
+        flotilla_core::onboarding::enabled_agents(defaults)
+    } else {
+        WATCHED_AGENTS.to_vec()
+    };
+    let items = missing(&s.tools, &s.agents, &watched);
     if items.is_empty() {
         return None;
     }
@@ -149,9 +155,9 @@ mod tests {
             dismissed: false,
             pinned: false,
         };
-        assert_eq!(missing(&tools, &[AgentKind::ClaudeCode]), ["gh", "tmux", "Codex CLI"]);
+        assert_eq!(missing(&tools, &[AgentKind::ClaudeCode], &WATCHED_AGENTS), ["gh", "tmux", "Codex CLI"]);
         assert_eq!(
-            missing(&Tools { found: vec![("git", Some("git".into()))], dismissed: false, pinned: false }, &WATCHED_AGENTS),
+            missing(&Tools { found: vec![("git", Some("git".into()))], dismissed: false, pinned: false }, &WATCHED_AGENTS, &WATCHED_AGENTS),
             Vec::<String>::new(),
             "OpenCode and other optional agents are never nagged about"
         );
