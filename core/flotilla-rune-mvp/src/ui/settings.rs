@@ -782,6 +782,20 @@ fn content(s: &AppState) -> El {
                     note("Enter one argument per line. The session goal is delivered through the PTY after launch."),
                 ],
             ))
+            .child(section(s, "Supporting Tools", "wrench", {
+                let mut rows = super::tools::status_rows(s);
+                rows.push(
+                    row().px(spacing::MEDIUM).py(spacing::SMALL).child(
+                        button("settings-rescan-tools", "Rescan Tools").on_press(|s: &mut AppState| {
+                            let dismissed = s.tools.dismissed;
+                            s.tools = super::tools::Tools::scan();
+                            s.tools.dismissed = dismissed;
+                        }),
+                    ),
+                );
+                rows.push(note("Flotilla checks your PATH and common local install locations. An explicit agent executable path takes priority."));
+                rows
+            }))
         }
     }
 }
