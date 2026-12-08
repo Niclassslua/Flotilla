@@ -782,6 +782,21 @@ fn content(s: &AppState) -> El {
                     note("Enter one argument per line. The session goal is delivered through the PTY after launch."),
                 ],
             ))
+            .children((state.agent == AgentKind::OpenCode).then(|| {
+                let mut plans = segmented().key("settings-opencode-plan").label("OpenCode Plan").w(240.0);
+                for (id, label, plan) in [
+                    ("none", "None", flotilla_core::domain::OpenCodeSubscription::None),
+                    ("zen", "Zen", flotilla_core::domain::OpenCodeSubscription::Zen),
+                    ("go", "Go", flotilla_core::domain::OpenCodeSubscription::Go),
+                ] {
+                    plans = plans.child(
+                        segment(format!("settings-opencode-plan-{id}"), label, values.open_code_subscription == plan)
+                            .disabled(busy)
+                            .on_press(move |s: &mut AppState| save(s, |settings| settings.open_code_subscription = plan)),
+                    );
+                }
+                section(s, "OpenCode Plan", "network", vec![form_row("Plan", plans)])
+            }))
             .child(section(s, "Supporting Tools", "wrench", {
                 let mut rows = super::tools::status_rows(s);
                 rows.push(
