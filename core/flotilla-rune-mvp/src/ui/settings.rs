@@ -851,6 +851,14 @@ fn attribution_section(s: &AppState, values: &CoreAppSettings, busy: bool) -> El
         Shared => "Agent commits using the attribution hook add an empty marker file under .flotilla/sessions, plus the session's prompt once, so attribution travels with the repository to every clone. The prompt stays in the repository's history.",
     };
     let mut rows = vec![
+        setting_toggle(
+            "Settings.HighlightUnseenCommits",
+            "Highlight commits you haven't seen",
+            values.git.highlight_unseen_commits,
+            busy,
+            |settings, value| settings.git.highlight_unseen_commits = value,
+        ),
+        note("Marks commits in a project's History that landed since you last opened it — useful when agents commit while you're away. The marker advances when you leave the History view."),
         form_row("Commit attribution", modes),
         note(&format!("{explanation} Each project can choose differently below.")),
     ];

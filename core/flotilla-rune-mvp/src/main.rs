@@ -28,6 +28,7 @@ enum Confirmation {
     Delete(String),
     RestartFresh(String),
     DiscardChange { target: ui::inspector::Target, path: String, untracked: bool },
+    ProjectDiscard { project_id: String, path: String, untracked: bool },
     ProjectFile { root: String, operation: ui::project_files::FileOperation },
 }
 
@@ -373,6 +374,15 @@ impl AppState {
         }
     }
 
+    /// The launcher with `goal` filled in (Mac `.createSession(initialGoal:)`).
+    pub(crate) fn open_create_with_goal(&mut self, goal: &str, tx: &mut Tx) {
+        let was_creating = self.creating;
+        self.open_create(tx);
+        if !was_creating && self.creating {
+            self.goal = TextEdit::new(goal);
+        }
+    }
+
     fn open_issue_create(
         &mut self,
         project_id: &str,
@@ -414,7 +424,7 @@ impl AppState {
                 match &confirmation {
                     Confirmation::Delete(_) => "cancel-delete-session",
                     Confirmation::RestartFresh(_) => "cancel-restart-fresh-session",
-                    Confirmation::DiscardChange { .. } => "cancel-discard-change",
+                    Confirmation::DiscardChange { .. } | Confirmation::ProjectDiscard { .. } => "cancel-discard-change",
                     Confirmation::ProjectFile { operation, .. } => operation.focus_key(),
                 },
                 true,
@@ -728,6 +738,13 @@ impl AppState {
             | Destination::ProjectTool(_, _)
             | Destination::ProjectGitContext(_, _) => None,
         };
+        if let Destination::ProjectTool(id, ui::shell::ProjectTool::Git) | Destination::ProjectGitContext(id, _) = &self.destination {
+            let stays = matches!(&destination, Destination::ProjectTool(next, ui::shell::ProjectTool::Git) | Destination::ProjectGitContext(next, _) if next == id);
+            if !stays {
+                let id = id.clone();
+                ui::project_git::leave(self, &id);
+            }
+        }
         self.destination = destination;
         self.enter_project_tool();
         self.rename_session = None;
