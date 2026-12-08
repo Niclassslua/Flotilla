@@ -164,6 +164,9 @@ impl Assets {
             icon!("tag"),
             icon!("navigation"),
             icon!("arrow-up-right"),
+            icon!("eye"),
+            icon!("copy-plus"),
+            icon!("copy-slash"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))

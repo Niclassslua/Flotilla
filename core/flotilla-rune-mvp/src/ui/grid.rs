@@ -403,7 +403,7 @@ pub(crate) fn controls(s: &AppState) -> El {
         true,
     )
     .checked(s.grid.dim_enabled)
-    .child(caption("Dim").color(if s.grid.dim_enabled {
+    .child(icon(s, "eye", 13.0).pixels_tint(if s.grid.dim_enabled {
         color(dark::accent::OCEAN)
     } else {
         color(dark::text::SECONDARY)
@@ -423,12 +423,12 @@ pub(crate) fn controls(s: &AppState) -> El {
         false,
         add_all_enabled,
     )
-    .child(icon(s, "plus", 13.0))
+    .child(icon(s, "copy-plus", 13.0))
     .on_press(add_all);
 
     let empty_enabled = !member_ids(s).is_empty();
     let empty_button = bar_chip("grid-empty-button", "Empty grid", false, empty_enabled)
-        .child(icon(s, theme::icon_map::XMARK, 13.0))
+        .child(icon(s, "copy-slash", 13.0))
         .on_press(empty);
 
     row()

@@ -617,6 +617,21 @@ fn content(s: &AppState) -> El {
             .child(attribution_section(s, values, busy))
             .child(section(
                 s,
+                "GitHub Checks",
+                "circle-check",
+                vec![
+                    setting_toggle(
+                        "Settings.ShowCIBeforeSessionCommits",
+                        "Show CI before a session's first commit",
+                        values.git.show_ci_before_session_commits,
+                        busy,
+                        |settings, value| settings.git.show_ci_before_session_commits = value,
+                    ),
+                    note("Off, a session shows CI once it has committed, or when its branch has a pull request. On, a new worktree also shows the CI of the commit it started from, so a red main counts against it."),
+                ],
+            ))
+            .child(section(
+                s,
                 "Worktree Creation",
                 "circle-arrow-down",
                 vec![

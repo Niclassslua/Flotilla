@@ -179,7 +179,6 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
                 changed = true;
                 let mut snapshot =
                     seeded.map_or_else(Snapshot::default, |fixture| fixture.snapshot(now));
-                snapshot.show_before_first_commit = s.service.show_ci_before_session_commits;
                 if !s.fixture && s.ready {
                     snapshot.restore_dismissal(
                         std::path::Path::new(&s.service.tmux.support_dir),
@@ -197,6 +196,10 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
         let Some(entry) = s.checks.entries.get_mut(&session.id) else {
             continue;
         };
+        // Follows the Settings toggle live, not just for entries created after it.
+        let show_early = s.settings.values.git.show_ci_before_session_commits;
+        changed |= entry.snapshot.show_before_first_commit != show_early;
+        entry.snapshot.show_before_first_commit = show_early;
         changed |= entry.collect(now);
         if let Some(check) = entry.new_failure.take() {
             let prefs = &s.settings.values.notifications;
