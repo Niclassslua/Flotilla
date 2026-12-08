@@ -208,6 +208,8 @@ fn feed(
     });
     let clock = s.home.clock();
     let mut group = "";
+    // Only the first session that needs you or is working gets the accent; the rest stay quiet rows.
+    let mut hero_shown = false;
     let mut feed = col()
         .key("project-overview-feed")
         .label("Activity")
@@ -275,7 +277,15 @@ fn feed(
                             },
                         ))),
                 )
-                .child(entry_row(s, project, entry)),
+                .child({
+                    let hero = !hero_shown
+                        && matches!(&entry, Entry::Session(session) if matches!(
+                            session.status,
+                            Some(SessionStatus::WaitingForInput | SessionStatus::Working)
+                        ));
+                    hero_shown |= hero;
+                    entry_row(s, project, entry, hero)
+                }),
         );
     }
     if commits.len() > COMMIT_PREVIEW {
@@ -321,7 +331,7 @@ fn last_output(scrollback: &[u8]) -> Option<String> {
         })
 }
 
-fn entry_row(s: &AppState, project: &CoreProjectRecord, entry: Entry<'_>) -> El {
+fn entry_row(s: &AppState, project: &CoreProjectRecord, entry: Entry<'_>, hero: bool) -> El {
     match entry {
         Entry::Session(session) => {
             let id = session.id.clone();
@@ -333,10 +343,20 @@ fn entry_row(s: &AppState, project: &CoreProjectRecord, entry: Entry<'_>) -> El 
             if let Some(line) = last_output(&session.terminal_scrollback) {
                 body = body.child(caption(line).font(theme::MONO_CAPTION).w_full().truncate());
             }
+            let accent = color(dark::accent::OCEAN);
             button_content(format!("project-feed-session-{id}"), &session.title)
                 .grow(1.0)
                 .min_w(0.0)
                 .padding(spacing::SMALL)
+                .fill(if hero {
+                    accent.alpha(0.08)
+                } else {
+                    rune::Color::TRANSPARENT
+                })
+                .border(
+                    borders::HAIRLINE,
+                    if hero { accent.alpha(0.3) } else { rune::Color::TRANSPARENT },
+                )
                 .child(logo(s, session.agent, 15.0))
                 .child(body)
                 .child(badge(session, false))
@@ -408,6 +428,7 @@ fn context(
     )
     .w_full()
     .justify_between()
+    .fill(rune::Color::TRANSPARENT)
     .child(
         col()
             .gap(4.0)
@@ -563,11 +584,12 @@ fn worktrees(
     });
     trees.dedup_by(|(a, _), (b, _)| a.path == b.path);
     let count = trees.len();
-    let mut section = panel()
+    let mut section = col()
         .key("project-worktrees-section")
         .label("Worktrees")
         .w_full()
-        .child(heading(&format!("Worktrees · {count}"), 15.0));
+        .gap(2.0)
+        .child(caption(format!("WORKTREES · {count}")).font(theme::MONO_CAPTION).pb(4.0));
     if let Some(error) = repo.and_then(|repo| repo.worktrees_error.as_ref()) {
         return section.child(
             caption("Worktrees are unavailable.")
@@ -617,6 +639,7 @@ fn worktrees(
             )
             .grow(1.0)
             .min_w(0.0)
+            .fill(rune::Color::TRANSPARENT)
             .help(&tree.path)
             .child(
                 col()
@@ -633,6 +656,7 @@ fn worktrees(
             line = line.child(
                 button_content(format!("project-worktree-session-{}", tree.path), &label)
                     .help(&label)
+                    .fill(rune::Color::TRANSPARENT)
                     .child(logo(s, session.agent, 16.0))
                     .on_press(move |s: &mut AppState| s.select(id.clone())),
             );
