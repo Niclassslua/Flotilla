@@ -1,0 +1,122 @@
+# Rune Parity — Round 3
+
+## Context
+
+[Round 1](rune-visual-parity.md) and [Round 2](rune-visual-parity-round-2.md) closed the structural and chrome gaps, and the Round 2 follow-ups (December 8, 2026) added Git `Create PR`, Files `Open in App` and Markdown `Preview | Edit`, Rules `+ Add Template`, the `project-knowledge-table` ledger and the launcher paperclip.
+
+This round comes from a feature-by-feature audit of `Flotilla/Features` and `Flotilla/Services` against `core/flotilla-rune-mvp`, plus paired captures taken December 8, 2026. The Mac references are `docs/plans/mac-reference/captures/` (December 4; the only later Mac UI commits, `fbabf39f` and `f44b69d6`, change fixture start-up and window minimums, not visuals) and `build/desktop-parity/` (December 7). Rune was captured fresh from `mixed-statuses` and from a scratch live project for the project tools.
+
+Unlike Round 2, most gaps here are missing behaviour, not styling. Workstreams are ordered by user impact. Keep Linux window controls, native fonts and opaque surfaces native, and preserve existing widget keys so `Scripts/rune-gallery.py` and `Scripts/test-rune-headless.py` keep passing.
+
+---
+
+## Intentional Platform Exclusions
+
+Still out of scope:
+- Liquid Glass, traffic lights, Metal GPU rendering, the system accent colour (the Mac's blue segmented selections).
+- The Dock waiting-count badge.
+- The iPhone Companion (speech client, permission bridge, presence) and the `Permissions` / `iPhone Companion` Settings panes.
+- Session naming through Apple Foundation Models (on-device, macOS 26).
+- App-bundle, PDF and HEIC icon loading.
+- Settings as a separate window (Rune keeps the in-window sheet).
+
+---
+
+## Workstreams
+
+### 1. Quick fixes
+*References:* [Rune session.rs](../core/flotilla-rune-mvp/src/ui/session.rs) · [Mac DetailColumn.swift](../Flotilla/Features/Shell/DetailColumn.swift) · [Mac SessionBar.swift](../Flotilla/Features/Session/SessionBar.swift)
+
+| Area | Mac Reference | Current Rune Gap | Target Change |
+| --- | --- | --- | --- |
+| Crashed recovery copy | "The Codex CLI process exited unexpectedly. Review its configuration or restart the session." (`DetailColumn.swift:410`) | Crashed and not-running both say "No … process is attached. Check Settings or restart the session." (`session.rs:342`) | Split the message by state; use the Mac wording for both, including "Check its executable in Settings, then restart the session." |
+| Recovery sizing | 56 pt badge, 15 pt message, regular-size capsule buttons | Smaller badge, caption-size message, small buttons | Match badge, message and button sizes. |
+| Session bar metadata | Branch name and checkout path as mono text; elapsed `8d 8h 22m` | `session-branch` / `session-worktree` are icon-only; elapsed `8d 9h` | Show branch and path text (truncating middle) and the minutes in elapsed time. |
+| Home date | Locale-formatted ("Monday, 7. December") | Fixed English ("Tuesday, December 8") | Format through the user's locale (`LC_TIME`). |
+| Home buttons | `Import Workspace` beside `Add Project` in the Projects header, filled secondary style | Header shows only `Add Project`; empty-state `Import Workspace` has no fill | Add the header button and the filled secondary style. |
+| Settings footer & path | Version (`Flotilla 0.1.0 (2)`); base directory shown as text with `Choose…` | "Flotilla · Beta"; base directory is an editable text field | Show the package version; show the path as text, keep editing through `Choose…`. |
+
+### 2. Keyboard shortcuts
+*References:* [Mac WorkspaceMenuCommands.swift](../Flotilla/App/WorkspaceMenuCommands.swift) · [Rune main.rs `handle_global_key`](../core/flotilla-rune-mvp/src/main.rs)
+
+Rune has `⌘/Ctrl` N, K, ⇧R, ⇧G, S, W, / and F, plus Alt ←/→ for history. Add the rest of the Mac menu, using `primary()` (Ctrl on Linux):
+
+| Command | Mac shortcut |
+| --- | --- |
+| Home / All Sessions | ⌘1 / ⌘2 |
+| Focus / Grid / Board layout | ⌃⌘1 / ⌃⌘2 (exists) / ⌃⌘3 |
+| Issues / Files / Skills / Rules | ⇧⌘U / ⇧⌘F / ⇧⌘K / ⇧⌘I (Git ⇧⌘G exists) |
+| Previous / Next Session | ⌥⌘[ / ⌥⌘] |
+| Back / Forward | ⌘[ / ⌘] (keep Alt ←/→ too) |
+| Restart Session | ⌘R |
+| Delete Session… | ⌘⌫ |
+
+Check for clashes with terminal input before claiming a Ctrl chord on Linux. Each new binding is a behavioural contract, so give it a unit test like `cmd_k`/`ctrl_shift_k` in `main.rs`.
+
+### 3. Startup tool check
+*References:* [Mac StartupWarningBanner.swift](../Flotilla/Features/Settings/StartupWarningBanner.swift) · [StartupCheckViewModel.swift](../Flotilla/Features/Settings/StartupCheckViewModel.swift) · [Rune shell.rs `banners`](../core/flotilla-rune-mvp/src/ui/shell.rs)
+
+- [ ] Probe `git`, the chosen agents, and optional `tmux` / `gh` at launch with core `locate_executable`, off the UI thread.
+- [ ] Show the Mac's non-blocking "Some command-line tools are unavailable" banner in `banner-stack`, listing what each missing tool costs.
+- [ ] Add the tool status list and `Rescan Tools` to Settings › General.
+
+### 4. Launcher model catalog
+*References:* [Mac ModelCatalogCache.swift](../Flotilla/Services/ModelCatalogCache.swift) · [core agents/fetch.rs](../core/flotilla-core/src/agents/fetch.rs) · [Rune create.rs](../core/flotilla-rune-mvp/src/ui/create.rs)
+
+- [ ] Replace `descriptor.fallback_models` with `fetch_model_profiles` / `fetch_model_families`, run once per agent off-thread and cached for the session, falling back to the static list while loading or on error.
+- [ ] Drive the Effort picker from the selected model's profile, like the Mac.
+- [ ] Add the `OpenCode subscription` setting that the catalog depends on.
+
+### 5. Commit attribution
+*References:* [Mac CommitAttributionService.swift](../Flotilla/Services/CommitAttributionService.swift) · [CommitAttribution.swift](../Flotilla/Features/Projects/CommitAttribution.swift) · core `settings.rs`, `store/`
+
+Rune only reads `flotilla-agent` trailers (`home.rs:803`). Agents launched from Rune leave no attribution.
+
+- [ ] Port the launch side to core: write the session payload and return the environment that runs the attribution hooks, then use it in Rune's launch path and in Project Git's own commits.
+- [ ] Support all three modes: Off, On this computer (spooled events ingested into the store), and Shared (markers in the repo).
+- [ ] Add Settings › Git `Commit attribution` and `Delete Records…`, and the per-project override on the project card.
+- [ ] Show the attributed agent in the Project Git commit `BY` column (workstream 6) and feed Home insights.
+
+### 6. Project Git
+*References:* [Mac ProjectGraphView.swift](../Flotilla/Features/Projects/ProjectGraphView.swift) · [CommitDetailView.swift](../Flotilla/Features/Diff/CommitDetailView.swift) · [DiffPanelView.swift](../Flotilla/Features/Diff/DiffPanelView.swift) · [Rune project_git.rs](../core/flotilla-rune-mvp/src/ui/project_git.rs)
+
+| Area | Mac Reference | Current Rune Gap | Target Change |
+| --- | --- | --- | --- |
+| Commits table | Columns COMMIT / CHANGES / BY / WHEN / ID, day group headers with counts, lane circles | Two-line cards with SHA, message and refs | Rebuild as a column table with day groups. |
+| Branch filter | `All branches` plus per-branch chips, commit search, refresh icon | Filter field only | Add branch chips and the search/refresh row. |
+| Legend footer | Branch tip / Merge / Root legend and "2 commits · 1 lane · 2 branches" | None | Add the footer. |
+| Unseen commits | Highlights commits since the last visit; Settings › Git toggle | None | Track a per-project last-seen SHA, mark newer rows, advance on leaving; add the toggle. |
+| Commit detail | Author avatar, authored date, branch chip, parent, `Explain with Agent`, `Generate Changelog`, "1 file changed" bar, expandable per-file diffs | SHA, title, author, file list with hunk counts, `Copy SHA` | Add the header, both agent actions and expandable diffs. |
+| Changes header | "1 changed file +1", section header with count and `Stage All`, `M`/`A` status badges, stage/discard icons, "Stage files to commit" caption; icon+label Push / Create PR / refresh | Text buttons, no summary line | Add the summary, section header and icon buttons. |
+| Tabs | Changes / Commits fill the width in equal halves | Compact left-aligned tabs | Stretch the tabs. |
+
+### 7. Project Overview and Skills/Rules detail
+*References:* [Mac ProjectOverviewViewModel.swift](../Flotilla/Features/Projects/Workspaces/ProjectOverviewViewModel.swift) · [LedgerDesign.swift](../Flotilla/Features/Projects/Knowledge/LedgerDesign.swift) · [KnowledgeDetailView.swift](../Flotilla/Features/Projects/Knowledge/KnowledgeDetailView.swift)
+
+| Area | Mac Reference | Current Rune Gap | Target Change |
+| --- | --- | --- | --- |
+| Overview masthead | "+1 −0 · 1 file · 1 commit/wk" | "0 sessions/wk 2 commits/wk" | Show working-tree churn and file count. |
+| Overview context | Working-tree diff bar, worktree `1 active` badge, This Week table (Commits, Sessions, Churn with bar) | Plain text lines | Add the bar, badge and table. |
+| Overview feed | Session hero card with diff badge, status and agent | Commit rows only in this capture | Verify the hero card with a live session. |
+| Ledger rows | 22 pt agent icon tile; subtitle is the item description; brand-coloured framework label; `empty` / `20 bytes` sizes; global titles `~/.claude/CLAUDE.md`; orange leading edge on selection | No tile, path as subtitle, orange framework label, `0 B` / `298 B`, bare file names | Match all six. |
+| Detail header | Large agent icon, mono path title, `global` chip, description, size and date meta, open-externally and `Edit` | File name and `Edit` | Rebuild the header. |
+| Files tree icons | Agent logos for `.claude` / `CLAUDE.md`, `M↓` for Markdown | Coloured dots; row `…` buttons always visible | Use file-type icons; show `…` on hover or selection. |
+
+### 8. Smaller gaps
+
+- [ ] **Settings:** `Show CI before a session's first commit` (already honoured in `inspector_checks.rs`, but only editable in the settings file) and `Highlight commits you haven't seen` (workstream 6).
+- [ ] **Screenshot preview:** zoom in/out, 100 % and fit, like `ZoomableImageView`.
+- [ ] **Markdown:** inline emphasis, clickable links and tables in `ui/markdown.rs` (needs rich text spans in Rune).
+- [ ] **Issues layout:** the Mac puts full-width search above a centred filter and shows load errors across the whole pane, not inside the list column.
+- [ ] **Grid toolbar:** the Mac uses icons for dim (eye), add-all and clear; Rune uses a `Dim` text button.
+- [ ] **First-run onboarding:** the Mac welcome sheet (tour, agent picker, tool "engine room"). Large; consider a reduced Linux version once workstream 3 exists.
+- [ ] **Optional Linux additions:** a tray icon with the waiting count (Mac menu-bar extra) and a "relaunch to update" banner when the installed package changes while running.
+
+---
+
+## Verification
+
+- `cargo test -p flotilla-core -p flotilla-rune-mvp`, with new tests for each shortcut, the tool probe, model-catalog fallback and attribution environment.
+- `Scripts/rune-gallery.py --whole-window --compare` for `baseline` and `baseline-light`.
+- `Scripts/test-rune-headless.py --binary …` on `flotilla-linux`.
+- Paired captures against `docs/plans/mac-reference/captures/`. Rune lacks the Mac's `parity-git` fixture and disables the launcher and Review in fixture mode, so project tools, launcher and Review need a live scratch project. Porting `parity-git` to Rune would make these repeatable.
