@@ -444,7 +444,7 @@ fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActi
                         .w_full()
                         .center_y()
                         .gap(spacing::MEDIUM)
-                        .child(project_mark(s, project, 38.0))
+                        .child(project_identity::editable_mark(s, project, 38.0))
                         .child(
                             text(&project.name)
                                 .font(rune::TextStyle {
@@ -455,7 +455,6 @@ fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActi
                                 .grow(1.0)
                                 .truncate(),
                         )
-                        .child(project_identity::edit_button(s, project))
                         .child(icon(s, "chevron-right", 13.0)),
                 )
                 .children(branch.map(|branch| {

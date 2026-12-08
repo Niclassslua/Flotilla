@@ -128,15 +128,28 @@ pub(super) fn symbol(name: &str) -> &str {
         .map_or(name, |(local, _, _)| local)
 }
 
-pub(super) fn edit_button(s: &AppState, project: &CoreProjectRecord) -> El {
+/// The project mark with a small pencil badge on its corner that opens the identity editor.
+pub(super) fn editable_mark(s: &AppState, project: &CoreProjectRecord, size: f32) -> El {
+    el().size(size, size)
+        .child(home::project_mark(s, project, size))
+        .child(
+            edit_button(s, project)
+                .pin(None, None, Some(-5.0), Some(-5.0))
+                .size(18.0, 18.0)
+                .padding(0.0)
+                .center()
+                .radius(9.0)
+                .fill(color(dark::surfaces::ELEVATED))
+                .border(borders::THIN, color(dark::stroke::MEDIUM))
+                .child(icon(s, "pencil", 9.0)),
+        )
+}
+
+fn edit_button(s: &AppState, project: &CoreProjectRecord) -> El {
     let project = project.clone();
-    icon_button(
-        s,
-        &format!("edit-project-{}", project.id),
-        "Edit project identity",
-        "pencil",
-    )
-    .disabled(!s.ready || s.fixture || s.busy)
+    button_content(format!("edit-project-{}", project.id), "Edit project identity")
+        .help("Edit project identity")
+        .disabled(!s.ready || s.fixture || s.busy)
     .on_press_tx(move |s: &mut AppState, tx| {
         s.remember_overlay_focus(tx);
         s.project_identity = Some(Draft {
