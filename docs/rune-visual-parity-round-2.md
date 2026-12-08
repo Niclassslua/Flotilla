@@ -100,5 +100,5 @@ These remain Mac-specific and are **out of scope** for Round 2:
 - [x] **New Session Launcher:** Soften goal border, clean up permanent attachment path box, place `Model`/`Effort` capsules side-by-side, fill primary `Launch` button in orange, and add footer shortcut hints.
 - [x] **Board cards:** Replace full-perimeter status border with neutral border + top status-colored tint, and add status icons in pills + git-branch icon before branch names.
 - [x] **Home & Project Overview:** Add `YOUR WORK STARTS HERE` kicker + tilted folder-plus graphic on Empty Home, replace `Edit project identity` pill buttons with avatar pencil badge, and lighten Project Overview timeline + worktree rows.
-- [ ] **Navigator, Focus & Overlays:** Remove project path subtitle from Navigator headers, raise `+` button contrast, compact the Handoff popover, and tint Command Palette navigation icons + selection row.
+- [x] **Navigator, Focus & Overlays:** Remove project path subtitle from Navigator headers, raise `+` button contrast, compact the Handoff popover, and tint Command Palette navigation icons + selection row.
 - [ ] **Round 2 verification:** Re-run `cargo test`, `Scripts/rune-gallery.py --whole-window --compare` (Dark + Light + `wave1`/`wave2` captures), `Scripts/test-rune-headless.py` on Linux, and visually inspect the updated paired screenshots.

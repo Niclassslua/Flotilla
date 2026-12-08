@@ -405,9 +405,19 @@ pub(super) fn view(s: &AppState) -> El {
                 );
             }
             let restart_pill_id = id.clone();
-            let restart_pill = pill("restart-exited", "Restart Session", "rotate-ccw")
+            // Primary recovery action: solid accent, dimmed but legible when unavailable.
+            let restart_pill = button_content("restart-exited", "Restart Session")
+                .center_y()
+                .gap(6.0)
+                .px(spacing::MEDIUM)
+                .py(7.0)
+                .radius(18.0)
+                .fill(color(dark::accent::OCEAN))
+                .hover_fill(color(dark::accent::OCEAN).alpha(0.85))
+                .child(icon(s, "rotate-ccw", 13.0).pixels_tint(rune::Color::WHITE))
+                .child(caption("Restart Session").color(rune::Color::WHITE))
                 .disabled(!can_restart)
-                .opacity(if can_restart { 1.0 } else { 0.45 })
+                .opacity(if can_restart { 1.0 } else { 0.6 })
                 .on_press(move |s: &mut AppState| {
                     s.request(Request::Restart {
                         id: restart_pill_id.clone(),

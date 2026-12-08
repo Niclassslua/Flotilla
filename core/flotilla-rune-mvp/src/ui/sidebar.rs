@@ -109,17 +109,14 @@ pub(super) fn view(s: &AppState) -> El {
                 .fill(color(if can_create {
                     dark::text::PRIMARY
                 } else {
-                    dark::surfaces::ELEVATED
+                    dark::stroke::MEDIUM
                 }))
-                .border(
-                    borders::HAIRLINE,
-                    color(dark::stroke::SUBTLE),
-                )
+                .border(borders::THIN, color(dark::stroke::MEDIUM))
                 .help("New Session")
                 .child(icon(s, "plus", 17.0).pixels_tint(color(if can_create {
                     dark::surfaces::CANVAS
                 } else {
-                    dark::text::MUTED
+                    dark::text::PRIMARY
                 })))
                 .on_press_tx(AppState::open_create)
         });
@@ -227,6 +224,7 @@ fn project_row(
                 .key(format!("project-{}", project.id))
                 .role("button")
                 .label(&project.name)
+                .help(&path_label)
                 .checked(selected)
                 .focusable(true)
                 .focus_border(color(dark::accent::OCEAN))
@@ -239,20 +237,14 @@ fn project_row(
                 .hover_fill(color(dark::surfaces::ELEVATED))
                 .child(home::project_mark(s, project, 26.0))
                 .child(
-                    col()
+                    text(&project.name)
+                        .font(rune::TextStyle {
+                            weight: 600.0,
+                            ..theme::LABEL
+                        })
                         .min_w(0.0)
                         .grow(1.0)
-                        .gap(2.0)
-                        .child(
-                            text(&project.name)
-                                .font(rune::TextStyle {
-                                    weight: 600.0,
-                                    ..theme::LABEL
-                                })
-                                .w_full()
-                                .truncate(),
-                        )
-                        .child(caption(path_label).w_full().truncate_middle()),
+                        .truncate(),
                 )
                 .child(caption(count.to_string()))
                 .on_press_tx(move |s: &mut AppState, tx| {
