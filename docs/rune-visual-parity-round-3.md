@@ -24,7 +24,7 @@ Still out of scope:
 
 ## Resume here
 
-*Status on December 8, 2026:* workstreams 1–7 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`, `7d6a9833`, `b500bcf0`); workstream 8 is done apart from first-run onboarding and the optional Linux additions, which are left open for a decision.
+*Status on December 8, 2026:* workstreams 1–7 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`, `7d6a9833`, `b500bcf0`); workstream 8 is done, including first-run onboarding; only the optional Linux additions are left open.
 
 How this round works:
 - One workstream at a time, one local commit on `main` each, no attribution lines. Ask before starting the next workstream.
@@ -155,7 +155,13 @@ Simplifications: attribution comes from the `flotilla-agent` trailer and Flotill
 - [x] **Markdown:** inline emphasis, clickable links and tables in `ui/markdown.rs` (needs rich text spans in Rune). *Done:* Rune's `rich` text now carries italic, inline code, links (http(s) open in the browser) and tables. **Bold is not visible yet:** Rune applies span size and italic but not span weight on the variable Inter face, so bold spans render regular until Rune fixes that. Strikethrough renders plain (Rune spans have no strike).
 - [x] **Issues layout:** the Mac puts full-width search above a centred filter and shows load errors across the whole pane, not inside the list column. *Done:* as the Mac's `HSplitView`, the detail pane exists only for a selected issue, so search, the centred filter and a load error span the whole pane.
 - [x] **Grid toolbar:** the Mac uses icons for dim (eye), add-all and clear; Rune uses a `Dim` text button. *Done:* Lucide `eye`, `copy-plus` and `copy-slash` (added to `assets/lucide`).
-- [ ] **First-run onboarding:** the Mac welcome sheet (tour, agent picker, tool "engine room"). Large; consider a reduced Linux version once workstream 3 exists.
+- [x] **First-run onboarding:** the full Mac welcome sheet, ported view for view with the Mac's sizes and colours (`ui/onboarding.rs`, `ui/onboarding/tour.rs`, rules in core `onboarding.rs`). All four pages: the auto-playing tour with all five chapters (the iPhone scene included), the agent picker, Under the Hood and the setup list.
+  - Intended differences: the miniature window has Linux controls on the right, the iPhone row's **Pair…** is disabled ("iPhone Companion isn't available on Linux yet"), and install commands follow `/etc/os-release` (apt, dnf, pacman, zypper, else the install page).
+  - Approximations: SF Symbols are Lucide glyphs, the blurred glow is a radial ramp (Rune caps blur), an unselected agent logo is greyed by a tinted copy (Rune has no saturation filter), and Reduce Motion still waits the 1.6 s launch delay.
+  - Shows when `onboardingVersion < 1`, never for a profile with projects or sessions, and never under the headless suite unless `FLOTILLA_RUNE_SHOW_ONBOARDING=1`. Skip or Esc sets the version. Launch also saves the agent choice and the notification setting, imports the project picked in the native folder dialog (xdg portal; a typed path when no dialog can open), and opens the launcher in it. Reopen from the palette or Settings ▸ General ▸ Welcome.
+  - The agent choice now filters the launcher's agents, Settings' default-agent options and the missing-tools banner, as on the Mac. Enabling Rune's `native-file-dialog` feature also makes Settings' worktree **Choose…** work (it errored before).
+  - `FLOTILLA_RUNE_ONBOARDING_STATE=p0c2t2` (page, chapter, tick, `l` for launching) pins a frame for captures.
+  - Checked: core and Rune unit tests (version gate, enabled agents, install commands, tour state per tick, subtitle wording, keep-one-agent), both gallery baselines (no difference), the Linux headless suite with a new onboarding flow (Skip remembered across launches, then pick an agent, choose a repo via the scripted folder dialog, Launch → launcher open, settings and project saved), and Rune captures of every page in dark and light. Not done: the pixel compare against Mac captures, which needs a Mac capture test run through the Flotilla test host.
 - [ ] **Optional Linux additions:** a tray icon with the waiting count (Mac menu-bar extra) and a "relaunch to update" banner when the installed package changes while running.
 
 *Checked December 8, 2026:* tests, both gallery suites (no difference), the Linux headless suite, and live captures of the Issues error state, the grid toolbar and a Markdown file with emphasis, code, a link and a table.

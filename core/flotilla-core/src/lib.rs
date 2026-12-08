@@ -6,6 +6,7 @@ pub mod core;
 pub mod domain;
 pub mod git;
 pub mod hooks;
+pub mod onboarding;
 pub mod present;
 pub mod project;
 pub mod runtime;

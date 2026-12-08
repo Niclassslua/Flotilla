@@ -33,6 +33,15 @@ pub enum AgentKind {
 }
 
 impl AgentKind {
+    /// `AgentKind.allCases`, in catalogue order.
+    pub const ALL: [AgentKind; 5] = [
+        AgentKind::ClaudeCode,
+        AgentKind::CodexCli,
+        AgentKind::OpenCode,
+        AgentKind::Antigravity,
+        AgentKind::CursorAgent,
+    ];
+
     /// `SessionKit.AgentKind.displayName`.
     pub fn display_name(self) -> &'static str {
         match self {
