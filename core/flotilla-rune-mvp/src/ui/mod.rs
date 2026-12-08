@@ -152,6 +152,18 @@ impl Assets {
             icon!("history"),
             icon!("import"),
             icon!("square-arrow-out-up-right"),
+            icon!("rotate-cw"),
+            icon!("copy"),
+            icon!("sparkles"),
+            icon!("circle-plus"),
+            icon!("circle-minus"),
+            icon!("git-pull-request"),
+            icon!("circle-arrow-up"),
+            icon!("notebook-text"),
+            icon!("cloud"),
+            icon!("tag"),
+            icon!("navigation"),
+            icon!("arrow-up-right"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))
@@ -492,6 +504,24 @@ fn confirmation(s: &AppState) -> El {
                         .on_press_tx(move |s: &mut AppState, tx| {
                             s.dismiss_overlay(tx);
                             inspector::discard(s, &target, &path, untracked);
+                        })))
+        }
+        Confirmation::ProjectDiscard { project_id, path, untracked } => {
+            let (project_id, path, untracked) = (project_id.clone(), path.clone(), *untracked);
+            panel.key("discard-change-confirmation")
+                .child(text(format!("Discard changes to {path}?")).wrap())
+                .child(caption(if untracked {
+                    "This file will be deleted. This cannot be undone."
+                } else {
+                    "Local changes to this file will be lost. This cannot be undone."
+                }).wrap())
+                .child(row().justify_end().gap(spacing::SMALL)
+                    .child(cancel("cancel-discard-change"))
+                    .child(button("confirm-discard-change", "Discard")
+                        .fill(color(dark::status::CRASHED).alpha(0.25))
+                        .on_press_tx(move |s: &mut AppState, tx| {
+                            s.dismiss_overlay(tx);
+                            project_git::discard(s, &project_id, &path, untracked);
                         })))
         }
         Confirmation::RestartFresh(id) => {

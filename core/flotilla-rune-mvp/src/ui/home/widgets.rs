@@ -1924,7 +1924,7 @@ pub(super) struct Shot {
     image: rune::Image,
 }
 
-fn compact_age(seconds: i64) -> String {
+pub(crate) fn compact_age(seconds: i64) -> String {
     match (now_unix_ms() / 1000 - seconds).max(0) {
         elapsed if elapsed < 60 => "now".into(),
         elapsed if elapsed < 3600 => format!("{}m", elapsed / 60),

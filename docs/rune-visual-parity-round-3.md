@@ -24,7 +24,7 @@ Still out of scope:
 
 ## Resume here
 
-*Status on December 8, 2026:* workstreams 1–5 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`). **Next is 6, Project Git**, then 7 and 8.
+*Status on December 8, 2026:* workstreams 1–6 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`, and the Project Git commit). **Next is 7, Project Overview and Skills/Rules detail**, then 8.
 
 How this round works:
 - One workstream at a time, one local commit on `main` each, no attribution lines. Ask before starting the next workstream.
@@ -121,6 +121,15 @@ Rune only reads `flotilla-agent` trailers (`home.rs:803`). Agents launched from 
 | Changes header | "1 changed file +1", section header with count and `Stage All`, `M`/`A` status badges, stage/discard icons, "Stage files to commit" caption; icon+label Push / Create PR / refresh | Text buttons, no summary line | Add the summary, section header and icon buttons. |
 | Tabs | Changes / Commits fill the width in equal halves | Compact left-aligned tabs | Stretch the tabs. |
 
+*Done December 8, 2026:* all seven rows, rebuilt in `ui/project_git.rs` from the Mac's `ProjectGraphView`, `ProjectGraphRendering`, `CommitDetailView` and `DiffPanelView`.
+- **Commits:** a COMMIT / CHANGES / BY / WHEN / ID table with sticky day headers and counts, 34 pt rows, the Mac's lane palette and dot shapes (tip ring, hollow merge, root ring), and dimming of the other lanes while one is selected. Rows show the NEW, unpushed and ref chips, the author mark plus the agent logo, and a web link when the remote is GitHub-style. ↑/↓ moves the selection. The branch chips filter to commits reachable from that branch tip. Search covers subject, author, email, SHA prefix and body. The empty states and the legend footer match the Mac.
+- **Unseen:** the last-seen tip is stored per scope in `git-last-seen.json` in the support directory and read once per visit. It advances when you leave Commits (another page, the Changes tab, another scope) or click the `N new` chip. The first visit marks nothing. "Highlight commits you haven't seen" is now first in Settings › Git › Commit History.
+- **Detail:** subject, body, SHA chip with copy, Open on the Web and "not pushed". Then author mark, authored date, attribution line, the session prompt, ref chips and parent buttons that jump. `Explain with Agent` and `Draft Notes with Agent…` open the launcher with the Mac's prompts. `Copy Markdown Snippet` copies the Mac's release note. Below that: the file count, stat chips, the proportion bar, and expandable per-file hunks.
+- **Changes:** summary, total stat, Push / Create PR / refresh icon buttons; collapsible Staged / Changes / Untracked sections with `Stage All` / `Unstage All`; kind badges; stage, unstage and discard icons (discard asks first); the "Stage files to commit" hint; Enter commits.
+- **Tabs:** Changes and Commits split the width equally.
+
+Simplifications: attribution comes from the `flotilla-agent` trailer and Flotilla's records, without the Mac's author-identity and session-branch guesses. Long bodies show in full (no Show more). Changes doesn't poll every 1.5 s, and discard is offered only on unstaged and untracked rows. Dates read "8 Dec 2026 at 10:49" in local time, not locale-formatted. Checked with the core and Rune tests (new: branch filter, unseen marker, web URLs, dates), both gallery baselines and the Linux headless suite. Also checked live against a scratch repository with a merged branch and staged, unstaged and untracked files: branch filter, file expansion, unseen chip and "Seen before" divider after leaving and committing, and Explain opening the launcher.
+
 ### 7. Project Overview and Skills/Rules detail
 *References:* [Mac ProjectOverviewViewModel.swift](../Flotilla/Features/Projects/Workspaces/ProjectOverviewViewModel.swift) · [LedgerDesign.swift](../Flotilla/Features/Projects/Knowledge/LedgerDesign.swift) · [KnowledgeDetailView.swift](../Flotilla/Features/Projects/Knowledge/KnowledgeDetailView.swift)
 
@@ -135,7 +144,7 @@ Rune only reads `flotilla-agent` trailers (`home.rs:803`). Agents launched from 
 
 ### 8. Smaller gaps
 
-- [ ] **Settings:** `Show CI before a session's first commit` (already honoured in `inspector_checks.rs`, but only editable in the settings file) and `Highlight commits you haven't seen` (workstream 6).
+- [ ] **Settings:** `Show CI before a session's first commit` (already honoured in `inspector_checks.rs`, but only editable in the settings file) (`Highlight commits you haven't seen` was added with workstream 6).
 - [ ] **Screenshot preview:** zoom in/out, 100 % and fit, like `ZoomableImageView`.
 - [ ] **Markdown:** inline emphasis, clickable links and tables in `ui/markdown.rs` (needs rich text spans in Rune).
 - [ ] **Issues layout:** the Mac puts full-width search above a centred filter and shows load errors across the whole pane, not inside the list column.

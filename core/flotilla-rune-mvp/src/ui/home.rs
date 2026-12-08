@@ -287,6 +287,11 @@ impl Clock {
         seconds.saturating_add(self.offset).div_euclid(DAY)
     }
 
+    /// Seconds since 1970 shifted into local time.
+    pub(super) fn shift(&self, seconds: i64) -> i64 {
+        seconds.saturating_add(self.offset)
+    }
+
     pub(super) fn today(&self) -> i64 {
         self.day(self.now)
     }

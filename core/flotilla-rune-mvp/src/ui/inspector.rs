@@ -821,7 +821,7 @@ fn file_row(
     line
 }
 
-fn stats<'a>(hunks: impl Iterator<Item = &'a FileDiffHunk>) -> GitDiffStat {
+pub(super) fn stats<'a>(hunks: impl Iterator<Item = &'a FileDiffHunk>) -> GitDiffStat {
     let mut stat = GitDiffStat::default();
     for line in hunks.flat_map(|hunk| &hunk.lines) {
         stat.additions += i64::from(line.starts_with('+'));
