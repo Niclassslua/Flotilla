@@ -723,6 +723,7 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
     };
     let save_root = root.to_owned();
     let discard_root = root.to_owned();
+    let external_root = root.to_owned();
     let editor = &files.editor;
     let mut header = row()
         .w_full()
@@ -758,6 +759,20 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
             }),
         );
     }
+    let external = Path::new(root).join(path);
+    header = header.child(
+        button_content("project-files-open-external", "Open in App")
+            .help("Open in the default application")
+            .child(icon(s, "square-arrow-out-up-right", 11.0))
+            .child(caption("Open in App"))
+            .on_press_tx(move |s: &mut AppState, tx| {
+                if let Err(error) = tx.open_url(&file_url(&external)) {
+                    if let Some(files) = s.project_files.get_mut(&external_root) {
+                        files.editor.status = Some(format!("Could not open the file: {error}"));
+                    }
+                }
+            }),
+    );
     header = header.child(
         button("project-files-save", "Save")
             .disabled(!editor.dirty())
@@ -771,4 +786,28 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
         return panel;
     }
     panel.child(super::monaco::view(s, editor, "File contents"))
+}
+
+/// `file://` URL with every byte outside the unreserved set and `/` percent-encoded.
+fn file_url(path: &Path) -> String {
+    let mut url = String::from("file://");
+    for byte in path.to_string_lossy().bytes() {
+        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
+            url.push(byte as char);
+        } else {
+            url.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    url
+}
+
+#[cfg(test)]
+mod file_url_tests {
+    #[test]
+    fn encodes_spaces_and_reserved_bytes() {
+        assert_eq!(
+            super::file_url(std::path::Path::new("/tmp/My Project/#notes?.md")),
+            "file:///tmp/My%20Project/%23notes%3F.md"
+        );
+    }
 }
