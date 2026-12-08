@@ -2,6 +2,7 @@ use super::*;
 use flotilla_core::{
     agents::all_agent_descriptors,
     settings::{
+        CoreCommitAttributionMode,
         CoreAppSettings, CoreAppearanceMode, CoreNotificationDelivery, CoreWorktreeOnSessionDelete,
     },
 };
@@ -39,6 +40,9 @@ pub(crate) struct SettingsState {
     executable: TextEdit,
     arguments: TextEdit,
     pub error: Option<String>,
+    /// Delete Records is showing its confirmation, or the outcome of the last delete.
+    confirm_attribution_delete: bool,
+    attribution_note: Option<String>,
 }
 
 impl SettingsState {
@@ -53,6 +57,8 @@ impl SettingsState {
             executable: TextEdit::new(""),
             arguments: TextEdit::new(""),
             error: None,
+            confirm_attribution_delete: false,
+            attribution_note: None,
         };
         state.select_agent(AgentKind::ClaudeCode);
         state
@@ -608,6 +614,7 @@ fn content(s: &AppState) -> El {
                     note("Applies when the delete confirmation chooses Remove worktree."),
                 ],
             ))
+            .child(attribution_section(s, values, busy))
             .child(section(
                 s,
                 "Worktree Creation",
@@ -813,6 +820,112 @@ fn content(s: &AppState) -> El {
             }))
         }
     }
+}
+
+const THIS_COMPUTER: &str = if cfg!(target_os = "macos") { "On this Mac" } else { "On this computer" };
+
+fn attribution_name(mode: &CoreCommitAttributionMode) -> &'static str {
+    match mode {
+        CoreCommitAttributionMode::Off => "Off",
+        CoreCommitAttributionMode::Local => THIS_COMPUTER,
+        CoreCommitAttributionMode::Shared => "Shared in the repository",
+    }
+}
+
+/// Mac Settings › Git › Commit History, plus the per-project choice the Mac keeps in each
+/// project card's menu (Rune has no native context menus on Linux).
+fn attribution_section(s: &AppState, values: &CoreAppSettings, busy: bool) -> El {
+    use CoreCommitAttributionMode::{Local, Off, Shared};
+    let default = &values.git.default_commit_attribution;
+    let mut modes = segmented().key("Settings.CommitAttribution").label("Commit attribution");
+    for (id, mode) in [("off", Off), ("local", Local), ("shared", Shared)] {
+        modes = modes.child(
+            segment(format!("settings-attribution-{id}"), attribution_name(&mode), *default == mode)
+                .disabled(busy)
+                .on_press(move |s: &mut AppState| save(s, |settings| settings.git.default_commit_attribution = mode.clone())),
+        );
+    }
+    let explanation = match default {
+        Off => "Commits made in agent sessions aren't recorded. History still shows attribution recorded earlier.",
+        Local => "Flotilla records the session, agent, model and prompt behind each commit in its database on this computer. Nothing is written into your repositories. Flotilla follows rewrites reported by Git and reconnects unique matching patches when possible.",
+        Shared => "Agent commits using the attribution hook add an empty marker file under .flotilla/sessions, plus the session's prompt once, so attribution travels with the repository to every clone. The prompt stays in the repository's history.",
+    };
+    let mut rows = vec![
+        form_row("Commit attribution", modes),
+        note(&format!("{explanation} Each project can choose differently below.")),
+    ];
+    for project in &s.projects {
+        let chosen = values.git.project_commit_attribution.get(&project.id);
+        let mut choice = segmented().key(format!("settings-attribution-project-{}", project.id)).label(&project.name);
+        for (id, mode) in [("default", None), ("off", Some(Off)), ("local", Some(Local)), ("shared", Some(Shared))] {
+            let label = match &mode {
+                None => "Default",
+                Some(Off) => "Off",
+                Some(Local) => "Local",
+                Some(Shared) => "Shared",
+            };
+            let project_id = project.id.clone();
+            choice = choice.child(
+                segment(format!("settings-attribution-project-{}-{id}", project.id), label, chosen == mode.as_ref())
+                    .disabled(busy)
+                    .on_press(move |s: &mut AppState| {
+                        let (project_id, mode) = (project_id.clone(), mode.clone());
+                        save(s, move |settings| match mode {
+                            Some(mode) => {
+                                settings.git.project_commit_attribution.insert(project_id, mode);
+                            }
+                            None => {
+                                settings.git.project_commit_attribution.remove(&project_id);
+                            }
+                        })
+                    }),
+            );
+        }
+        rows.push(form_row(&project.name, choice));
+    }
+    let state = &s.settings;
+    rows.push(if state.confirm_attribution_delete {
+        col()
+            .w_full()
+            .gap(spacing::SMALL)
+            .px(spacing::MEDIUM)
+            .py(spacing::SMALL)
+            .child(text(&format!("Delete commit attribution recorded {}?", THIS_COMPUTER.to_lowercase())).font(rune::TextStyle::new(13.0, 600.0).family(theme::BODY.family)))
+            .child(caption("History will no longer show which session, agent, model and prompt made the commits recorded here. Markers already committed to repositories are not affected.").wrap())
+            .child(
+                row()
+                    .gap(spacing::SMALL)
+                    .child(button("settings-attribution-delete-cancel", "Cancel").on_press(|s: &mut AppState| s.settings.confirm_attribution_delete = false))
+                    .child(
+                        button("settings-attribution-delete-confirm", "Delete Records")
+                            .color(color(dark::status::CRASHED))
+                            .on_press(|s: &mut AppState| {
+                                s.settings.confirm_attribution_delete = false;
+                                s.settings.attribution_note = Some(match s.delete_attribution_records() {
+                                    Ok(()) => "Deleted the records kept on this computer.".into(),
+                                    Err(error) => format!("Could not delete the records: {error}"),
+                                });
+                            }),
+                    ),
+            )
+    } else {
+        row()
+            .w_full()
+            .center_y()
+            .gap(spacing::MEDIUM)
+            .px(spacing::MEDIUM)
+            .py(spacing::SMALL)
+            .child(
+                button("settings-attribution-delete", &format!("Delete Records {}…", if cfg!(target_os = "macos") { "on This Mac" } else { "on This Computer" }))
+                    .disabled(s.fixture)
+                    .on_press(|s: &mut AppState| {
+                        s.settings.attribution_note = None;
+                        s.settings.confirm_attribution_delete = true;
+                    }),
+            )
+            .children(state.attribution_note.as_deref().map(caption))
+    });
+    section(s, "Commit History", "history", rows)
 }
 
 thread_local! {

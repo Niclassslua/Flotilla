@@ -685,6 +685,30 @@ impl AppState {
         }
     }
 
+    /// The environment for a commit Flotilla makes on behalf of `session_id`, so it is
+    /// attributed like the agent's own (Mac `commitEnvironment(for:)`). Empty when there is
+    /// no such session or attribution can't be prepared.
+    pub(crate) fn commit_environment(&self, session_id: Option<&str>) -> HashMap<String, String> {
+        let Some(session) = session_id.and_then(|id| self.sessions.iter().find(|s| s.id == id)) else {
+            return HashMap::new();
+        };
+        flotilla_core::git::attribution::environment(
+            std::path::Path::new(&self.service.tmux.support_dir),
+            &self.settings.values,
+            session,
+            &std::env::vars().collect(),
+        )
+        .unwrap_or_default()
+    }
+
+    /// Mac `deleteLocalRecords`: the store's records and every spooled event not yet ingested.
+    pub(crate) fn delete_attribution_records(&self) -> Result<(), String> {
+        let support = std::path::Path::new(&self.service.tmux.support_dir);
+        let store = flotilla_core::store::CoreSessionStore::open_path(&support.join("sessions.sqlite"))
+            .map_err(|error| error.to_string())?;
+        flotilla_core::git::attribution::delete_local_records(&store, support).map_err(|error| error.to_string())
+    }
+
     fn select(&mut self, id: String) {
         self.navigate(Destination::Session(id));
     }

@@ -86,10 +86,12 @@ Check for clashes with terminal input before claiming a Ctrl chord on Linux. Eac
 
 Rune only reads `flotilla-agent` trailers (`home.rs:803`). Agents launched from Rune leave no attribution.
 
-- [ ] Port the launch side to core: write the session payload and return the environment that runs the attribution hooks, then use it in Rune's launch path and in Project Git's own commits.
-- [ ] Support all three modes: Off, On this computer (spooled events ingested into the store), and Shared (markers in the repo).
-- [ ] Add Settings › Git `Commit attribution` and `Delete Records…`, and the per-project override on the project card.
-- [ ] Show the attributed agent in the Project Git commit `BY` column (workstream 6) and feed Home insights.
+- [x] Port the hooks, payload, ingest and lookup to core (`flotilla-core/src/git/attribution.rs`). The files on disk match the Mac format, and the hook scripts are copied word for word. Core's agent launch now sets the hooks environment, and changing settings rewrites running sessions' payloads. Rune's own commit buttons (session Changes, Project Git) attribute to the session.
+- [x] All three modes, with end-to-end core tests against real git: Local records commits and follows an amend, Shared commits the marker and prompt, Off records nothing. The headless suite checks that a commit made by an agent Rune launched gets recorded.
+- [x] Settings › Git › Commit History: mode, the Mac's explanations, `Delete Records…` with confirmation. The per-project override is a row per project in the same section, because Rune's native context menus don't exist on Linux.
+- [x] Home charts count attributed commits by agent. The Project Git `BY` column comes with workstream 6.
+
+*Done December 8, 2026.* **Mac effect:** since core took over launching, the Mac app no longer gave agents the attribution environment; only its own commit buttons recorded attribution. Core's launch now sets it, and the Mac gives core the same support folder its attribution service reads (`TmuxSessionWrapping.defaultSupportDirectory()`). So agents launched from the Mac record attribution again with no Swift change. That has not been checked in the Mac app yet. Ingestion happens on lookup instead of on a 2 s timer.
 
 ### 6. Project Git
 *References:* [Mac ProjectGraphView.swift](../Flotilla/Features/Projects/ProjectGraphView.swift) · [CommitDetailView.swift](../Flotilla/Features/Diff/CommitDetailView.swift) · [DiffPanelView.swift](../Flotilla/Features/Diff/DiffPanelView.swift) · [Rune project_git.rs](../core/flotilla-rune-mvp/src/ui/project_git.rs)

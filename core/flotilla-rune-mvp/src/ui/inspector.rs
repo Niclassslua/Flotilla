@@ -375,6 +375,8 @@ fn mutate(s: &mut AppState, source: &Target, action: Action) {
         return;
     }
     let commit = matches!(action, Action::Commit(_));
+    let commit_env = if commit { s.commit_environment(Some(&source.id)) } else { HashMap::new() };
+    let changes = &mut s.changes;
     let path = source.path.clone();
     let (tx, rx) = mpsc::channel();
     changes.read = None;
@@ -387,7 +389,7 @@ fn mutate(s: &mut AppState, source: &Target, action: Action) {
             Action::Stage(file) => git.stage(vec![file], path),
             Action::Unstage(file) => git.unstage(vec![file], path),
             Action::Discard { path: file, untracked } => git.discard_file(file, path, untracked),
-            Action::Commit(message) => git.commit(message, path, HashMap::new()),
+            Action::Commit(message) => git.commit(message, path, commit_env),
         };
         let _ = tx.send(result.map_err(|error| error.to_string()));
     });
