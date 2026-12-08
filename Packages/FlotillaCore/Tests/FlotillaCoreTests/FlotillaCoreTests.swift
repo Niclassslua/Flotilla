@@ -1,4 +1,4 @@
-import FlotillaCore
+@testable import FlotillaCore
 import SessionKit
 import XCTest
 
@@ -11,7 +11,7 @@ final class FlotillaCoreTests: XCTestCase {
         for from in froms {
             for to in SessionKit.SessionStatus.allCases {
                 XCTAssertEqual(
-                    SessionStatusMachine.core.canTransition(from: from, to: to),
+                    FlotillaCore.canTransition(from: from?.ffi, to: to.ffi),
                     machine.canTransition(from: from, to: to),
                     "\(from?.rawValue ?? "none") → \(to.rawValue)"
                 )
@@ -65,7 +65,20 @@ final class FlotillaCoreTests: XCTestCase {
     /// complete and in command order.
     @MainActor
     func testEventsReachMainActorInOrder() async {
-        let events = CoreEventStream()
+        final class TestEventStream: EventSink {
+            let stream: AsyncStream<CoreEvent>
+            private let continuation: AsyncStream<CoreEvent>.Continuation
+
+            init() {
+                (stream, continuation) = AsyncStream.makeStream(bufferingPolicy: .unbounded)
+            }
+
+            func onEvent(event: CoreEvent) {
+                continuation.yield(event)
+            }
+        }
+
+        let events = TestEventStream()
         let core = Core(sink: events)
         let count = 2_000
         let targets: [FlotillaCore.SessionStatus] = [.working, .readyForReview]
@@ -76,13 +89,18 @@ final class FlotillaCoreTests: XCTestCase {
         XCTAssertFalse(core.send(command: .transition(sessionId: "s", to: .working)), "core accepts commands after shutdown")
 
         var received: [Event] = []
-        for await event in events.stream {
+        for await envelope in events.stream {
             MainActor.assertIsolated()
-            received.append(event)
+            received.append(envelope.event)
             if received.count == count { break }
         }
         let expected: [Event] = (0..<count).map { index in
-            .statusChanged(sessionId: "s", from: index == 0 ? nil : targets[(index + 1) % 2], to: targets[index % 2])
+            .statusChanged(
+                sessionId: "s",
+                from: index == 0 ? nil : targets[(index + 1) % 2],
+                to: targets[index % 2],
+                waitingReason: nil
+            )
         }
         XCTAssertEqual(received, expected)
     }
