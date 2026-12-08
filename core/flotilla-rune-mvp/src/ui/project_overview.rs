@@ -1,5 +1,5 @@
 use super::{
-    home::{day_name, heading, panel, project_mark, Clock, Repository},
+    home::{day_name, heading, panel, Clock, Repository},
     *,
 };
 use flotilla_core::{
@@ -153,7 +153,7 @@ fn masthead(
                 .w_full()
                 .center_y()
                 .gap(spacing::MEDIUM)
-                .child(project_mark(s, project, 42.0))
+                .child(super::project_identity::editable_mark(s, project, 42.0))
                 .child(
                     col()
                         .grow(1.0)
@@ -165,8 +165,7 @@ fn masthead(
                                 .w_full()
                                 .truncate(),
                         ),
-                )
-                .child(super::project_identity::edit_button(s, project)),
+                ),
         )
         .child(instruments)
 }
