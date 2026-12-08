@@ -164,8 +164,11 @@ def run_scene_tree(
     try:
         result = run(command, env=env, timeout=at + 35)
     except subprocess.CalledProcessError as error:
-        log.write_text((error.stdout or "") + (error.stderr or ""))
-        raise AssertionError(f"{name}: Rune exited {error.returncode}; see {log}") from error
+        output = (error.stdout or "") + (error.stderr or "")
+        log.write_text(output)
+        detail = output.strip().splitlines()
+        tail = "\n".join(detail[-10:]) if detail else "(no output)"
+        raise AssertionError(f"{name}: Rune exited {error.returncode}; see {log}\n{tail}") from error
     except subprocess.TimeoutExpired as error:
         log.write_text(str(error))
         raise AssertionError(f"{name}: Rune timed out; see {log}") from error

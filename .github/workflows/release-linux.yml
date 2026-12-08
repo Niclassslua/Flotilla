@@ -1,0 +1,56 @@
+name: Release Linux
+
+# Builds flotilla-rune (.deb, .rpm, .tar.gz) for amd64 and arm64 on Ubuntu 24.04
+# and attaches the packages to the GitHub Release that triggered the run.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  linux:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux packaging dependencies
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libxkbcommon-dev libfontconfig1-dev libfreetype6-dev rpm
+
+      - name: Cache Electron and Monaco runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/flotilla-rune/monaco
+          key: monaco-${{ matrix.arch }}-${{ hashFiles('Scripts/prepare-rune-monaco.sh') }}
+
+      - name: Build .deb, .rpm, and .tar.gz packages
+        run: Scripts/package-rune-linux.sh build/linux
+
+      - name: Upload packages to release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" build/linux/* --clobber
+
+      - name: Upload Linux release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: flotilla-linux-${{ matrix.arch }}
+          path: build/linux/*
+          retention-days: 90

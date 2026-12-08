@@ -138,13 +138,17 @@ jobs:
           retention-days: 7
 
   core-linux:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v4
       - name: Install Linux dependencies
-        run: sudo apt-get update && sudo apt-get install -y tmux libxkbcommon-dev libfontconfig1-dev libfreetype6-dev
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          tmux libxkbcommon-dev libfontconfig1-dev libfreetype6-dev
+          libvulkan1 mesa-vulkan-drivers libglib2.0-bin
+          libx11-6 libxkbcommon-x11-0 libwayland-client0
       - name: Test Rust core
         working-directory: core
         run: cargo test --locked -p flotilla-core
@@ -157,3 +161,40 @@ jobs:
       - name: Run Rune headless suite
         working-directory: core
         run: python3 ../Scripts/test-rune-headless.py --binary target/debug/flotilla-rune-mvp
+
+  linux-packages:
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Install Linux packaging dependencies
+        run: >
+          sudo apt-get update && sudo apt-get install -y
+          libxkbcommon-dev libfontconfig1-dev libfreetype6-dev rpm
+      - name: Cache Electron and Monaco runtime
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/flotilla-rune/monaco
+          key: monaco-${{ matrix.arch }}-${{ hashFiles('Scripts/prepare-rune-monaco.sh') }}
+      - name: Build .deb, .rpm, and .tar.gz packages
+        run: Scripts/package-rune-linux.sh build/linux
+      - name: Inspect built packages
+        run: |
+          for pkg in build/linux/*.deb; do dpkg-deb --info "$pkg"; done
+          for pkg in build/linux/*.rpm; do rpm -qip "$pkg"; done
+          for pkg in build/linux/*.tar.gz; do tar -tzf "$pkg" >/dev/null && tar -tvzf "$pkg" | grep -E 'bin/flotilla-rune|monaco/app/host\.cjs'; done
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: flotilla-linux-${{ matrix.arch }}
+          path: build/linux/*
+          retention-days: 7
