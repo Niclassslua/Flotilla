@@ -22,6 +22,21 @@ Still out of scope:
 
 ---
 
+## Resume here
+
+*Status on December 8, 2026:* workstreams 1–5 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`). **Next is 6, Project Git**, then 7 and 8.
+
+How this round works:
+- One workstream at a time, one local commit on `main` each, no attribution lines. Ask before starting the next workstream.
+- The user pushes and installs themselves (`! git push origin main`, `! make install`). Main is ahead of `origin/main`.
+- Mark each workstream done in this file, with what changed and how it was checked.
+
+Checks after each workstream:
+- `cd core && cargo test -p flotilla-core -p flotilla-rune-mvp`.
+- Gallery: `python3 Scripts/rune-gallery.py --whole-window --suite baseline --rune-bin core/target/debug/flotilla-rune-mvp --output build/desktop-parity`, then the same with `--compare` instead of `--rune-bin …` (the two flags can't be combined). Repeat for `baseline-light`. Exit code 0 means no difference.
+- Headless on Linux: `orb -m flotilla-linux bash -lc "cd $PWD/core && CARGO_TARGET_DIR=\$HOME/flotilla-rune-target cargo build -q -p flotilla-rune-mvp && cd .. && python3 Scripts/test-rune-headless.py --binary \$HOME/flotilla-rune-target/debug/flotilla-rune-mvp"`.
+- Screenshots: `core/target/debug/flotilla-rune-mvp --script steps.json --size 1280x820 --scale 1 --at N --realtime --settle --snap out.png --tree out.json`. A step is `{"t": 0.5, "key": "<element key>", "type": "tap", "wait_s": 5}` (or `"type": "key", "name": "k", "cmd": true`). Isolate with `FLOTILLA_RUNE_DATA_DIR`, `TMUX_TMPDIR` and `FLOTILLA_RUNE_TMUX_SOCKET`, and kill that tmux server afterwards. Fixture mode (`--fixture mixed-statuses`) disables the launcher and Review, so project tools need a live data dir with a real git project. Set `FLOTILLA_RUNE_SIMULATE_MISSING_TOOLS=none` to hide the tool banner.
+
 ## Workstreams
 
 ### 1. Quick fixes
