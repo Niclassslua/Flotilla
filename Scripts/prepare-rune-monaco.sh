@@ -4,12 +4,18 @@ set -euo pipefail
 
 repo=$(cd -- "$(dirname -- "$0")/.." && pwd)
 destination=${1:?usage: prepare-rune-monaco.sh DESTINATION}
-arch=${2:-$(dpkg --print-architecture)}
+if [[ -n "${2:-}" ]]; then
+  arch=$2
+elif command -v dpkg >/dev/null 2>&1; then
+  arch=$(dpkg --print-architecture)
+else
+  arch=$(uname -m)
+fi
 version=45.2.3
 monaco_version=0.45.0
 case "$arch" in
-  arm64) electron_arch=arm64; electron_sha=397c060fd9da99ab72b78787d65545b432fcadf13ef6c96658e4f525692aae0f ;;
-  amd64) electron_arch=x64; electron_sha=a87fe741f6d121285117e574da6c9a2e65210d410123bbc04713b099add0263b ;;
+  arm64|aarch64) electron_arch=arm64; electron_sha=397c060fd9da99ab72b78787d65545b432fcadf13ef6c96658e4f525692aae0f ;;
+  amd64|x86_64) electron_arch=x64; electron_sha=a87fe741f6d121285117e574da6c9a2e65210d410123bbc04713b099add0263b ;;
   *) echo "Unsupported Monaco package architecture: $arch" >&2; exit 2 ;;
 esac
 mkdir -p "$(dirname -- "$destination")"

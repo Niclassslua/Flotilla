@@ -8,7 +8,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::{
     io::{self, BufReader, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{mpsc, Arc, Mutex},
     time::{Duration, Instant},
@@ -59,15 +59,56 @@ struct Renderer {
     launched: Instant,
 }
 
+const DEFAULT_MONACO_DIR: &str = "/usr/lib/flotilla-rune/monaco";
+
+fn resolve_monaco_dir_from(override_dir: Option<PathBuf>, exe_path: Option<PathBuf>) -> PathBuf {
+    if let Some(dir) = override_dir.filter(|path| !path.as_os_str().is_empty()) {
+        return dir;
+    }
+    if let Some(exe_dir) = exe_path.as_deref().and_then(Path::parent) {
+        let candidates = [
+            exe_dir.join("../lib/flotilla-rune/monaco"),
+            exe_dir.join("monaco"),
+        ];
+        if let Some(found) = candidates
+            .into_iter()
+            .find(|candidate| candidate.join("app/host.cjs").is_file())
+        {
+            return found;
+        }
+    }
+    PathBuf::from(DEFAULT_MONACO_DIR)
+}
+
+#[cfg(unix)]
+fn has_root_suid_sandbox(home: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(home.join("runtime/chrome-sandbox"))
+        .is_ok_and(|meta| meta.uid() == 0 && (meta.mode() & 0o4000) != 0)
+}
+
+#[cfg(not(unix))]
+fn has_root_suid_sandbox(_home: &Path) -> bool {
+    true
+}
+
 impl Renderer {
     fn launch() -> io::Result<Self> {
-        let home = std::env::var_os("FLOTILLA_MONACO_DIR")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| PathBuf::from("/usr/lib/flotilla-rune/monaco"));
-        let executable = std::env::var_os("FLOTILLA_MONACO_EXECUTABLE")
-            .map(PathBuf::from)
-            .unwrap_or_else(|| home.join("runtime/electron"));
+        let home = resolve_monaco_dir_from(
+            std::env::var_os("FLOTILLA_MONACO_DIR").map(PathBuf::from),
+            std::env::current_exe().ok(),
+        );
+        let custom_executable = std::env::var_os("FLOTILLA_MONACO_EXECUTABLE")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from);
+        let using_bundled_electron = custom_executable.is_none();
+        let executable = custom_executable.unwrap_or_else(|| home.join("runtime/electron"));
         let mut command = Command::new(executable);
+        // Electron aborts on a non-root SUID chrome-sandbox or restricted userns
+        // (such as user-extracted tarballs on Ubuntu 24.04).
+        if cfg!(target_os = "linux") && using_bundled_electron && !has_root_suid_sandbox(&home) {
+            command.arg("--no-sandbox");
+        }
         // Electron chooses its display backend before loading the editor script.
         if cfg!(target_os = "linux")
             && std::env::var_os("DISPLAY").is_none_or(|value| value.is_empty())
@@ -509,4 +550,37 @@ fn key(monaco: &Monaco, event: &KeyEvent, phase: &str) -> bool {
         monaco.input(json!({ "type": "char", "keyCode": key, "modifiers": modifiers(event.mods) }));
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    #[test]
+    fn resolve_monaco_dir_prefers_override_then_relative_then_system() {
+        let root = std::env::temp_dir().join(format!("flotilla-monaco-test-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&root);
+        let bin = root.join("bin");
+        let monaco_lib = root.join("lib/flotilla-rune/monaco/app");
+        fs::create_dir_all(&bin).unwrap();
+        fs::create_dir_all(&monaco_lib).unwrap();
+        fs::write(monaco_lib.join("host.cjs"), "").unwrap();
+
+        let exe = bin.join("flotilla-rune");
+        assert_eq!(
+            resolve_monaco_dir_from(Some(PathBuf::from("/custom/monaco")), Some(exe.clone())),
+            PathBuf::from("/custom/monaco")
+        );
+        assert_eq!(
+            resolve_monaco_dir_from(None, Some(exe)),
+            bin.join("../lib/flotilla-rune/monaco")
+        );
+        assert_eq!(
+            resolve_monaco_dir_from(None, Some(PathBuf::from("/nonexistent/bin/flotilla-rune"))),
+            PathBuf::from(DEFAULT_MONACO_DIR)
+        );
+
+        let _ = fs::remove_dir_all(&root);
+    }
 }
