@@ -105,6 +105,74 @@ pub fn scan(kind: Kind, project: &Path, home: Option<&Path>) -> io::Result<Vec<I
     Ok(items)
 }
 
+/// Starter rule files for an empty project. Text mirrors the Mac `KnowledgeTemplate`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Template {
+    Agents,
+    Claude,
+    Gemini,
+    Cursor,
+    Copilot,
+}
+
+impl Template {
+    pub const ALL: [Self; 5] = [Self::Agents, Self::Claude, Self::Gemini, Self::Cursor, Self::Copilot];
+
+    pub fn file_name(self) -> &'static str {
+        match self {
+            Self::Agents => "AGENTS.md",
+            Self::Claude => "CLAUDE.md",
+            Self::Gemini => "GEMINI.md",
+            Self::Cursor => ".cursorrules",
+            Self::Copilot => "copilot-instructions.md",
+        }
+    }
+
+    pub fn menu_title(self) -> &'static str {
+        match self {
+            Self::Agents => "Create AGENTS.md Guide",
+            Self::Claude => "Create CLAUDE.md Rules",
+            Self::Gemini => "Create GEMINI.md Rules",
+            Self::Cursor => "Create .cursorrules",
+            Self::Copilot => "Create copilot-instructions.md",
+        }
+    }
+
+    pub fn content(self, project: &str) -> String {
+        match self {
+            Self::Agents => format!(
+                "# {project} — Agent Guide\n\n> Guidelines and architecture reference for AI coding assistants working on {project}.\n\n## Project Overview\n- **Language / Stack:** \n- **Build System:** \n- **Primary Entrypoint:** \n\n## Development Commands\n- **Build:** \n- **Test:** \n- **Lint:** \n\n## Architecture & Conventions\n- "
+            ),
+            Self::Claude => format!(
+                "# Claude Code Rules for {project}\n\n## Guidelines\n- Always run unit tests before and after making code changes.\n- Maintain strict concurrency and type safety.\n- Keep functions focused and modular."
+            ),
+            Self::Gemini => format!(
+                "# Gemini CLI Instructions for {project}\n\n## Project Context\n- Architectural conventions and coding guidelines for {project}.\n- Test before committing changes."
+            ),
+            Self::Cursor => format!(
+                "# Rules for {project}\n\n- Follow clean architecture patterns.\n- Ensure all public APIs are properly documented.\n- Never modify generated files directly."
+            ),
+            Self::Copilot => format!(
+                "# GitHub Copilot Instructions for {project}\n\n- Use modern idioms and strictly type-safe constructs.\n- Maintain unit tests alongside all logic changes."
+            ),
+        }
+    }
+}
+
+/// Writes the template into the project root unless the file already exists.
+/// Returns whether a new file was written; an existing file is never overwritten.
+pub fn create_template(project: &Path, template: Template, project_name: &str) -> io::Result<bool> {
+    let path = project.join(template.file_name());
+    match std::fs::OpenOptions::new().write(true).create_new(true).open(&path) {
+        Ok(mut file) => {
+            io::Write::write_all(&mut file, template.content(project_name).as_bytes())?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == io::ErrorKind::AlreadyExists => Ok(false),
+        Err(error) => Err(error),
+    }
+}
+
 fn entries(root: &Path, path: &Path) -> io::Result<Vec<files::FileEntry>> {
     match files::list_directory(root, path) {
         Ok(entries) => Ok(entries),
@@ -214,6 +282,21 @@ pub fn write(root: &Path, path: &Path, original: &str, text: &str) -> io::Result
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn template_is_created_once_and_never_overwrites() -> io::Result<()> {
+        let root = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
+        fs::create_dir_all(&root)?;
+        let created = create_template(&root, Template::Agents, "Demo")?;
+        fs::write(root.join("AGENTS.md"), "mine")?;
+        let again = create_template(&root, Template::Agents, "Demo")?;
+        let kept = fs::read_to_string(root.join("AGENTS.md"))?;
+        let _ = fs::remove_dir_all(&root);
+        assert!(created);
+        assert!(!again);
+        assert_eq!(kept, "mine");
+        Ok(())
+    }
 
     #[test]
     fn distinguishes_project_and_global_rules_and_finds_nested_skills() -> io::Result<()> {

@@ -377,8 +377,8 @@ fn project_tool(s: &AppState, id: &str, tool: ProjectTool) -> El {
     let content = match tool {
         ProjectTool::Files => project_files::view(s, &project.root_path),
         ProjectTool::Issues => project_issues::view(s, id),
-        ProjectTool::Skills => project_knowledge::view(s, &project.root_path, Kind::Skills),
-        ProjectTool::Rules => project_knowledge::view(s, &project.root_path, Kind::Rules),
+        ProjectTool::Skills => project_knowledge::view(s, &project.root_path, &project.name, Kind::Skills),
+        ProjectTool::Rules => project_knowledge::view(s, &project.root_path, &project.name, Kind::Rules),
         ProjectTool::Git => project_git::view(s, project),
     };
     col()
