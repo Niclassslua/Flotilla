@@ -514,8 +514,7 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
         17..=22 => "Good evening",
         _ => "Working late",
     };
-    let name = std::env::var("USER").ok().filter(|name| !name.is_empty());
-    let greeting = name.map_or_else(|| greeting.into(), |name| format!("{greeting}, {name}"));
+    let greeting = user_first_name().map_or_else(|| greeting.into(), |name| format!("{greeting}, {name}"));
     let projects = projects_by_activity(&s.projects, &s.sessions, &s.ci_needs_you);
     let add_project = button_content("projects-import", "Add Project")
         .px(spacing::MEDIUM)
@@ -574,8 +573,13 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(spacing::MEDIUM)
+                        .child(
+                            caption("YOUR WORK STARTS HERE")
+                                .font(rune::TextStyle::new(10.0, 700.0).tracking(1.2).family(theme::MONO_CAPTION.family))
+                                .color(color(dark::accent::OCEAN)),
+                        )
                         .child(heading("Bring your projects aboard", 24.0))
-                        .child(caption("Add a local repository to see its branches, changes, and sessions together.").wrap())
+                        .child(caption("Add a local repository to see its branches, changes, and sessions together in one place.").wrap())
                         .child(row().gap(spacing::SMALL).child(add_project).child(
                             button("home-import-workspace", "Import Workspace")
                                 .disabled(s.fixture || s.busy)
@@ -587,12 +591,28 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
                         )),
                 )
                 .child(
-                    el().size(104.0, 88.0)
-                        .center()
-                        .radius(radii::LARGE)
-                        .fill(color(dark::accent::OCEAN).alpha(0.09))
-                        .border(borders::HAIRLINE, color(dark::accent::OCEAN).alpha(0.28))
-                        .child(icon(s, "folder", 40.0).pixels_tint(color(dark::accent::OCEAN))),
+                    // Two tilted cards behind a folder-plus, like the Mac launchpad.
+                    el().size(200.0, 150.0)
+                        .child(
+                            el().pin(Some(14.0), Some(17.0), None, None)
+                                .size(172.0, 116.0)
+                                .radius(16.0)
+                                .border(borders::THIN, color(dark::stroke::MEDIUM))
+                                .border_dash(5.0, 5.0)
+                                .rotate(-7f32.to_radians()),
+                        )
+                        .child(
+                            el().pin(Some(18.0), Some(21.0), None, None)
+                                .size(164.0, 108.0)
+                                .radius(14.0)
+                                .fill(color(dark::surfaces::ELEVATED))
+                                .border(borders::THIN, color(dark::stroke::SUBTLE))
+                                .rotate(5f32.to_radians()),
+                        )
+                        .child(
+                            el().pin(Some(80.0), Some(55.0), None, None)
+                                .child(icon(s, "folder-plus", 40.0).pixels_tint(color(dark::accent::OCEAN))),
+                        ),
                 ),
         );
     }
@@ -808,3 +828,51 @@ fn contributor(commit: &GitCommit) -> &'static str {
     }
 }
 
+
+/// First word of the account's full name, else the capitalized username. Looked up once.
+fn user_first_name() -> Option<&'static str> {
+    static NAME: std::sync::OnceLock<Option<String>> = std::sync::OnceLock::new();
+    NAME.get_or_init(|| {
+        let user = std::env::var("USER").ok();
+        let run = |program: &str, args: &[&str]| {
+            std::process::Command::new(program)
+                .args(args)
+                .output()
+                .ok()
+                .filter(|output| output.status.success())
+                .map(|output| String::from_utf8_lossy(&output.stdout).into_owned())
+        };
+        // macOS: `id -F` prints the full name. Linux: GECOS is passwd's fifth field.
+        let gecos = if cfg!(target_os = "macos") {
+            run("id", &["-F"])
+        } else {
+            user.as_deref()
+                .and_then(|user| run("getent", &["passwd", user]))
+                .and_then(|line| line.split(':').nth(4).map(str::to_owned))
+        };
+        first_name(gecos.as_deref(), user.as_deref())
+    })
+    .as_deref()
+}
+
+fn first_name(gecos: Option<&str>, user: Option<&str>) -> Option<String> {
+    let full = gecos.and_then(|gecos| gecos.split(',').next()).map(str::trim);
+    if let Some(first) = full.and_then(|full| full.split_whitespace().next()) {
+        return Some(first.to_owned());
+    }
+    let user = user.filter(|user| !user.is_empty())?;
+    let mut chars = user.chars();
+    Some(chars.next()?.to_uppercase().chain(chars).collect())
+}
+
+#[cfg(test)]
+mod first_name_tests {
+    use super::first_name;
+
+    #[test]
+    fn prefers_gecos_first_name_then_capitalized_user() {
+        assert_eq!(first_name(Some("Niclas Frey,,,"), Some("niclasfrey")).as_deref(), Some("Niclas"));
+        assert_eq!(first_name(Some(""), Some("niclasfrey")).as_deref(), Some("Niclasfrey"));
+        assert_eq!(first_name(None, None), None);
+    }
+}
