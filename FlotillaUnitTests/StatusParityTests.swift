@@ -14,14 +14,23 @@ final class StatusParityTests: XCTestCase {
     // MARK: - Color Extraction
 
     /// Convert SwiftUI Color to RGB tuple for comparison.
-    /// Handles resolved colors in both light and dark environments.
+    /// Pins Dark Aqua so parity with RustStatusService's dark palette doesn't depend on host appearance.
     private func extractRGB(from color: Color) -> (r: UInt8, g: UInt8, b: UInt8) {
-        // Get the resolved color as NSColor for precise RGB extraction
-        let nsColor = NSColor(color).usingColorSpace(.sRGB) ?? NSColor(color)
-        let red = UInt8(nsColor.redComponent * 255)
-        let green = UInt8(nsColor.greenComponent * 255)
-        let blue = UInt8(nsColor.blueComponent * 255)
-        return (r: red, g: green, b: blue)
+        var resolved = (r: UInt8(0), g: UInt8(0), b: UInt8(0))
+        let resolve = {
+            let nsColor = NSColor(color).usingColorSpace(.sRGB) ?? NSColor(color)
+            resolved = (
+                r: UInt8(nsColor.redComponent * 255),
+                g: UInt8(nsColor.greenComponent * 255),
+                b: UInt8(nsColor.blueComponent * 255)
+            )
+        }
+        if let darkAqua = NSAppearance(named: .darkAqua) {
+            darkAqua.performAsCurrentDrawingAppearance(resolve)
+        } else {
+            resolve()
+        }
+        return resolved
     }
 
     /// Compare two RGB tuples with tolerance for floating-point precision.

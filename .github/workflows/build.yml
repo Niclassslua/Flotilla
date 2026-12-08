@@ -24,6 +24,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          # GitParityTests compares Rust and GitKit parsers against recent repo history.
+          fetch-depth: 0
 
       # The real-pipeline tests drive /opt/homebrew/bin/tmux.
       - name: Install XcodeGen and tmux
