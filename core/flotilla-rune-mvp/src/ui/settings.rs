@@ -346,7 +346,7 @@ pub(super) fn view(s: &AppState) -> El {
     }
     tabs = tabs
         .child(el().grow(1.0))
-        .child(caption("Flotilla · Beta").color(color(dark::text::MUTED)));
+        .child(caption(concat!("Flotilla ", env!("CARGO_PKG_VERSION"))).color(color(dark::text::MUTED)));
 
     let mut panel = col()
         .key("settings-modal")
@@ -411,6 +411,10 @@ fn content(s: &AppState) -> El {
                                 )
                                 .w(260.0)
                                 .single_line()
+                                // Borderless and trailing-aligned like the Mac row; still editable.
+                                .fill(rune::Color::TRANSPARENT)
+                                .border(0.0, rune::Color::TRANSPARENT)
+                                .align(rune::Align::End)
                                 .on_edit(|s: &mut AppState| &mut s.settings.path)
                                 .on_input_key(|s: &mut AppState, event, _| {
                                     if event.key != rune::Key::Enter {

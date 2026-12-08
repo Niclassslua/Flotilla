@@ -26,6 +26,8 @@ pub(super) fn recovery_state(exit: Option<Option<i32>>, crashed: bool) -> (&'sta
     (title, detail)
 }
 
+const PILL_FONT: rune::TextStyle = rune::TextStyle::new(14.0, 500.0).family(theme::BODY.family);
+
 pub(super) fn view(s: &AppState) -> El {
     let frame = col().key("session-view").grow(1.0).min_w(0.0).h_full();
     let Some(session) = s
@@ -176,6 +178,12 @@ pub(super) fn view(s: &AppState) -> El {
         );
     }
 
+    // Mac truncation priority: the title and project keep their width; branch and
+    // worktree share what is left (status, agent chip, elapsed and actions take ~430).
+    let title_width = rune::text::measure(&session.title, &[], rune::TextStyle { size: 12.0, weight: 500.0, ..theme::BODY }, None).0;
+    let project_width = rune::text::measure(project_name, &[], theme::CAPTION, None).0.min(132.0);
+    let meta_cap = ((s.focus_bar_width - title_width - project_width - 430.0) / 2.0).clamp(0.0, 240.0);
+    let meta_cap = if meta_cap < 48.0 { 0.0 } else { meta_cap };
     let mut metadata = row().key("session-metadata").center_y().gap(spacing::SMALL);
     if let Some(worktree) = &session.worktree {
         let branch = branch_display_name(worktree.branch_name.clone());
@@ -185,6 +193,7 @@ pub(super) fn view(s: &AppState) -> El {
             "git",
             branch,
             &worktree.branch_name,
+            meta_cap,
         ));
     }
     let worktree = branch_display_name(dir_name.to_owned());
@@ -195,6 +204,7 @@ pub(super) fn view(s: &AppState) -> El {
             "folder",
             worktree,
             dir_path,
+            meta_cap,
         ))
         .child(
             caption(elapsed_since(session.created_at_unix_ms))
@@ -285,7 +295,7 @@ pub(super) fn view(s: &AppState) -> El {
         .pr(spacing::SMALL)
         .fill(color(dark::surfaces::PANEL))
         .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE))
-        .on_layout(|s: &mut AppState, [_, _, width, _]| s.focus_bar_compact = width < 1040.0)
+        .on_layout(|s: &mut AppState, [_, _, width, _]| s.focus_bar_width = width)
         .child(identity.clip_rounded(0.0))
         .child(metadata)
         .children(super::inspector_checks::focus_badge(s, id))
@@ -338,8 +348,12 @@ pub(super) fn view(s: &AppState) -> El {
                 "{} stopped. Its last output is available below.",
                 session.agent.display_name()
             ),
+            None if crashed => format!(
+                "The {} process exited unexpectedly. Review its configuration or restart the session.",
+                session.agent.display_name()
+            ),
             None => format!(
-                "No {} process is attached. Check Settings or restart the session.",
+                "No {} process is attached. Check its executable in Settings, then restart the session.",
                 session.agent.display_name()
             ),
         };
@@ -381,13 +395,13 @@ pub(super) fn view(s: &AppState) -> El {
                 button_content(key, label)
                     .center_y()
                     .gap(6.0)
-                    .px(spacing::MEDIUM)
-                    .py(7.0)
+                    .px(spacing::LARGE)
+                    .py(9.0)
                     .radius(18.0)
                     .fill(color(dark::surfaces::ELEVATED))
                     .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
-                    .child(icon(s, glyph, 13.0))
-                    .child(caption(label).color(color(dark::text::PRIMARY)))
+                    .child(icon(s, glyph, 14.0))
+                    .child(text(label).font(PILL_FONT).color(color(dark::text::PRIMARY)))
             };
             if exit.is_some() {
                 let show_id = id.clone();
@@ -409,13 +423,13 @@ pub(super) fn view(s: &AppState) -> El {
             let restart_pill = button_content("restart-exited", "Restart Session")
                 .center_y()
                 .gap(6.0)
-                .px(spacing::MEDIUM)
-                .py(7.0)
+                .px(spacing::LARGE)
+                .py(9.0)
                 .radius(18.0)
                 .fill(color(dark::accent::OCEAN))
                 .hover_fill(color(dark::accent::OCEAN).alpha(0.85))
-                .child(icon(s, "rotate-ccw", 13.0).pixels_tint(rune::Color::WHITE))
-                .child(caption("Restart Session").color(rune::Color::WHITE))
+                .child(icon(s, "rotate-ccw", 14.0).pixels_tint(rune::Color::WHITE))
+                .child(text("Restart Session").font(PILL_FONT).color(rune::Color::WHITE))
                 .disabled(!can_restart)
                 .opacity(if can_restart { 1.0 } else { 0.6 })
                 .on_press(move |s: &mut AppState| {
@@ -424,39 +438,41 @@ pub(super) fn view(s: &AppState) -> El {
                         fresh: false,
                     })
                 });
+            // Mac `DetailColumn` "no live agent" layout: 72 pt tinted circle, 24 pt gaps.
+            let tint = color(if crashed { dark::status::CRASHED } else { dark::text::MUTED });
             surface = surface.center().child(
                 col()
                     .center()
-                    .max_w(440.0)
-                    .gap(spacing::MEDIUM)
+                    .max_w(504.0)
+                    .px(32.0)
+                    .gap(24.0)
                     .child(
-                        el().size(56.0, 56.0)
+                        el().size(72.0, 72.0)
                             .center()
-                            .radius(28.0)
-                            .fill(color(dark::surfaces::ELEVATED))
-                            .border(borders::THIN, color(dark::stroke::SUBTLE))
+                            .radius(36.0)
+                            .fill(tint.alpha(0.10))
+                            .border(borders::THIN, tint.alpha(0.28))
                             .child(
-                                icon(
-                                    s,
-                                    if crashed {
-                                        "alert-triangle"
-                                    } else {
-                                        "terminal"
-                                    },
-                                    24.0,
-                                )
-                                .pixels_tint(color(if crashed {
-                                    dark::status::CRASHED
-                                } else {
-                                    dark::text::SECONDARY
-                                })),
+                                icon(s, if crashed { "alert-triangle" } else { "terminal" }, 24.0)
+                                    .pixels_tint(tint),
                             ),
                     )
                     .child(
-                        text(title)
-                            .font(rune::TextStyle::new(22.0, 600.0).family(theme::BODY.family)),
+                        col()
+                            .center()
+                            .gap(spacing::SMALL)
+                            .child(
+                                text(title)
+                                    .font(rune::TextStyle::new(22.0, 600.0).family(theme::BODY.family)),
+                            )
+                            .child(
+                                text(&description)
+                                    .font(rune::TextStyle::new(14.0, 400.0).family(theme::BODY.family))
+                                    .color(color(dark::text::SECONDARY))
+                                    .align(rune::Align::Center)
+                                    .wrap(),
+                            ),
                     )
-                    .child(caption(description).wrap())
                     .child(recovery.child(restart_pill)),
             );
         }
@@ -534,7 +550,7 @@ pub(super) fn actions(s: &AppState) -> El {
         .child(button("session-actions-close", "Close").on_press_tx(AppState::dismiss_overlay))
 }
 
-fn metadata_item(s: &AppState, key: &str, glyph: &str, value: String, help: &str) -> El {
+fn metadata_item(s: &AppState, key: &str, glyph: &str, value: String, help: &str, cap: f32) -> El {
     let mut item = row()
         .key(key)
         .label(help)
@@ -542,11 +558,11 @@ fn metadata_item(s: &AppState, key: &str, glyph: &str, value: String, help: &str
         .center_y()
         .gap(spacing::X_SMALL)
         .child(icon(s, glyph, 12.0));
-    if !s.focus_bar_compact {
+    if cap > 0.0 {
         item = item.child(
             caption(value)
                 .font(theme::MONO_CAPTION)
-                .max_w(118.0)
+                .max_w(cap)
                 .truncate_middle(),
         );
     }
@@ -554,12 +570,17 @@ fn metadata_item(s: &AppState, key: &str, glyph: &str, value: String, help: &str
 }
 
 fn elapsed_since(start_ms: i64) -> String {
-    let minutes = now_unix_ms().saturating_sub(start_ms).max(0) / 60_000;
-    let hours = minutes / 60;
-    match hours {
-        0 => format!("{minutes}m"),
-        1..=23 => format!("{hours}h {}m", minutes % 60),
-        _ => format!("{}d {}h", hours / 24, hours % 24),
+    detailed_elapsed(now_unix_ms().saturating_sub(start_ms).max(0) / 1_000)
+}
+
+/// Mac `SessionElapsed.detailedSince`: `42s`, `5m`, `3h 12m`, `8d 8h 22m`.
+fn detailed_elapsed(seconds: i64) -> String {
+    let (minutes, hours) = (seconds / 60, seconds / 3_600);
+    match seconds {
+        0..=59 => format!("{seconds}s"),
+        60..=3_599 => format!("{minutes}m"),
+        3_600..=86_399 => format!("{hours}h {}m", minutes % 60),
+        _ => format!("{}d {}h {}m", hours / 24, hours % 24, minutes % 60),
     }
 }
 
@@ -573,6 +594,14 @@ mod tests {
         session::lifecycle::{CreateSessionInput, SessionRuntimeConfig},
     };
     use std::collections::HashSet;
+
+    #[test]
+    fn elapsed_matches_mac_detailed_format() {
+        assert_eq!(detailed_elapsed(42), "42s");
+        assert_eq!(detailed_elapsed(5 * 60), "5m");
+        assert_eq!(detailed_elapsed(3 * 3_600 + 12 * 60), "3h 12m");
+        assert_eq!(detailed_elapsed(8 * 86_400 + 8 * 3_600 + 22 * 60), "8d 8h 22m");
+    }
 
     #[test]
     fn rename_request_updates_session_title_and_preserves_live_set() {

@@ -75,7 +75,8 @@ struct AppState {
     forward: Vec<Destination>,
     marks: HashSet<Destination>,
     navigator_visible: bool,
-    focus_bar_compact: bool,
+    /// Measured Focus bar width; 0 until the first layout.
+    focus_bar_width: f32,
     projects: Vec<CoreProjectRecord>,
     agents: Vec<AgentKind>,
     draft: SessionDraft,
@@ -167,7 +168,7 @@ impl AppState {
             forward: Vec::new(),
             marks: HashSet::new(),
             navigator_visible: true,
-            focus_bar_compact: true,
+            focus_bar_width: 0.0,
             projects: Vec::new(),
             agents: Vec::new(),
             draft: SessionDraft::modal(),

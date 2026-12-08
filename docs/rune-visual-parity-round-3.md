@@ -36,6 +36,8 @@ Still out of scope:
 | Home buttons | `Import Workspace` beside `Add Project` in the Projects header, filled secondary style | Header shows only `Add Project`; empty-state `Import Workspace` has no fill | Add the header button and the filled secondary style. |
 | Settings footer & path | Version (`Flotilla 0.1.0 (2)`); base directory shown as text with `Choose…` | "Flotilla · Beta"; base directory is an editable text field | Show the package version; show the path as text, keep editing through `Choose…`. |
 
+*Done December 8, 2026:* all six rows. The Focus bar now budgets branch and worktree text from its measured width, so the title and project keep priority as on the Mac. The Home date order follows `LC_ALL` / `LC_TIME` / `LANG` (names were already localised by `date`). Settings shows the crate version; Rune has no build number to match the Mac's `(2)`.
+
 ### 2. Keyboard shortcuts
 *References:* [Mac WorkspaceMenuCommands.swift](../Flotilla/App/WorkspaceMenuCommands.swift) · [Rune main.rs `handle_global_key`](../core/flotilla-rune-mvp/src/main.rs)
 
