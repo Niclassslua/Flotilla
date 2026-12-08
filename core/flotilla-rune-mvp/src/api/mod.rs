@@ -110,7 +110,6 @@ pub struct SessionService {
     pub updates: Receiver<Update>,
     pub tmux: TmuxConfig,
     pub tmux_executable: String,
-    pub show_ci_before_session_commits: bool,
 }
 
 struct Events(Sender<CoreEvent>);
@@ -171,7 +170,6 @@ impl SessionService {
             updates,
             tmux: config.tmux.unwrap(),
             tmux_executable: config.tmux_executable.unwrap(),
-            show_ci_before_session_commits: false,
         }
     }
 
@@ -191,7 +189,6 @@ impl SessionService {
             .tmux_executable
             .clone()
             .unwrap_or_else(|| "tmux".into());
-        let show_ci_before_session_commits = config.settings.git.show_ci_before_session_commits;
         let (request_tx, request_rx) = mpsc::channel();
         let (update_tx, update_rx) = mpsc::channel();
         thread::Builder::new()
@@ -207,7 +204,6 @@ impl SessionService {
             updates: update_rx,
             tmux,
             tmux_executable,
-            show_ci_before_session_commits,
         }
     }
 

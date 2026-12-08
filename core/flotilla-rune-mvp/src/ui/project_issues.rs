@@ -179,7 +179,7 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
     };
     let refresh_id = project.to_owned();
     let search_id = project.to_owned();
-    let mut filters = segmented().key("project-issues-filter").w_full();
+    let mut filters = segmented().key("project-issues-filter");
     for (filter, key, label) in [
         (Filter::All, "project-issues-all", "All"),
         (Filter::Unassigned, "project-issues-unassigned", "No Session"),
@@ -230,9 +230,13 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
                         }),
                 ),
         )
-        .child(filters);
+        .child(row().w_full().justify_center().child(filters));
+    // Mac `HSplitView`: the detail pane exists only for a selected issue, so a load
+    // error or empty list spans the whole pane.
+    let selected = issues.selected.filter(|number| {
+        matches!(&issues.list, Some(Ok(rows)) if rows.iter().any(|issue| issue.number == *number))
+    });
     let left = col()
-        .w(350.0)
         .h_full()
         .padding(spacing::MEDIUM)
         .gap(spacing::SMALL)
@@ -245,8 +249,8 @@ pub(crate) fn view(s: &AppState, project: &str) -> El {
         .grow(1.0)
         .min_w(0.0)
         .h_full()
-        .child(left)
-        .child(detail(s, issues, project))
+        .child(if selected.is_some() { left.w(350.0) } else { left.grow(1.0).min_w(0.0) })
+        .children(selected.map(|_| detail(s, issues, project)))
 }
 
 fn issue_rows(s: &AppState, issues: &Issues, project: &str, mut list: El) -> El {
