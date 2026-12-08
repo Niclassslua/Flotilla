@@ -453,31 +453,29 @@ pub(super) fn view(s: &AppState) -> El {
         }
         agents = agents.child(segment);
     }
+    use super::models;
+    let (agent, sub) = (s.draft.agent, s.settings.values.open_code_subscription);
+    let model = s.draft.model.as_deref();
     let models = std::iter::once(("Default".to_owned(), None)).chain(
-        descriptor
-            .fallback_models
-            .iter()
-            .map(|name| (name.clone(), Some(name.clone()))),
-    );
-    let efforts = std::iter::once(("Default".to_owned(), None)).chain(
-        descriptor
-            .effort_levels
-            .iter()
-            .copied()
-            .map(|level| (descriptor.effort_label(level), Some(level))),
+        models::model_choices(&s.models, agent, sub, s.draft.effort)
+            .into_iter()
+            .map(|(name, slug)| (name, Some(slug))),
     );
     let mut choices = row().w_full().gap(spacing::X_SMALL).child(picker(
         s,
         "model",
         "Model",
-        s.draft.model.as_deref().unwrap_or("Default"),
+        &models::model_label(&s.models, agent, sub, model),
         models,
-        |s, value| s.draft.model = value,
+        |s, value| {
+            let sub = s.settings.values.open_code_subscription;
+            s.draft.effort = models::clamp(&s.models, s.draft.agent, sub, value.as_deref(), s.draft.effort);
+            s.draft.model = value;
+        },
     ).w(0.0).grow(1.0));
-    if descriptor.supports_effort() {
-        let effort = s
-            .draft
-            .effort
+    let efforts = models::effort_choices(&s.models, agent, sub, model);
+    if !efforts.is_empty() {
+        let effort = models::current_effort(&s.models, agent, sub, model, s.draft.effort)
             .map(|level| descriptor.effort_label(level))
             .unwrap_or_else(|| "Default".into());
         choices = choices.child(picker(
@@ -485,8 +483,17 @@ pub(super) fn view(s: &AppState) -> El {
             "effort",
             "Effort",
             &effort,
-            efforts,
-            |s, value| s.draft.effort = value,
+            std::iter::once(("Default".to_owned(), None))
+                .chain(efforts.into_iter().map(|(label, level)| (label, Some(level)))),
+            |s, value| {
+                let sub = s.settings.values.open_code_subscription;
+                if let Some(model) =
+                    models::baked_model_for_effort(&s.models, s.draft.agent, sub, s.draft.model.as_deref(), value)
+                {
+                    s.draft.model = model;
+                }
+                s.draft.effort = value;
+            },
         ).w(0.0).grow(1.0));
     }
     let agent_tile = tile(
@@ -711,7 +718,7 @@ fn command_preview(s: &AppState) -> String {
     if let Some(model) = &s.draft.model {
         parts.push(format!("--model {model}"));
     }
-    if descriptor.supports_effort() {
+    if descriptor.supports_effort() && !s.draft.agent.bakes_effort_into_model_slug() {
         if let Some(effort) = s.draft.effort {
             parts.push(format!(
                 "--effort {}",

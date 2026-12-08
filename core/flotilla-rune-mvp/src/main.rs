@@ -80,6 +80,7 @@ struct AppState {
     projects: Vec<CoreProjectRecord>,
     agents: Vec<AgentKind>,
     tools: ui::tools::Tools,
+    models: ui::models::ModelCatalog,
     draft: SessionDraft,
     sidebar: SidebarState,
     sidebar_disclosure_menu: bool,
@@ -173,6 +174,7 @@ impl AppState {
             projects: Vec::new(),
             agents: Vec::new(),
             tools: ui::tools::Tools::scan(),
+            models: ui::models::ModelCatalog::default(),
             draft: SessionDraft::modal(),
             sidebar: SidebarState::default(),
             sidebar_disclosure_menu: false,
@@ -1130,6 +1132,12 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
         }
     }
     changed |= s.launcher_issues.poll();
+    if s.creating && !s.fixture {
+        s.models.request(s.draft.agent, s.settings.values.open_code_subscription);
+    }
+    if s.models.poll() {
+        changed = true;
+    }
     if !s.terminals.is_empty() {
         for (id, terminal) in &mut s.terminals {
             changed |= terminal.poll::<AppState>(tx);

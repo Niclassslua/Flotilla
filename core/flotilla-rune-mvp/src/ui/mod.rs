@@ -21,6 +21,7 @@ pub(crate) mod review;
 mod session;
 pub(crate) mod settings;
 pub(crate) mod shell;
+pub(crate) mod models;
 pub(crate) mod tools;
 mod sidebar;
 
@@ -147,6 +148,7 @@ impl Assets {
             icon!("folder-plus"),
             icon!("paperclip"),
             icon!("wrench"),
+            icon!("network"),
             icon!("import"),
             icon!("square-arrow-out-up-right"),
         ]

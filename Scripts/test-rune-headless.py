@@ -189,6 +189,8 @@ def run_scene(
 def write_scripted_agent(path: Path) -> None:
     path.write_text(
         """#!/bin/sh
+# The launcher's model catalog runs `codex debug models`; that is not a launch.
+[ "$1" = debug ] && exit 1
 count=0
 if [ -f "$HOME/launch_count" ]; then
   count=$(cat "$HOME/launch_count")

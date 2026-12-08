@@ -75,9 +75,11 @@ Check for clashes with terminal input before claiming a Ctrl chord on Linux. Eac
 ### 4. Launcher model catalog
 *References:* [Mac ModelCatalogCache.swift](../Flotilla/Services/ModelCatalogCache.swift) · [core agents/fetch.rs](../core/flotilla-core/src/agents/fetch.rs) · [Rune create.rs](../core/flotilla-rune-mvp/src/ui/create.rs)
 
-- [ ] Replace `descriptor.fallback_models` with `fetch_model_profiles` / `fetch_model_families`, run once per agent off-thread and cached for the session, falling back to the static list while loading or on error.
-- [ ] Drive the Effort picker from the selected model's profile, like the Mac.
-- [ ] Add the `OpenCode subscription` setting that the catalog depends on.
+- [x] Replace `descriptor.fallback_models` with `fetch_model_profiles` / `fetch_model_families` (`ui/models.rs`). The fetch runs off the UI thread when the launcher opens, once per agent and OpenCode plan, cached for the session, with a 6 s timeout like the Mac. The static list shows while loading and when the CLI is missing or fails. Fixtures never fetch.
+- [x] Drive the Effort picker from the selected model's profile (`effort_options`, clamped when the model changes). For Antigravity and Cursor Agent, the Model picker lists families, Effort lists that family's variants and rewrites the slug, and the command preview drops `--effort`.
+- [x] Add the `OpenCode Plan` setting (None / Zen / Go) to Settings › Agents when OpenCode is selected, as on the Mac.
+
+*Done December 8, 2026.* Checked live on the Mac: all five CLIs answer in 0.5–3 s. The headless suite's stub agent now ignores `codex debug models`, so the catalog probe doesn't count as a launch.
 
 ### 5. Commit attribution
 *References:* [Mac CommitAttributionService.swift](../Flotilla/Services/CommitAttributionService.swift) · [CommitAttribution.swift](../Flotilla/Features/Projects/CommitAttribution.swift) · core `settings.rs`, `store/`
