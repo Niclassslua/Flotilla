@@ -208,6 +208,11 @@ while IFS= read -r line; do
     size)
       stty size 2>/dev/null | awk '{printf "SIZE:%s %s\\n", $1, $2}'
       ;;
+    commit)
+      printf 'agent change\\n' >> agent-commit.txt
+      git add agent-commit.txt
+      git -c user.name=Agent -c user.email=agent@example.com commit -qm "Agent commit" && printf 'committed\\n'
+      ;;
     *)
       printf 'echo:%s\\n' "$line"
       ;;
@@ -291,6 +296,26 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
         assert (w, h) != (120, 40) and w > 100 and h >= 35, (
             f"expected resized tmux pane (cols > 100, rows >= 35 for the full-height terminal) at 1200x800, got {pane_dims}"
         )
+
+        # The agent's own git runs Flotilla's attribution hooks (default mode: this computer),
+        # so its commit is spooled for ingestion, or already ingested by a Home load.
+        run_scene(
+            binary,
+            root,
+            env,
+            "agent-commit",
+            [
+                {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "session-terminal", "type": "tap", "wait_s": 5},
+                {"t": 1.2, "type": "type", "text": "commit", "every": 0.001},
+                {"t": 1.4, "type": "key", "name": "Enter"},
+            ],
+            at=3.0,
+        )
+        spooled = list((root / "data" / "attribution").glob("*/event-*.ready"))
+        with sqlite3.connect(root / "data" / "sessions.sqlite") as db:
+            stored = db.execute("SELECT count(*) FROM attributed_commit").fetchone()[0]
+        assert spooled or stored, "the agent's commit was not recorded for attribution"
 
         # Off macOS a focused terminal keeps plain Ctrl chords (Ctrl+W deletes a word in the
         # shell); the app's global shortcuts still answer with Shift added.

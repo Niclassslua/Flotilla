@@ -37,7 +37,7 @@ pub(super) struct Repository {
 }
 
 impl Repository {
-    fn load(git: &Git, root: &str, overview: bool) -> Self {
+    fn load(git: &Git, root: &str, overview: bool, support: &std::path::Path) -> Self {
         let changes = if overview {
             git.diff_stat(root.into()).ok()
         } else {
@@ -77,10 +77,11 @@ impl Repository {
                 }
             })
             .collect();
-        let (commits, history_error) = match git.log(root.into(), None, 0, HISTORY_LIMIT) {
+        let (mut commits, history_error) = match git.log(root.into(), None, 0, HISTORY_LIMIT) {
             Ok(commits) => (commits, None),
             Err(error) => (Vec::new(), Some(error.to_string())),
         };
+        attribute(git, root, support, &mut commits);
         Self {
             branch,
             changes,
@@ -89,6 +90,21 @@ impl Repository {
             commits,
             history_error,
             worktrees_error,
+        }
+    }
+}
+
+/// Commit attribution (Mac `HomeInsights` resolver) as the `flotilla-agent` trailer that
+/// `contributor` already reads, so every chart counts attributed commits by agent.
+fn attribute(git: &Git, root: &str, support: &std::path::Path, commits: &mut [GitCommit]) {
+    let Ok(store) = flotilla_core::store::CoreSessionStore::open_path(&support.join("sessions.sqlite")) else {
+        return;
+    };
+    let shas: Vec<String> = commits.iter().map(|commit| commit.sha.clone()).collect();
+    let found = flotilla_core::git::attribution::attributions(&store, git, support, &shas, root, &[]);
+    for commit in commits.iter_mut() {
+        if let Some(attribution) = found.get(&commit.sha) {
+            commit.trailers.insert("flotilla-agent".into(), attribution.agent.case_name().into());
         }
     }
 }
@@ -196,9 +212,10 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
         let (id, root) = (project.id.clone(), project.root_path.clone());
         let (send, receive) = mpsc::channel();
         s.home.worker = Some(receive);
+        let support = std::path::PathBuf::from(&s.service.tmux.support_dir);
         std::thread::spawn(move || {
             let git = Git::new(None, HashMap::new());
-            let repository = Repository::load(&git, &root, overview);
+            let repository = Repository::load(&git, &root, overview, &support);
             let _ = send.send((
                 id,
                 CachedRepository {

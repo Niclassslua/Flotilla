@@ -149,6 +149,7 @@ impl Assets {
             icon!("paperclip"),
             icon!("wrench"),
             icon!("network"),
+            icon!("history"),
             icon!("import"),
             icon!("square-arrow-out-up-right"),
         ]

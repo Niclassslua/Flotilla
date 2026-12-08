@@ -8,7 +8,7 @@ use uuid::Uuid;
 
 // MARK: - Enum string codecs (matching SessionKit rawValues 1:1)
 
-fn parse_agent(s: &str) -> Option<AgentKind> {
+pub(crate) fn parse_agent(s: &str) -> Option<AgentKind> {
     match s {
         "claudeCode" => Some(AgentKind::ClaudeCode),
         "codexCLI" => Some(AgentKind::CodexCli),

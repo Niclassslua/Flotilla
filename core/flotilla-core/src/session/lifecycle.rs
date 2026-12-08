@@ -497,6 +497,11 @@ impl SessionEngine {
     pub fn update_settings(&mut self, settings: CoreAppSettings) {
         self.config.default_worktree_dir = settings.worktree_base_directory.clone();
         self.config.settings = settings;
+        crate::git::attribution::refresh_payloads(
+            Path::new(&self.config.support_dir),
+            &self.config.settings,
+            &self.all_sessions(),
+        );
     }
 
     pub fn transition_direct(&mut self, session_id: &str, to: SessionStatus) -> LifecycleEvent {
@@ -897,6 +902,15 @@ impl SessionEngine {
             event_path.to_string_lossy().into_owned(),
         );
 
+        // The agent's git runs Flotilla's attribution hooks; never a reason not to launch.
+        if let Some(attributed) = crate::git::attribution::environment(
+            Path::new(&self.config.support_dir),
+            &self.config.settings,
+            &session,
+            &env,
+        ) {
+            env = attributed;
+        }
         env.remove(handoff::DESTINATION_MARKER);
         if let Some(id) = session
             .agent_session_id

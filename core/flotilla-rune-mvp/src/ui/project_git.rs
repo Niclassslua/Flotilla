@@ -1111,11 +1111,21 @@ fn changes_view(
                     .disabled(!can_commit)
                     .on_press(move |s: &mut AppState| {
                         let msg = message.clone();
+                        // Only a session's own worktree names one session: the main checkout
+                        // can host several sessions, or none.
+                        let scope = s.project_git.get(&pid_commit).map(|state| state.scope_path.clone());
+                        let session = scope.and_then(|scope| {
+                            s.sessions
+                                .iter()
+                                .find(|session| session.worktree.as_ref().is_some_and(|w| w.worktree_path == scope))
+                                .map(|session| session.id.clone())
+                        });
+                        let env = s.commit_environment(session.as_deref());
                         run_git_action(
                             s,
                             &pid_commit,
                             move |git, repo| {
-                                git.commit(msg, repo.to_owned(), HashMap::new())
+                                git.commit(msg, repo.to_owned(), env)
                                     .map(|()| Some("Committed staged changes.".into()))
                                     .map_err(|e| e.to_string())
                             },
