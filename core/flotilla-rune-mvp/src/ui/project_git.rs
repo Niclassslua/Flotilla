@@ -482,6 +482,37 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
                 }),
         );
     }
+    if state.subtab == SubTab::Changes {
+        top = top.child(
+            button("project-git-create-pr", "Create PR")
+                .help("Push this branch and open a pull request from its commits")
+                .disabled(state.action_rx.is_some())
+                .on_press({
+                    let id = project.id.clone();
+                    let branch = state.branch.clone().unwrap_or_else(|| "HEAD".into());
+                    move |s: &mut AppState| {
+                        if s.fixture {
+                            if let Some(st) = s.project_git.get_mut(&id) {
+                                st.error = Some("Pull requests are unavailable in this fixture.".into());
+                            }
+                            return;
+                        }
+                        let branch = branch.clone();
+                        run_git_action(
+                            s,
+                            &id,
+                            move |git, path| {
+                                git.push(branch, path.to_owned()).map_err(|e| e.to_string())?;
+                                flotilla_core::project::issues::create_pull_request(path)
+                                    .map(|url| Some(format!("Opened pull request {url}")))
+                                    .map_err(|e| e.to_string())
+                            },
+                            false,
+                        );
+                    }
+                }),
+        );
+    }
 
     let mut root = col()
         .key(if state.subtab == SubTab::Commits {
@@ -548,8 +579,18 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
                 .w_full()
                 .px(spacing::MEDIUM)
                 .py(spacing::X_SMALL)
+                .center_y()
+                .gap(spacing::SMALL)
                 .fill(color(dark::surfaces::ELEVATED))
-                .child(caption(note).color(color(dark::diff::ADDED))),
+                .child(caption(note).color(color(dark::diff::ADDED)))
+                .children(note.split_whitespace().find(|word| word.starts_with("https://")).map(|url| {
+                    let url = url.to_owned();
+                    button("project-git-open-pr", "Open").on_press_tx(move |s: &mut AppState, tx| {
+                        if let Err(error) = tx.open_url(&url) {
+                            s.message = Some(format!("Could not open the pull request: {error}"));
+                        }
+                    })
+                })),
         );
     }
 
