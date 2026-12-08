@@ -3,7 +3,7 @@ use super::{
     project_issues::{background, receive},
     *,
 };
-use flotilla_core::project::knowledge::{self, Item, Kind};
+use flotilla_core::project::knowledge::{self, Item, Kind, Template};
 use std::{
     cmp::Reverse,
     path::{Path, PathBuf},
@@ -56,6 +56,8 @@ pub(crate) struct Knowledge {
     selected: Option<Item>,
     editor: Editor,
     editing: bool,
+    template_menu: bool,
+    notice: Option<String>,
 }
 
 impl Knowledge {
@@ -130,6 +132,34 @@ impl Knowledge {
             )
         });
         items
+    }
+
+    /// Writes the starter file (never overwriting), then rescans and selects it.
+    fn add_template(&mut self, root: &str, kind: Kind, template: Template, project_name: &str) {
+        self.template_menu = false;
+        let name = template.file_name();
+        match knowledge::create_template(Path::new(root), template, project_name) {
+            Ok(created) => {
+                self.notice = Some(if created {
+                    format!("Created {name}.")
+                } else {
+                    format!("{name} already exists; opened it.")
+                });
+                if !self.editor.dirty() {
+                    self.editing = false;
+                    // `poll` keeps a selection whose path it finds in the new scan.
+                    self.selected = Some(Item {
+                        path: PathBuf::from(name),
+                        global: false,
+                        title: name.to_owned(),
+                        modified: None,
+                        bytes: 0,
+                    });
+                }
+                self.refresh(root, kind);
+            }
+            Err(error) => self.notice = Some(format!("Could not create {name}: {error}")),
+        }
     }
 
     fn open(&mut self, root: &str, item: Item) {
@@ -218,7 +248,7 @@ pub(crate) fn save(s: &mut AppState, root: &str, kind: Kind) {
     }
 }
 
-pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
+pub(crate) fn view(s: &AppState, root: &str, project_name: &str, kind: Kind) -> El {
     let (key, title, placeholder) = match kind {
         Kind::Skills => ("project-skills", "Skills", "Search skills"),
         Kind::Rules => ("project-rules", "Rules", "Search rules"),
@@ -229,7 +259,7 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
     let search_key = (root.to_owned(), kind);
     let refresh_key = search_key.clone();
     let sort_key = search_key.clone();
-    let header = row()
+    let mut header = row()
         .w_full()
         .center_y()
         .gap(spacing::SMALL)
@@ -247,7 +277,22 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
                 .radius(8.0)
                 .fill(color(dark::surfaces::ELEVATED)),
         )
-        .child(el().grow(1.0))
+        .child(el().grow(1.0));
+    if kind == Kind::Rules {
+        let menu_key = search_key.clone();
+        header = header.child(
+            button_content("project-knowledge-add-template", "Add Template")
+                .checked(knowledge.template_menu)
+                .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
+                .child(icon(s, "plus", 11.0))
+                .child(caption("Add Template"))
+                .on_press(move |s: &mut AppState| {
+                    let catalog = s.project_knowledge.get_mut(&menu_key).unwrap();
+                    catalog.template_menu = !catalog.template_menu;
+                }),
+        );
+    }
+    let header = header
         .child(
             button_content("project-knowledge-refresh", "Refresh")
                 .help(&format!("Refresh {}", title.to_lowercase()))
@@ -305,6 +350,7 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
                 }),
         )
         .child(filters)
+        .children(knowledge.notice.as_deref().map(status))
         .child(rows(s, knowledge, root, kind));
     col()
         .key(key)
@@ -314,6 +360,36 @@ pub(crate) fn view(s: &AppState, root: &str, kind: Kind) -> El {
         .child(
             header.border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE)),
         )
+        .children(knowledge.template_menu.then(|| {
+            let mut menu = row()
+                .key("project-knowledge-template-menu")
+                .w_full()
+                .flex_wrap()
+                .justify_end()
+                .gap(spacing::X_SMALL)
+                .px(spacing::LARGE)
+                .py(spacing::SMALL)
+                .fill(color(dark::surfaces::PANEL))
+                .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE));
+            for template in Template::ALL {
+                let catalog = (root.to_owned(), kind);
+                let name = project_name.to_owned();
+                menu = menu.child(
+                    button(
+                        format!("project-knowledge-template-{}", template.file_name()),
+                        template.menu_title(),
+                    )
+                    .disabled(knowledge.editor.dirty())
+                    .on_press(move |s: &mut AppState| {
+                        s.project_knowledge
+                            .get_mut(&catalog)
+                            .unwrap()
+                            .add_template(&catalog.0, kind, template, &name);
+                    }),
+                );
+            }
+            menu
+        }))
         .child(
             row()
                 .grow(1.0)
