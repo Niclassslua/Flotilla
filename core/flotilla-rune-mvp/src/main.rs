@@ -99,7 +99,6 @@ struct AppState {
     refocus_goal: bool,
     attachments: Vec<ui::create::Attachment>,
     pending_attachment_session: Option<String>,
-    attachment_input: TextEdit,
     launcher_issues: ui::create::LauncherIssuePicker,
     ready: bool,
     busy: bool,
@@ -192,7 +191,6 @@ impl AppState {
             refocus_goal: false,
             attachments: Vec::new(),
             pending_attachment_session: None,
-            attachment_input: TextEdit::new(""),
             launcher_issues: ui::create::LauncherIssuePicker::default(),
             ready: false,
             busy: false,
@@ -345,7 +343,6 @@ impl AppState {
             self.stay_on_create = false;
             self.message = None;
             self.attachments.clear();
-            self.attachment_input = TextEdit::new("");
             self.launcher_issues = ui::create::LauncherIssuePicker::default();
             self.draft.requires_goal = false;
             let preferred = &self
@@ -1072,7 +1069,6 @@ impl AppState {
                     );
                     self.draft.clear_goal();
                     self.attachments.clear();
-                    self.attachment_input = TextEdit::new("");
                     self.launcher_issues = ui::create::LauncherIssuePicker::default();
                     if self.stay_on_create {
                         self.stay_on_create = false;
