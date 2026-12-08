@@ -262,27 +262,37 @@ pub(super) fn view(s: &AppState) -> El {
                         s.directory = TextEdit::new(&s.general_directory_string());
                     }
                 },
-            ))
-            .child(
+            ));
+        // A project fixes the directory; only a general or custom folder is typed.
+        if project.is_none() {
+            workspace = workspace.child(
                 field(&s.directory, "directory", "Working directory")
                     .single_line()
-                    .on_edit(|s: &mut AppState| {
-                        if s.draft.project_id.is_some() {
-                            s.select_draft_project(None);
-                        }
-                        &mut s.directory
-                    }),
+                    .font(theme::MONO_CAPTION)
+                    .padding(spacing::X_SMALL)
+                    .on_edit(|s: &mut AppState| &mut s.directory),
             );
+        }
+    }
+    let mut issue_section = col().w_full().gap(spacing::X_SMALL);
+    if s.issue_draft.is_none() {
         if let Some(proj) = project {
             let root = proj.root_path.clone();
-            workspace = workspace.child(button("launcher-from-issue", "From Issue…").on_press(
-                move |s: &mut AppState| {
-                    s.launcher_issues.open = !s.launcher_issues.open;
-                    if s.launcher_issues.open && s.launcher_issues.results.is_none() && !s.fixture {
-                        s.launcher_issues.load(root.clone());
-                    }
-                },
-            ));
+            issue_section = issue_section.child(
+                button_content("launcher-from-issue", "From Issue…")
+                    .fill(rune::Color::TRANSPARENT)
+                    .child(caption("#").font(theme::MONO_CAPTION).color(color(dark::text::MUTED)))
+                    .child(caption("From Issue…").color(color(dark::text::MUTED)))
+                    .on_press(move |s: &mut AppState| {
+                        s.launcher_issues.open = !s.launcher_issues.open;
+                        if s.launcher_issues.open
+                            && s.launcher_issues.results.is_none()
+                            && !s.fixture
+                        {
+                            s.launcher_issues.load(root.clone());
+                        }
+                    }),
+            );
             if s.launcher_issues.open {
                 let search_root = proj.root_path.clone();
                 let mut issue_box = col()
@@ -359,7 +369,7 @@ pub(super) fn view(s: &AppState) -> El {
                         issue_box = issue_box.child(scroll);
                     }
                 }
-                workspace = workspace.child(issue_box);
+                issue_section = issue_section.child(issue_box);
             }
         }
     }
@@ -370,22 +380,18 @@ pub(super) fn view(s: &AppState) -> El {
                 .wrap(),
         );
     }
-    workspace = workspace.child(
-        row()
+    workspace = workspace.child(el().grow(1.0)).child(
+        segmented()
             .w_full()
-            .gap(spacing::X_SMALL)
+            .opacity(if supports_worktree { 1.0 } else { 0.45 })
             .child(
-                choice("main-checkout", "Main Checkout", !is_worktree)
-                    .grow(1.0)
+                segment("main-checkout", "Checkout", !is_worktree)
                     .disabled(!supports_worktree)
-                    .opacity(if supports_worktree { 1.0 } else { 0.45 })
                     .on_press(|s: &mut AppState| s.draft.new_worktree = false),
             )
             .child(
-                choice("new-worktree", "New Worktree", is_worktree)
-                    .grow(1.0)
+                segment("new-worktree", "Worktree", is_worktree)
                     .disabled(!supports_worktree)
-                    .opacity(if supports_worktree { 1.0 } else { 0.45 })
                     .on_press(|s: &mut AppState| {
                         if s.draft.supports_worktree(&s.directory.text) {
                             s.draft.new_worktree = true;
@@ -441,14 +447,14 @@ pub(super) fn view(s: &AppState) -> El {
             .copied()
             .map(|level| (descriptor.effort_label(level), Some(level))),
     );
-    let mut choices = col().w_full().gap(spacing::X_SMALL).child(picker(
+    let mut choices = row().w_full().gap(spacing::X_SMALL).child(picker(
         s,
         "model",
         "Model",
         s.draft.model.as_deref().unwrap_or("Default"),
         models,
         |s, value| s.draft.model = value,
-    ));
+    ).w(0.0).grow(1.0));
     if descriptor.supports_effort() {
         let effort = s
             .draft
@@ -462,7 +468,7 @@ pub(super) fn view(s: &AppState) -> El {
             &effort,
             efforts,
             |s, value| s.draft.effort = value,
-        ));
+        ).w(0.0).grow(1.0));
     }
     let agent_tile = tile(
         "Agent",
@@ -526,7 +532,7 @@ pub(super) fn view(s: &AppState) -> El {
                     ),
             )
             .child(el().grow(1.0))
-            .child(mode),
+            .child(row().child(mode)),
     );
 
     let tiles = row()
@@ -536,43 +542,6 @@ pub(super) fn view(s: &AppState) -> El {
         .child(agent_tile)
         .child(launch_tile);
 
-    let attachments_row = row()
-        .key("launcher-attachments")
-        .w_full()
-        .center_y()
-        .gap(spacing::X_SMALL)
-        .child(
-            field(
-                &s.attachment_input,
-                "launcher-attach-input",
-                "Attach file or image path…",
-            )
-            .single_line()
-            .grow(1.0)
-            .on_edit(|s: &mut AppState| &mut s.attachment_input),
-        )
-        .child(
-            button("launcher-attach-add", "Attach")
-                .disabled(s.attachment_input.text.trim().is_empty())
-                .on_press(|s: &mut AppState| {
-                    let path = s.attachment_input.text.trim().to_owned();
-                    attach_path(s, path);
-                    s.attachment_input = TextEdit::new("");
-                }),
-        )
-        .child(
-            button("launcher-paste-image", "Paste Image")
-                .disabled(s.busy)
-                .on_press_tx(|_: &mut AppState, tx| {
-                    tx.read_clipboard(|s: &mut AppState, content, tx| {
-                        if !attach_paste(s, content, tx) {
-                            s.message =
-                                Some("The clipboard does not contain an image or file.".into());
-                        }
-                    })
-                }),
-        );
-
     let mut body = col()
         .w_full()
         .min_h(0.0)
@@ -580,11 +549,15 @@ pub(super) fn view(s: &AppState) -> El {
         .scroll(rune::ScrollSpec::default())
         .child(
             field(&s.goal, "goal", "Describe the outcome…")
-                .h(layout::terminal::MIN_HEIGHT / 2.2)
+                .h(56.0)
+                .padding(0.0)
+                .fill(rune::Color::TRANSPARENT)
+                .border(0.0, rune::Color::TRANSPARENT)
+                .font(rune::TextStyle::new(20.0, 300.0).family(theme::BODY.family))
                 .on_edit(|s: &mut AppState| &mut s.goal)
                 .on_input_paste(attach_paste),
         )
-        .child(attachments_row);
+        .child(issue_section);
 
     if !s.attachments.is_empty() {
         let mut strip = row().w_full().flex_wrap().gap(spacing::X_SMALL);
@@ -657,24 +630,46 @@ pub(super) fn view(s: &AppState) -> El {
         .radius(radii::LARGE)
         .border(borders::THIN, color(dark::stroke::SUBTLE))
         .child(body)
+        .child(footer(s))
+}
+
+/// Shortcut legend on the left, Launch & Stay and the filled Launch on the right.
+fn footer(s: &AppState) -> El {
+    let cmd = if cfg!(target_os = "macos") { "⌘" } else { "Ctrl+" };
+    let shift_cmd = if cfg!(target_os = "macos") { "⇧⌘" } else { "Ctrl+Shift+" };
+    let hint = |value: String| caption(value).color(color(dark::text::MUTED));
+    row()
+        .w_full()
+        .center_y()
+        .gap(spacing::SMALL)
+        .child(hint(format!(
+            "↩ new line · {cmd}V paste image · {cmd}↩ launch from any control"
+        )))
+        .child(el().grow(1.0))
         .child(
-            row()
-                .w_full()
-                .center_y()
+            button_content("create-session-stay", "Launch & Stay")
+                .help(format!("Launch & Stay ({shift_cmd}↩)"))
                 .gap(spacing::SMALL)
-                .child(el().grow(1.0))
-                .child(
-                    choice("create-session-stay", "Launch & Stay", false)
-                        .help("Launch & Stay (Cmd/Ctrl+Shift+Enter)")
-                        .disabled(s.busy)
-                        .on_press(|s: &mut AppState| s.create_with_stay(true)),
-                )
-                .child(
-                    choice("create-session", "Launch", true)
-                        .help("Launch (Cmd/Ctrl+Enter)")
-                        .disabled(s.busy)
-                        .on_press(|s: &mut AppState| s.create_with_stay(false)),
-                ),
+                .px(spacing::MEDIUM)
+                .py(6.0)
+                .border(borders::THIN, color(dark::stroke::SUBTLE))
+                .disabled(s.busy)
+                .child(text("Launch & Stay").font(theme::LABEL))
+                .child(hint(format!("{shift_cmd}↩")))
+                .on_press(|s: &mut AppState| s.create_with_stay(true)),
+        )
+        .child(
+            button_content("create-session", "Launch")
+                .help(format!("Launch ({cmd}↩)"))
+                .gap(spacing::SMALL)
+                .px(spacing::MEDIUM)
+                .py(6.0)
+                .fill(color(dark::accent::OCEAN))
+                .hover_fill(color(dark::accent::OCEAN).alpha(0.85))
+                .disabled(s.busy)
+                .child(text("Launch").font(theme::LABEL).color(rune::Color::WHITE))
+                .child(caption("↩").color(rune::Color::WHITE).opacity(0.8))
+                .on_press(|s: &mut AppState| s.create_with_stay(false)),
         )
 }
 
