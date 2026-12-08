@@ -30,7 +30,7 @@ jobs:
 
       - name: Install Linux packaging dependencies
         run: >
-          sudo apt-get update && sudo apt-get install -y
+          sudo apt-get update && sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=15 install -y
           libxkbcommon-dev libfontconfig1-dev libfreetype6-dev rpm
 
       - name: Cache Electron and Monaco runtime
