@@ -108,6 +108,8 @@ def make_env(root: Path, socket: str, *, include_tmux: bool = True) -> dict[str,
         "TMUX_TMPDIR": str(root / "tmux"),
         "FLOTILLA_RUNE_DATA_DIR": str(root / "data"),
         "FLOTILLA_RUNE_TMUX_SOCKET": socket,
+        # Pin the startup tool check: the VM may lack gh, and the banner would shrink the terminal.
+        "FLOTILLA_RUNE_SIMULATE_MISSING_TOOLS": "none",
     }
 
 
@@ -490,6 +492,26 @@ def test_failure_modes(binary: Path, root: Path) -> None:
         subprocess.run(["tmux", "-L", s5_sock, "kill-server"], env=s5_env, capture_output=True, timeout=5, check=False)
 
 
+def test_startup_tool_banner(binary: Path, root: Path) -> None:
+    socket = "flotilla-tools-" + uuid.uuid4().hex[:8]
+    env = make_env(root, socket)
+    env["FLOTILLA_RUNE_SIMULATE_MISSING_TOOLS"] = "gh"
+    try:
+        shown = run_scene(binary, root, env, "tools-banner", [], at=1.5)
+        assert "Missing command-line tools: gh" in shown, shown
+        dismissed = run_scene(
+            binary,
+            root,
+            env,
+            "tools-banner-dismiss",
+            [{"t": 0.6, "key": "startup-warning-dismiss", "type": "tap", "wait_s": 5}],
+            at=1.5,
+        )
+        assert not any("Missing command-line tools" in label for label in dismissed), dismissed
+    finally:
+        subprocess.run(["tmux", "-L", socket, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
+
+
 def test_desktop_parity_flows(binary: Path, root: Path) -> None:
     socket = "flotilla-l3-l7-" + uuid.uuid4().hex[:12]
     env = make_env(root, socket)
@@ -731,10 +753,11 @@ def main():
         test_primary_lifecycle_and_terminal(binary, root / "primary")
         test_desktop_parity_flows(binary, root / "parity")
         test_failure_modes(binary, root / "failures")
+        test_startup_tool_banner(binary, root / "tools")
         failed = False
         print(
             "PASS: isolated create, real agent launch, persisted selection, terminal I/O + resize, "
-            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, and failure modes"
+            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, startup tool banner, and failure modes"
         )
     finally:
         if failed:

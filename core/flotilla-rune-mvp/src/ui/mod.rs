@@ -21,6 +21,7 @@ pub(crate) mod review;
 mod session;
 pub(crate) mod settings;
 pub(crate) mod shell;
+pub(crate) mod tools;
 mod sidebar;
 
 use crate::{AppState, Confirmation, Destination, Request};
@@ -145,6 +146,7 @@ impl Assets {
             icon!("circle-dashed"),
             icon!("folder-plus"),
             icon!("paperclip"),
+            icon!("wrench"),
             icon!("import"),
             icon!("square-arrow-out-up-right"),
         ]

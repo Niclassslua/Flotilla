@@ -66,9 +66,11 @@ Check for clashes with terminal input before claiming a Ctrl chord on Linux. Eac
 ### 3. Startup tool check
 *References:* [Mac StartupWarningBanner.swift](../Flotilla/Features/Settings/StartupWarningBanner.swift) · [StartupCheckViewModel.swift](../Flotilla/Features/Settings/StartupCheckViewModel.swift) · [Rune shell.rs `banners`](../core/flotilla-rune-mvp/src/ui/shell.rs)
 
-- [ ] Probe `git`, the chosen agents, and optional `tmux` / `gh` at launch with core `locate_executable`, off the UI thread.
-- [ ] Show the Mac's non-blocking "Some command-line tools are unavailable" banner in `banner-stack`, listing what each missing tool costs.
-- [ ] Add the tool status list and `Rescan Tools` to Settings › General.
+- [x] Probe `git`, `gh` and `tmux` at launch (`ui/tools.rs`, core `locate_executable_in`). Missing Claude Code and Codex CLI come from the service's existing agent scan. Like the Mac before agents are chosen, other agents are never flagged.
+- [x] Show the Mac's dismissible "Some command-line tools are unavailable" banner at the top of `banner-stack`, listing the missing names (as the Mac does; it doesn't describe what each one costs). Hidden in fixtures.
+- [x] Add Supporting Tools (path or "Not found", plus `Rescan Tools`) to Settings › Agents, where the Mac has it.
+
+*Done December 8, 2026.* The scan is three PATH lookups, so it runs on the UI thread. `FLOTILLA_RUNE_SIMULATE_MISSING_TOOLS=gh,tmux` (or `none`) pins the result, like the Mac's `UI_TESTING_SIMULATE_MISSING_TOOLS`. The headless suite pins `none` and checks that the banner shows and dismisses.
 
 ### 4. Launcher model catalog
 *References:* [Mac ModelCatalogCache.swift](../Flotilla/Services/ModelCatalogCache.swift) · [core agents/fetch.rs](../core/flotilla-core/src/agents/fetch.rs) · [Rune create.rs](../core/flotilla-rune-mvp/src/ui/create.rs)

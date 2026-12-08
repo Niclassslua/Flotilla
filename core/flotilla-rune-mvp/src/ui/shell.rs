@@ -544,7 +544,7 @@ fn detail_heading(key: &str, title: &str) -> El {
 }
 
 pub(super) fn banners(s: &AppState) -> El {
-    let mut stack = col().key("banner-stack").w_full();
+    let mut stack = col().key("banner-stack").w_full().children(super::tools::banner(s));
     if let Some(message) = s.message.as_deref().filter(|_| !s.creating) {
         stack = stack.child(
             caption(message)
