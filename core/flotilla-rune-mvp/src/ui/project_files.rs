@@ -777,8 +777,8 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
             .help("Open in the default application")
             .child(icon(s, "square-arrow-out-up-right", 11.0))
             .child(caption("Open in App"))
-            .on_press_tx(move |s: &mut AppState, tx| {
-                if let Err(error) = tx.open_url(&file_url(&external)) {
+            .on_press(move |s: &mut AppState| {
+                if let Err(error) = open_external(&external) {
                     if let Some(files) = s.project_files.get_mut(&external_root) {
                         files.editor.status = Some(format!("Could not open the file: {error}"));
                     }
@@ -838,26 +838,11 @@ fn is_markdown(path: &Path) -> bool {
         .is_some_and(|ext| matches!(ext.to_ascii_lowercase().as_str(), "md" | "markdown" | "mdx"))
 }
 
-/// `file://` URL with every byte outside the unreserved set and `/` percent-encoded.
-fn file_url(path: &Path) -> String {
-    let mut url = String::from("file://");
-    for byte in path.to_string_lossy().bytes() {
-        if byte.is_ascii_alphanumeric() || b"-._~/".contains(&byte) {
-            url.push(byte as char);
-        } else {
-            url.push_str(&format!("%{byte:02X}"));
-        }
-    }
-    url
+/// Opens `path` in its default application. Rune's `open_url` refuses `file:` links.
+fn open_external(path: &Path) -> std::io::Result<()> {
+    let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
+    let mut child = std::process::Command::new(opener).arg(path).spawn()?;
+    std::thread::spawn(move || child.wait());
+    Ok(())
 }
 
-#[cfg(test)]
-mod file_url_tests {
-    #[test]
-    fn encodes_spaces_and_reserved_bytes() {
-        assert_eq!(
-            super::file_url(std::path::Path::new("/tmp/My Project/#notes?.md")),
-            "file:///tmp/My%20Project/%23notes%3F.md"
-        );
-    }
-}
