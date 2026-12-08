@@ -3587,7 +3587,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.niclassslua.flotilla;
 				SDKROOT = macosx;
 			};
@@ -3635,7 +3635,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.niclassslua.flotilla;
 				SDKROOT = macosx;
 			};
@@ -4057,7 +4057,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.2.0;
+				MARKETING_VERSION = 0.3.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.niclassslua.flotilla.ephemeral;
 				PRODUCT_NAME = "Flotilla Ephemeral";
 				SDKROOT = macosx;

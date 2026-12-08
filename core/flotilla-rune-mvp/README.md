@@ -30,7 +30,7 @@ The initial baseline is Ubuntu 24.04 LTS with Git 2.43+ and tmux 3.4+. Build the
 
 ```sh
 Scripts/package-rune-deb.sh build/linux
-sudo apt install ./build/linux/flotilla-rune_0.1.0_$(dpkg --print-architecture).deb
+sudo apt install ./build/linux/flotilla-rune_0.3.0_$(dpkg --print-architecture).deb
 flotilla-rune
 ```
 
