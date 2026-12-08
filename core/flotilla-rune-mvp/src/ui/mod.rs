@@ -136,6 +136,12 @@ impl Assets {
             icon!("cpu"),
             icon!("users"),
             icon!("circle-arrow-down"),
+            icon!("lock-open"),
+            icon!("message-circle-question"),
+            icon!("clipboard-list"),
+            icon!("octagon-x"),
+            icon!("circle-alert"),
+            icon!("circle-dashed"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))

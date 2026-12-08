@@ -465,6 +465,37 @@ fn column_view(
         .child(body)
 }
 
+/// Status capsule with the Mac `StatusPresentation.glyph` icon.
+fn status_chip(s: &AppState, session: &CoreSessionRecord, ink: rune::Color) -> El {
+    use flotilla_core::domain::SessionWaitingReason as Reason;
+    let glyph = match (session.status, session.waiting_reason) {
+        (Some(SessionStatus::Working), _) => "settings",
+        (Some(SessionStatus::WaitingForInput), Some(Reason::Permission)) => "lock-open",
+        (Some(SessionStatus::WaitingForInput), Some(Reason::Question)) => "message-circle-question",
+        (Some(SessionStatus::WaitingForInput), Some(Reason::PlanApproval)) => "clipboard-list",
+        (Some(SessionStatus::WaitingForInput), Some(Reason::Ci)) => "octagon-x",
+        (Some(SessionStatus::WaitingForInput), None) => "circle-alert",
+        (Some(SessionStatus::ReadyForReview), _) => "circle-check",
+        (Some(SessionStatus::Crashed), _) => "octagon-x",
+        (None, _) => "circle-dashed",
+    };
+    let label = present_status(session.status, session.waiting_reason).label;
+    row()
+        .center_y()
+        .gap(4.0)
+        .px(8.0)
+        .py(4.0)
+        .radius(999.0)
+        .fill(ink.alpha(0.16))
+        .border(borders::HAIRLINE, ink.alpha(0.3))
+        .child(icon(s, glyph, 10.0).pixels_tint(ink))
+        .child(
+            caption(label)
+                .font(rune::TextStyle::new(11.0, 600.0).family(theme::BODY.family))
+                .color(ink),
+        )
+}
+
 fn card_view(
     s: &AppState,
     session: &CoreSessionRecord,
@@ -513,9 +544,14 @@ fn card_view(
         .radius(radii::LARGE)
         .fill(color(dark::surfaces::ELEVATED))
         .hover_fill(color(dark::surfaces::ELEVATED).alpha(0.92))
-        .border(
-            borders::THIN,
-            status_ink.alpha(if is_blocking { 0.65 } else { 0.45 }),
+        // The status colour glows from the top-left corner, like the Mac card.
+        .radial_gradient(
+            [0.0, 0.0],
+            220.0,
+            [
+                (0.0, status_ink.alpha(if is_blocking { 0.3 } else { 0.17 })),
+                (1.0, rune::Color::TRANSPARENT),
+            ],
         )
         .border_sides(
             [
@@ -531,7 +567,7 @@ fn card_view(
             if insert_before {
                 color(dark::accent::OCEAN)
             } else {
-                status_ink.alpha(if is_blocking { 0.65 } else { 0.45 })
+                color(dark::stroke::SUBTLE)
             },
         )
         .opacity(if is_dragging { 0.45 } else { 1.0 });
@@ -593,7 +629,7 @@ fn card_view(
         .w_full()
         .center_y()
         .gap(spacing::SMALL)
-        .child(badge(session, false))
+        .child(status_chip(s, session, status_ink))
         .child(el().grow(1.0))
         .child(diff_badge(s.diff_stats.get(id)));
     if ci_failing {
@@ -612,11 +648,19 @@ fn card_view(
     // Band 4: Optional branch row
     if let Some(worktree) = &session.worktree {
         card = card.child(
-            caption(branch_display_name(worktree.branch_name.clone()))
-                .font(theme::MONO_CAPTION)
-                .color(color(dark::text::SECONDARY))
+            row()
                 .w_full()
-                .truncate(),
+                .center_y()
+                .gap(5.0)
+                .child(icon(s, "git-branch", 10.0).pixels_tint(color(dark::text::MUTED)))
+                .child(
+                    caption(branch_display_name(worktree.branch_name.clone()))
+                        .font(theme::MONO_CAPTION)
+                        .color(color(dark::text::SECONDARY))
+                        .min_w(0.0)
+                        .grow(1.0)
+                        .truncate(),
+                ),
         );
     }
 
