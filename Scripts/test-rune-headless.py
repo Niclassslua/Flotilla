@@ -288,7 +288,23 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             f"expected resized tmux pane (cols > 100, rows >= 35 for the full-height terminal) at 1200x800, got {pane_dims}"
         )
 
-        # Global shortcuts must still work while terminal is focused.
+        # Off macOS a focused terminal keeps plain Ctrl chords (Ctrl+W deletes a word in the
+        # shell); the app's global shortcuts still answer with Shift added.
+        terminal_keeps = run_scene(
+            binary,
+            root,
+            env,
+            "terminal-keeps-ctrl",
+            [
+                {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
+                {"t": 0.9, "key": "session-terminal", "type": "tap", "wait_s": 5},
+                {"t": 1.3, "type": "key", "name": "w", "cmd": True},
+            ],
+            at=2.5,
+        )
+        assert "Terminal output" in terminal_keeps, (
+            "Ctrl+W left the focused terminal instead of reaching the shell"
+        )
         focused_shortcuts = run_scene(
             binary,
             root,
@@ -297,12 +313,12 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             [
                 {"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5},
                 {"t": 0.9, "key": "session-terminal", "type": "tap", "wait_s": 5},
-                {"t": 1.3, "type": "key", "name": "w", "cmd": True},
+                {"t": 1.3, "type": "key", "name": "w", "cmd": True, "shift": True},
             ],
             at=2.5,
         )
         assert "Home" in focused_shortcuts and "Terminal output" not in focused_shortcuts, (
-            "Ctrl+W did not deselect while terminal was focused"
+            "Ctrl+Shift+W did not deselect while terminal was focused"
         )
 
         # Search and Escape.
