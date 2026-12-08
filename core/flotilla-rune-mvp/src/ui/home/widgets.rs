@@ -11,7 +11,7 @@ use flotilla_core::{
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
-mod charts;
+pub(crate) mod charts;
 
 const GAP: f32 = 16.0;
 const CARD_PADDING: f32 = 14.0;

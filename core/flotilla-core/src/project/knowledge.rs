@@ -105,6 +105,19 @@ pub fn scan(kind: Kind, project: &Path, home: Option<&Path>) -> io::Result<Vec<I
     Ok(items)
 }
 
+/// The agent a rule or skill belongs to, from the dot-folder in its path.
+pub fn framework(path: &Path) -> Option<&'static str> {
+    path.components().find_map(|part| match part.as_os_str().to_str()? {
+        ".claude" => Some("Claude"),
+        ".codex" => Some("Codex"),
+        ".cursor" => Some("Cursor"),
+        ".gemini" => Some("Gemini"),
+        ".antigravity" => Some("Antigravity"),
+        ".agents" | ".agent" | "_agents" => Some("Agents"),
+        _ => None,
+    })
+}
+
 /// Starter rule files for an empty project. Text mirrors the Mac `KnowledgeTemplate`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Template {
@@ -282,6 +295,13 @@ pub fn write(root: &Path, path: &Path, original: &str, text: &str) -> io::Result
 mod tests {
     use super::*;
     use std::fs;
+
+    #[test]
+    fn framework_comes_from_the_dot_folder() {
+        assert_eq!(framework(Path::new(".claude/skills/review/SKILL.md")), Some("Claude"));
+        assert_eq!(framework(Path::new(".agents/AGENTS.md")), Some("Agents"));
+        assert_eq!(framework(Path::new("AGENTS.md")), None);
+    }
 
     #[test]
     fn template_is_created_once_and_never_overwrites() -> io::Result<()> {
