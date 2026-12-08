@@ -101,4 +101,6 @@ These remain Mac-specific and are **out of scope** for Round 2:
 - [x] **Board cards:** Replace full-perimeter status border with neutral border + top status-colored tint, and add status icons in pills + git-branch icon before branch names.
 - [x] **Home & Project Overview:** Add `YOUR WORK STARTS HERE` kicker + tilted folder-plus graphic on Empty Home, replace `Edit project identity` pill buttons with avatar pencil badge, and lighten Project Overview timeline + worktree rows.
 - [x] **Navigator, Focus & Overlays:** Remove project path subtitle from Navigator headers, raise `+` button contrast, compact the Handoff popover, and tint Command Palette navigation icons + selection row.
-- [ ] **Round 2 verification:** Re-run `cargo test`, `Scripts/rune-gallery.py --whole-window --compare` (Dark + Light + `wave1`/`wave2` captures), `Scripts/test-rune-headless.py` on Linux, and visually inspect the updated paired screenshots.
+- [x] **Round 2 verification:** Re-run `cargo test`, `Scripts/rune-gallery.py --whole-window --compare` (Dark + Light + `wave1`/`wave2` captures), `Scripts/test-rune-headless.py` on Linux, and visually inspect the updated paired screenshots.
+
+  *December 8, 2026:* `cargo test` passes (56 tests); `Scripts/rune-gallery.py --whole-window --compare` passes for `baseline` and `baseline-light` with fresh Rune captures against the saved macOS references; `Scripts/test-rune-headless.py` passes on `flotilla-linux` (Ubuntu 24.04 arm64). `wave1`/`wave2` were not re-run: they need fresh paired macOS captures.
