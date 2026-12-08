@@ -107,7 +107,27 @@ pub fn issue_detail(repository: &str, number: i64) -> Result<IssueDetail, GhErro
     )
 }
 
+/// Opens a pull request for the checked-out branch, titled and described from its
+/// commits (`--fill`). The branch must already be pushed. Returns the PR URL.
+pub fn create_pull_request(repository: &str) -> Result<String, GhError> {
+    let stdout = gh_text(repository, &["pr", "create", "--fill"], 60_000)?;
+    stdout
+        .lines()
+        .rev()
+        .map(str::trim)
+        .find(|line| line.starts_with("https://"))
+        .map(str::to_owned)
+        .ok_or_else(|| GhError::Failed("GitHub CLI did not return a pull request URL.".into()))
+}
+
 fn gh<T: DeserializeOwned>(repository: &str, arguments: &[&str]) -> Result<T, GhError> {
+    let stdout = gh_text(repository, arguments, 15_000)?;
+    serde_json::from_str(&stdout).map_err(|error| {
+        GhError::Failed(format!("Could not read the GitHub CLI response: {error}"))
+    })
+}
+
+fn gh_text(repository: &str, arguments: &[&str], timeout_ms: u64) -> Result<String, GhError> {
     let executable = locate_executable("gh".into(), None, None, vec![]).ok_or(GhError::Missing)?;
     let output = run_command(
         CommandSpec {
@@ -117,7 +137,7 @@ fn gh<T: DeserializeOwned>(repository: &str, arguments: &[&str]) -> Result<T, Gh
             environment_overrides: HashMap::from([("GH_PROMPT_DISABLED".into(), "1".into())]),
             removed_environment_keys: vec!["GH_REPO".into()],
             stdin: None,
-            timeout_ms: Some(15_000),
+            timeout_ms: Some(timeout_ms),
         },
         None,
     )
@@ -130,7 +150,5 @@ fn gh<T: DeserializeOwned>(repository: &str, arguments: &[&str]) -> Result<T, Gh
             message.into()
         }));
     }
-    serde_json::from_str(&output.stdout).map_err(|error| {
-        GhError::Failed(format!("Could not read the GitHub CLI response: {error}"))
-    })
+    Ok(output.stdout)
 }
