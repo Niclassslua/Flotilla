@@ -143,6 +143,8 @@ impl Assets {
             icon!("circle-alert"),
             icon!("circle-dashed"),
             icon!("folder-plus"),
+            icon!("paperclip"),
+            icon!("square-arrow-out-up-right"),
         ]
         .into_iter()
         .map(|(name, bytes)| (name, cache.svg(bytes, layout::sidebar::ICON_SIZE, 2.0)))

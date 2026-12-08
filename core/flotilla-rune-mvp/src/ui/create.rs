@@ -275,10 +275,28 @@ pub(super) fn view(s: &AppState) -> El {
         }
     }
     let mut issue_section = col().w_full().gap(spacing::X_SMALL);
+    // Attach without the keyboard: the same path as drop and paste.
+    let mut triggers = row().center_y().gap(spacing::X_SMALL).child(
+        button_content("launcher-attach", "Attach Files…")
+            .help("Attach Files…")
+            .fill(rune::Color::TRANSPARENT)
+            .disabled(s.busy)
+            .child(icon(s, "paperclip", 12.0).pixels_tint(color(dark::text::MUTED)))
+            .on_press_tx(|_: &mut AppState, tx| {
+                tx.open_files(
+                    rune::FileDialogOptions::default(),
+                    |s: &mut AppState, result, tx| match result {
+                        Ok(Some(paths)) => attach_files(s, &paths, tx),
+                        Err(error) => s.message = Some(error.to_string()),
+                        Ok(None) => {}
+                    },
+                );
+            }),
+    );
     if s.issue_draft.is_none() {
         if let Some(proj) = project {
             let root = proj.root_path.clone();
-            issue_section = issue_section.child(
+            triggers = triggers.child(
                 button_content("launcher-from-issue", "From Issue…")
                     .fill(rune::Color::TRANSPARENT)
                     .child(caption("#").font(theme::MONO_CAPTION).color(color(dark::text::MUTED)))
@@ -373,6 +391,7 @@ pub(super) fn view(s: &AppState) -> El {
             }
         }
     }
+    let issue_section = col().w_full().gap(spacing::X_SMALL).child(triggers).child(issue_section);
     if !is_worktree && supports_worktree {
         workspace = workspace.child(
             caption("Shared checkout — concurrent sessions can conflict.")
