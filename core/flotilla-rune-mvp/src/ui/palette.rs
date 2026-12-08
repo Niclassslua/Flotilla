@@ -405,6 +405,7 @@ pub(super) fn view(s: &AppState) -> El {
         .grow(1.0)
         .min_h(0.0)
         .py(spacing::SMALL)
+        .px(spacing::SMALL)
         .gap(1.0)
         .scroll(rune::ScrollSpec::default());
 
@@ -442,10 +443,10 @@ pub(super) fn view(s: &AppState) -> El {
                 .w_full()
                 .px(spacing::MEDIUM)
                 .py(spacing::SMALL)
-                .radius(0.0)
+                .radius(radii::SMALL)
                 .gap(spacing::MEDIUM)
                 .fill(if is_selected {
-                    color(dark::text::INTERACTIVE).alpha(0.22)
+                    color(dark::text::INTERACTIVE).alpha(0.2)
                 } else {
                     rune::Color::TRANSPARENT
                 })
@@ -459,7 +460,7 @@ pub(super) fn view(s: &AppState) -> El {
                         .child(
                             text(item.title)
                                 .font(rune::TextStyle {
-                                    weight: if is_selected { 600.0 } else { 500.0 },
+                                    weight: 400.0,
                                     ..theme::BODY
                                 })
                                 .truncate(),
@@ -467,8 +468,11 @@ pub(super) fn view(s: &AppState) -> El {
                         .child(caption(item.subtitle).truncate()),
                 )
                 .child(
-                    caption(if is_selected { "↩" } else { "" })
-                        .color(color(dark::text::SECONDARY)),
+                    caption("↩").color(color(if is_selected {
+                        dark::text::SECONDARY
+                    } else {
+                        dark::stroke::MEDIUM
+                    })),
                 );
             if item.enabled {
                 entry = entry.on_press_tx(move |s: &mut AppState, tx| {

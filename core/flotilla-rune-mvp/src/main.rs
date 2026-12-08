@@ -1749,11 +1749,11 @@ mod tests {
         rt.update(|s, tx| {
             s.remember_overlay_focus(tx);
             s.handoff = Some(claude_id);
-            tx.focus("session-handoff-close", true);
+            tx.focus("session-handoff-menu", true);
         });
         let _ = rt.frame(0.0);
         rt.update(|_, tx| focused = tx.focused().map(str::to_owned));
-        assert_eq!(focused.as_deref(), Some("session-handoff-close"));
+        assert_eq!(focused.as_deref(), Some("session-handoff-menu"));
         rt.update(|s, tx| handled = on_key(s, &esc, tx));
         assert!(handled);
         assert!(rt.state.handoff.is_none());
