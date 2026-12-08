@@ -157,6 +157,7 @@ pub(crate) struct Files {
     operation_error: Option<String>,
     editor: Editor,
     error: Option<String>,
+    hovered: Option<PathBuf>,
     /// Markdown files open as a preview until the user picks Edit.
     edit_markdown: bool,
 }
@@ -536,7 +537,7 @@ pub(crate) fn view(s: &AppState, root: &str) -> El {
         return pane("project-files").child(status("Loading files…"));
     };
     let mut list = col().key("project-files-tree").gap(3.0).w_full();
-    list = tree_rows(files, root, Path::new(""), 0, list);
+    list = tree_rows(s, files, root, Path::new(""), 0, list);
     let list = list
         .grow(1.0)
         .min_h(0.0)
@@ -634,7 +635,39 @@ fn file_badge_color(path: &Path) -> u32 {
     }
 }
 
-fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list: El) -> El {
+/// The agent a path belongs to, by name or dot-folder (Mac `MaterialFileIcon` brand logos).
+pub(super) fn path_agent(path: &Path) -> Option<AgentKind> {
+    let path = path.to_string_lossy().to_lowercase();
+    [
+        ("gemini", AgentKind::Antigravity),
+        ("antigravity", AgentKind::Antigravity),
+        ("claude", AgentKind::ClaudeCode),
+        ("codex", AgentKind::CodexCli),
+        ("cursor", AgentKind::CursorAgent),
+    ]
+    .into_iter()
+    .find_map(|(name, agent)| path.contains(name).then_some(agent))
+}
+
+/// Mac `MaterialFileIcon`, reduced: agent logos, `M↓` for Markdown, else a tinted file or folder.
+pub(super) fn file_glyph(s: &AppState, path: &Path, directory: bool, size: f32) -> El {
+    if let Some(agent) = path.file_name().map(Path::new).and_then(path_agent) {
+        return logo(s, agent, size);
+    }
+    if directory {
+        return icon(s, "folder", size).pixels_tint(color(dark::text::MUTED));
+    }
+    if matches!(path.extension().and_then(|e| e.to_str()), Some("md" | "mdx" | "markdown")) {
+        return row().size(size, size).center().child(
+            caption("M↓")
+                .font(rune::TextStyle::new(size * 0.55, 700.0).family(theme::BODY.family))
+                .color(color(0x4A9EFF)),
+        );
+    }
+    icon(s, "file", size).pixels_tint(color(file_badge_color(path)))
+}
+
+fn tree_rows(s: &AppState, files: &Files, root: &str, directory: &Path, depth: usize, mut list: El) -> El {
     let query = files.search.text.trim().to_lowercase();
     for entry in files.directories.get(directory).into_iter().flatten() {
         let path = &entry.path;
@@ -645,11 +678,7 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
         let directory = entry.directory;
         let expanded = directory && files.directories.contains_key(path);
         let selected = files.active.as_ref() == Some(path);
-        let label = match (directory, expanded) {
-            (true, true) => format!("▾ {name}"),
-            (true, false) => format!("▸ {name}"),
-            _ => name.into_owned(),
-        };
+        let label = name.into_owned();
         let row_path = path.clone();
         let row_root = root.to_owned();
         let mut btn = button_content(format!("project-files-row-{}", path.display()), &label)
@@ -667,13 +696,11 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
             })
             .checked(if directory { expanded } else { selected })
             .disabled(!directory && files.editor.dirty());
-        if !directory {
-            btn = btn.child(
-                el().size(6.0, 6.0)
-                    .radius(3.0)
-                    .fill(color(file_badge_color(path))),
-            );
-        }
+        btn = btn
+            .child(row().w(10.0).center().children(directory.then(|| {
+                icon(s, if expanded { "chevron-down" } else { "chevron-right" }, 9.0).pixels_tint(color(dark::text::MUTED))
+            })))
+            .child(file_glyph(s, path, directory, 14.0));
         btn = btn
             .child(caption(&label).color(color(if selected {
                 dark::text::PRIMARY
@@ -698,11 +725,22 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
         let menu_root = root.to_owned();
         let context_menu = menu.clone();
         let context_root = menu_root.clone();
+        let hover_root = root.to_owned();
+        let hover_path = path.clone();
+        let revealed = selected || files.hovered.as_ref() == Some(path);
         list =
             list.child(
                 row()
                     .w_full()
                     .center_y()
+                    .on_hover_change(move |s: &mut AppState, inside, _| {
+                        let files = s.project_files.get_mut(&hover_root).unwrap();
+                        if inside {
+                            files.hovered = Some(hover_path.clone());
+                        } else if files.hovered.as_ref() == Some(&hover_path) {
+                            files.hovered = None;
+                        }
+                    })
                     .child(btn.w(0.0).grow(1.0).on_secondary_press(
                         move |s: &mut AppState, _, tx| {
                             open_action(s, &context_root, context_menu.clone(), tx);
@@ -713,6 +751,7 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
                             format!("project-files-actions-{}", path.display()),
                             &format!("Actions for {}", path.display()),
                         )
+                        .opacity(if revealed { 1.0 } else { 0.0 })
                         .child(caption("⋯"))
                         .on_press_tx(move |s: &mut AppState, tx| {
                             open_action(s, &menu_root, menu.clone(), tx)
@@ -720,7 +759,7 @@ fn tree_rows(files: &Files, root: &str, directory: &Path, depth: usize, mut list
                     ),
             );
         if expanded {
-            list = tree_rows(files, root, path, depth + 1, list);
+            list = tree_rows(s, files, root, path, depth + 1, list);
         }
     }
     list
@@ -739,7 +778,7 @@ fn document(s: &AppState, files: &Files, root: &str) -> El {
         .w_full()
         .center_y()
         .gap(spacing::SMALL)
-        .child(icon(s, "file", 19.0).pixels_tint(color(file_badge_color(path))))
+        .child(file_glyph(s, path, false, 19.0))
         .child(
             col()
                 .grow(1.0)
@@ -839,7 +878,7 @@ fn is_markdown(path: &Path) -> bool {
 }
 
 /// Opens `path` in its default application. Rune's `open_url` refuses `file:` links.
-fn open_external(path: &Path) -> std::io::Result<()> {
+pub(super) fn open_external(path: &Path) -> std::io::Result<()> {
     let opener = if cfg!(target_os = "macos") { "open" } else { "xdg-open" };
     let mut child = std::process::Command::new(opener).arg(path).spawn()?;
     std::thread::spawn(move || child.wait());

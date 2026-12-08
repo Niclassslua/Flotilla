@@ -31,7 +31,7 @@ fn chart_removed() -> rune::Color {
 }
 
 /// `AgentBrand.accentColor(for:)`, dark appearance.
-fn agent_color(agent: AgentKind) -> rune::Color {
+pub(crate) fn agent_color(agent: AgentKind) -> rune::Color {
     match agent {
         AgentKind::ClaudeCode => theme::color(0xC66F51),
         AgentKind::CodexCli => theme::color(0x6D8DF0),

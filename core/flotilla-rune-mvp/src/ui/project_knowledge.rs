@@ -152,6 +152,7 @@ impl Knowledge {
                         path: PathBuf::from(name),
                         global: false,
                         title: name.to_owned(),
+                        description: String::new(),
                         modified: None,
                         bytes: 0,
                     });
@@ -427,16 +428,25 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
         return unavailable(s, glyph, &title, message).key("project-knowledge-empty");
     }
     let mut group = None;
-    for item in visible {
+    for item in visible.iter().copied() {
         if group != Some(item.global) {
             group = Some(item.global);
+            let count = visible.iter().filter(|other| other.global == item.global).count();
             list = list.child(
-                caption(if item.global { "GLOBAL" } else { "PROJECT" })
-                    .font(theme::MONO_CAPTION)
-                    .color(color(dark::text::MUTED))
-                    .px(spacing::SMALL)
-                    .pt(spacing::SMALL)
-                    .pb(4.0),
+                row()
+                    .w_full()
+                    .center_y()
+                    .gap(6.0)
+                    .px(spacing::MEDIUM)
+                    .py(spacing::SMALL)
+                    .fill(color(dark::surfaces::PANEL))
+                    .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE))
+                    .child(
+                        caption(if item.global { "GLOBAL" } else { "PROJECT" })
+                            .font(rune::TextStyle::new(11.0, 600.0).tracking(0.6).family(theme::BODY.family))
+                            .color(color(dark::text::MUTED)),
+                    )
+                    .child(caption(count.to_string()).font(rune::TextStyle::new(10.0, 400.0).family(theme::MONO_CAPTION.family)).color(color(dark::text::MUTED))),
             );
         }
         let item = item.clone();
@@ -446,18 +456,15 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
             .selected
             .as_ref()
             .is_some_and(|current| current.global == item.global && current.path == item.path);
-        let column = |value: String, width: f32| {
-            caption(value)
-                .font(theme::MONO_CAPTION)
-                .color(color(dark::text::MUTED))
-                .w(width)
-                .truncate()
-        };
         let title_font = if kind == Kind::Rules {
             rune::TextStyle::new(12.0, 500.0).family(theme::MONO_CAPTION.family)
         } else {
             rune::TextStyle::new(12.0, 500.0).family(theme::BODY.family)
         };
+        let small = rune::TextStyle::new(10.0, 400.0).family(theme::BODY.family);
+        let small_mono = rune::TextStyle::new(10.0, 400.0).family(theme::MONO_CAPTION.family);
+        let framework = (kind == Kind::Skills).then(|| knowledge::framework(&item.path)).flatten();
+        let tint = item_tint(&item, kind);
         let modified = item.modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok());
         list = list
             .child(
@@ -468,53 +475,46 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
                 .checked(selected)
                 .w_full()
                 .h(38.0)
-                .px(spacing::SMALL)
+                .px(spacing::MEDIUM)
                 .gap(spacing::SMALL)
-                .radius(radii::SMALL)
+                .radius(0.0)
                 .fill(if selected {
-                    color(dark::text::PRIMARY).alpha(0.08)
+                    color(dark::accent::OCEAN).alpha(0.12)
                 } else {
                     rune::Color::TRANSPARENT
                 })
+                .hover_fill(color(dark::text::PRIMARY).alpha(0.05))
+                .help(&item.path.display().to_string())
                 .disabled(knowledge.editor.dirty())
+                .child(el().absolute(0.0, 0.0).w(2.0).h(38.0).fill(if selected { tint } else { rune::Color::TRANSPARENT }))
+                .child(icon_tile(s, &item, kind, 22.0, selected))
                 .child(
                     col()
                         .grow(1.0)
                         .min_w(0.0)
                         .gap(1.0)
                         .child(text(&item.title).font(title_font).w_full().truncate_middle())
-                        .child(
-                            caption(item.path.display().to_string())
-                                .color(color(dark::text::MUTED))
-                                .w_full()
-                                .truncate_middle(),
-                        ),
+                        .child(caption(&item.description).font(small).color(color(dark::text::MUTED)).w_full().truncate()),
                 )
-                .child(
-                    caption(knowledge::framework(&item.path).unwrap_or(""))
-                        .color(color(dark::accent::OCEAN))
-                        .w(56.0)
-                        .truncate(),
-                )
+                .children(framework.map(|name| {
+                    caption(name).font(rune::TextStyle::new(10.0, 500.0).family(theme::BODY.family)).color(tint).w(56.0).truncate()
+                }))
                 .child(
                     row().w(64.0).justify_end().child(
-                        caption(byte_size(item.bytes)).font(theme::MONO_CAPTION).color(color(
-                            if item.bytes == 0 {
-                                dark::status::WAITING
-                            } else {
-                                dark::text::MUTED
-                            },
+                        caption(byte_size(item.bytes)).font(small_mono).color(color(
+                            if item.bytes == 0 { dark::status::WAITING } else { dark::text::MUTED },
                         )),
                     ),
                 )
                 .child(
-                    row().w(62.0).justify_end().child(column(
-                        modified.map_or_else(
+                    row().w(62.0).justify_end().child(
+                        caption(modified.map_or_else(
                             || "—".into(),
                             |since| super::home::widgets::charts::month_day((since.as_secs() / 86_400) as i64),
-                        ),
-                        62.0,
-                    ))
+                        ))
+                        .font(small_mono)
+                        .color(color(dark::text::MUTED)),
+                    ),
                 )
                 .on_press(move |s: &mut AppState| {
                     s.project_knowledge
@@ -528,13 +528,51 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
     list
 }
 
-/// `0 B`, `912 B`, `4.2 KB`, `1.3 MB`.
+/// Mac `formatByteSize` (`ByteCountFormatter`, file style): `empty`, `20 bytes`, `4 KB`, `1.3 MB`.
 fn byte_size(bytes: u64) -> String {
     match bytes {
-        0..=999 => format!("{bytes} B"),
-        1_000..=999_999 => format!("{:.1} KB", bytes as f64 / 1_000.0),
+        0 => "empty".into(),
+        1 => "1 byte".into(),
+        2..=999 => format!("{bytes} bytes"),
+        1_000..=999_999 => format!("{} KB", (bytes as f64 / 1_000.0).round()),
         _ => format!("{:.1} MB", bytes as f64 / 1_000_000.0),
     }
+}
+
+/// Mac `KnowledgeItem.framework`: skills carry their agent; rules are plain files.
+fn item_agent(item: &Item, kind: Kind) -> Option<AgentKind> {
+    match kind {
+        Kind::Skills => match knowledge::framework(&item.path)? {
+            "Claude" => Some(AgentKind::ClaudeCode),
+            "Codex" => Some(AgentKind::CodexCli),
+            "Cursor" => Some(AgentKind::CursorAgent),
+            "Gemini" | "Antigravity" => Some(AgentKind::Antigravity),
+            _ => None,
+        },
+        Kind::Rules => None,
+    }
+}
+
+/// Mac `AgentBrand.accentColor(for:)`, else the app accent.
+fn item_tint(item: &Item, kind: Kind) -> rune::Color {
+    item_agent(item, kind).map_or(color(dark::accent::OCEAN), super::home::widgets::charts::agent_color)
+}
+
+/// Mac `KnowledgeIconTile`: a tinted rounded square holding the agent logo or file icon.
+fn icon_tile(s: &AppState, item: &Item, kind: Kind, size: f32, highlighted: bool) -> El {
+    let tint = item_tint(item, kind);
+    let glyph = match item_agent(item, kind) {
+        Some(agent) => logo(s, agent, size * 0.62),
+        None if kind == Kind::Skills => icon(s, "skills", size * 0.5).pixels_tint(tint),
+        None => super::project_files::file_glyph(s, &item.path, false, size * 0.62),
+    };
+    row()
+        .size(size, size)
+        .center()
+        .radius(size * 0.25)
+        .fill(tint.alpha(if highlighted { 0.18 } else { 0.10 }))
+        .border(borders::HAIRLINE, tint.alpha(if highlighted { 0.35 } else { 0.15 }))
+        .child(glyph)
 }
 
 /// Same copy as the Mac `KnowledgeEmptyState`.
@@ -573,11 +611,75 @@ fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
     let edit_key = key.clone();
     let discard_key = key.clone();
     let save_key = key.clone();
-    let mut header = row()
+    let base = if item.global { knowledge.home.clone().unwrap_or_default() } else { PathBuf::from(root) };
+    let full = base.join(&item.path);
+    let title_font = rune::TextStyle::new(18.0, 700.0).family(if kind == Kind::Rules { theme::MONO_CAPTION.family } else { theme::BODY.family });
+    let meta = rune::TextStyle::new(11.0, 400.0).family(theme::BODY.family);
+    let mut chips = row()
+        .w_full()
         .center_y()
-        .gap(spacing::SMALL)
-        .child(text(&item.title).wrap())
-        .child(el().grow(1.0));
+        .gap(8.0)
+        .child(text(&item.title).font(title_font).min_w(0.0).truncate_middle());
+    if let (Some(name), Some(_)) = (knowledge::framework(&item.path).filter(|_| kind == Kind::Skills), item_agent(item, kind)) {
+        let tint = item_tint(item, kind);
+        chips = chips.child(caption(name).font(rune::TextStyle::new(11.0, 600.0).family(theme::BODY.family)).color(tint).px(6.0).py(2.0).radius(8.0).fill(tint.alpha(0.12)));
+    }
+    chips = chips.child(
+        row()
+            .center_y()
+            .gap(4.0)
+            .px(7.0)
+            .py(2.0)
+            .radius(8.0)
+            .fill(color(dark::surfaces::ELEVATED))
+            .child(icon(s, if item.global { "globe" } else { "folder" }, 9.0))
+            .child(caption(if item.global { "global" } else { "project" }).font(rune::TextStyle::new(11.0, 500.0).family(theme::BODY.family)).color(color(dark::text::SECONDARY))),
+    );
+    let modified = item.modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok());
+    let ribbon = row()
+        .center_y()
+        .gap(spacing::MEDIUM)
+        .child(
+            row().center_y().gap(4.0)
+                .child(icon(s, "file", 9.0).pixels_tint(color(if item.bytes == 0 { dark::status::WAITING } else { dark::text::MUTED })))
+                .child(caption(byte_size(item.bytes)).font(meta).color(color(dark::text::SECONDARY))),
+        )
+        .children(modified.map(|since| {
+            row().center_y().gap(4.0)
+                .child(icon(s, "clock", 9.0).pixels_tint(color(dark::text::MUTED)))
+                .child(caption(super::home::widgets::compact_age(since.as_secs() as i64 * 1000)).font(meta).color(color(dark::text::SECONDARY)))
+        }));
+    let external = full.clone();
+    let external_key = key.clone();
+    let mut header = row()
+        .w_full()
+        .items_start()
+        .gap(spacing::MEDIUM)
+        .child(icon_tile(s, item, kind, 44.0, false))
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(4.0)
+                .child(chips)
+                .children((!item.description.is_empty()).then(|| {
+                    caption(&item.description).font(rune::TextStyle::new(13.0, 400.0).family(theme::BODY.family)).color(color(dark::text::SECONDARY)).w_full().wrap()
+                }))
+                .child(ribbon.pt(2.0)),
+        )
+        .child(
+            button_content("project-knowledge-open-external", "Open in default application")
+                .help("Open in default system application")
+                .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
+                .child(icon(s, "square-arrow-out-up-right", 12.0))
+                .on_press(move |s: &mut AppState| {
+                    if let Err(error) = super::project_files::open_external(&external) {
+                        if let Some(state) = s.project_knowledge.get_mut(&external_key) {
+                            state.editor.status = Some(format!("Could not open the file: {error}"));
+                        }
+                    }
+                }),
+        );
     if knowledge.editing {
         header = header
             .child(button("project-knowledge-cancel", "Cancel").on_press(
@@ -592,7 +694,7 @@ fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
                     .on_press(move |s: &mut AppState| save(s, &save_key.0, kind)),
             );
     } else if knowledge.editor.content().is_some() {
-        header = header.child(button("project-knowledge-edit", "Edit").on_press_tx(
+        header = header.child(button_content("project-knowledge-edit", "Edit").border(borders::HAIRLINE, color(dark::stroke::SUBTLE)).child(icon(s, "pencil", 11.0)).child(caption("Edit")).on_press_tx(
             move |s: &mut AppState, tx| {
                 let catalog = s.project_knowledge.get_mut(&edit_key).unwrap();
                 catalog.editing = true;
@@ -601,7 +703,13 @@ fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
             },
         ));
     }
-    let mut panel = panel.child(header);
+    let mut panel = panel.child(
+        header
+            .px(spacing::LARGE)
+            .py(spacing::MEDIUM)
+            .fill(color(dark::surfaces::PANEL))
+            .border_sides([0.0, 0.0, borders::HAIRLINE, 0.0], color(dark::stroke::SUBTLE)),
+    );
     if let Some(message) = &knowledge.editor.status {
         panel = panel.child(status(message));
     }
@@ -615,7 +723,7 @@ fn detail(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
             "Instruction contents",
         ));
     }
-    let content = super::markdown::view(contents).key("project-knowledge-reader");
+    let content = super::markdown::view(knowledge::body(contents)).key("project-knowledge-reader");
     panel.child(
         col()
             .key("project-knowledge-document-scroll")

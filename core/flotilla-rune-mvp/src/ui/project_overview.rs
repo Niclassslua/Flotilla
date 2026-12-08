@@ -63,7 +63,6 @@ pub(super) fn view(s: &AppState, id: &str) -> El {
             s,
             project,
             repo,
-            active,
             days.iter().map(|day| day.count).sum(),
         ))
         .child(
@@ -111,35 +110,54 @@ fn masthead(
     s: &AppState,
     project: &CoreProjectRecord,
     repo: Option<&Repository>,
-    active: usize,
     commits: usize,
 ) -> El {
     let branch = repo.and_then(|repo| repo.branch.as_deref());
-    let branch_label = branch.unwrap_or("Git");
+    let branch_label = branch.map_or_else(|| "—".to_owned(), |b| flotilla_core::domain::branch_display_name(b.to_owned()));
+    let mono = rune::TextStyle::new(12.0, 400.0).family(theme::MONO_CAPTION.family);
+    let dot = || caption("·").font(mono).color(color(dark::stroke::MEDIUM));
+    let segment = |key: &str, label: &str, changes: bool| {
+        git_link(key.to_owned(), label, project, GitContext { changes, ..GitContext::default() })
+            .padding(0.0)
+            .fill(rune::Color::TRANSPARENT)
+    };
+    let stat = repo.and_then(|repo| repo.changes.clone()).unwrap_or_default();
+    let unpushed = repo.and_then(|repo| repo.unpushed).unwrap_or(0);
+    // Mac `instrumentRow`: branch · ↑unpushed · churn or clean · files · commits/wk.
     let mut instruments = row()
         .w_full()
         .flex_wrap()
         .center_y()
         .gap(spacing::SMALL)
+        .pl(42.0 + spacing::MEDIUM)
         .child(
-            git_link(
-                "project-overview-git",
-                branch_label,
-                project,
-                GitContext::default(),
-            )
-            .child(icon(s, "git", 13.0))
-            .child(caption(branch_label).font(theme::MONO_CAPTION)),
-        )
-        .child(
-            caption(format!("{}/wk", quantity(active, "session", "sessions")))
-                .font(theme::MONO_CAPTION),
+            segment("project-overview-git", &branch_label, false)
+                .gap(5.0)
+                .child(icon(s, "git-branch", 11.0))
+                .child(caption(&branch_label).font(mono)),
         );
-    if repo.is_some_and(|repo| repo.history_error.is_none()) {
-        instruments = instruments.child(
-            caption(format!("{}/wk", quantity(commits, "commit", "commits")))
-                .font(theme::MONO_CAPTION),
+    if unpushed > 0 {
+        instruments = instruments.child(dot()).child(
+            segment("project-overview-unpushed", &format!("{unpushed} unpushed"), false)
+                .child(caption(format!("↑{unpushed}")).font(mono).color(color(dark::status::REVIEW))),
         );
+    }
+    let clean = stat.additions == 0 && stat.deletions == 0;
+    instruments = instruments.children(repo.is_some().then(dot)).children(repo.is_some().then(|| if clean {
+        segment("project-overview-diff", "Working tree clean", true).child(caption("clean").font(mono).color(color(dark::status::WORKING)))
+    } else {
+        segment("project-overview-diff", &format!("+{} −{}", stat.additions, stat.deletions), true)
+            .gap(6.0)
+            .child(caption(format!("+{}", stat.additions)).font(mono).color(color(dark::diff::ADDED)))
+            .child(caption(format!("−{}", stat.deletions)).font(mono).color(color(dark::diff::REMOVED)))
+    }));
+    if stat.files > 0 {
+        let files = quantity(stat.files as usize, "file", "files");
+        instruments = instruments.child(dot()).child(segment("project-overview-files", &files, true).child(caption(&files).font(mono)));
+    }
+    if commits > 0 && repo.is_some_and(|repo| repo.history_error.is_none()) {
+        let label = format!("{}/wk", quantity(commits, "commit", "commits"));
+        instruments = instruments.child(dot()).child(segment("project-overview-commits", &label, false).child(caption(&label).font(mono)));
     }
     col()
         .key("project-overview-masthead")
@@ -213,8 +231,7 @@ fn feed(
     let mut feed = col()
         .key("project-overview-feed")
         .label("Activity")
-        .w_full()
-        .gap(spacing::X_SMALL);
+        .w_full();
     if !s.fixture && repo.is_none() {
         feed = feed.child(caption("Loading commits…").role("status"));
     } else if let Some(error) = repo.and_then(|repo| repo.history_error.as_ref()) {
@@ -244,48 +261,51 @@ fn feed(
             }
         };
         if label != group {
+            let band = section_label(label).pb(spacing::SMALL).pt(if group.is_empty() { 0.0 } else { spacing::LARGE });
+            feed = feed.child(if label == "Needs you" { band.color(color(dark::status::WAITING)) } else { band });
             group = label;
-            feed = feed.child(
-                caption(label.to_uppercase())
-                    .font(theme::MONO_CAPTION)
-                    .pt(spacing::SMALL),
-            );
         }
         let time = relative_activity(entry.timestamp(), now_unix_ms());
+        let hero = !hero_shown
+            && matches!(&entry, Entry::Session(session) if matches!(
+                session.status,
+                Some(SessionStatus::WaitingForInput | SessionStatus::Working)
+            ));
+        hero_shown |= hero;
+        // Mac `node(for:hero:)`: a status dot for sessions (ringed on the hero), a hollow ring for commits.
+        let node = match &entry {
+            Entry::Session(session) => {
+                let ink = status_ink(present_status(session.status, session.waiting_reason).color);
+                let size = if hero { 10.0 } else { 8.0 };
+                let mut node = el().size(17.0, 17.0).center().radius(8.5);
+                if hero {
+                    node = node.border(3.0, ink.alpha(0.30));
+                }
+                node.child(el().size(size, size).radius(size / 2.0).fill(ink))
+            }
+            Entry::Commit(_) => el().size(17.0, 17.0).center().child(el().size(8.0, 8.0).radius(4.0).border(1.5, color(dark::text::MUTED))),
+        };
         feed = feed.child(
             row()
                 .w_full()
                 .gap(spacing::SMALL)
                 .items_stretch()
                 .child(
-                    caption(time)
-                        .font(theme::MONO_CAPTION)
+                    row()
                         .w(42.0)
-                        .pt(spacing::SMALL),
+                        .justify_end()
+                        .pt(spacing::SMALL)
+                        .child(caption(time).font(rune::TextStyle::new(11.0, 400.0).family(theme::MONO_CAPTION.family)).color(color(dark::text::MUTED))),
                 )
                 .child(
-                    el().w(8.0)
-                        .border_sides(
-                            [0.0, borders::HAIRLINE, 0.0, 0.0],
-                            color(dark::stroke::SUBTLE),
-                        )
-                        .child(el().size(6.0, 6.0).radius(3.0).mt(11.0).ml(4.0).fill(color(
-                            if matches!(&entry, Entry::Session(_)) {
-                                dark::accent::OCEAN
-                            } else {
-                                dark::text::MUTED
-                            },
-                        ))),
+                    col()
+                        .w(20.0)
+                        .items_center()
+                        .child(el().w(1.5).h(6.0).fill(color(dark::stroke::MEDIUM)))
+                        .child(node)
+                        .child(el().w(1.5).grow(1.0).fill(color(dark::stroke::MEDIUM))),
                 )
-                .child({
-                    let hero = !hero_shown
-                        && matches!(&entry, Entry::Session(session) if matches!(
-                            session.status,
-                            Some(SessionStatus::WaitingForInput | SessionStatus::Working)
-                        ));
-                    hero_shown |= hero;
-                    entry_row(s, project, entry, hero)
-                }),
+                .child(entry_row(s, project, entry, hero)),
         );
     }
     if commits.len() > COMMIT_PREVIEW {
@@ -335,31 +355,48 @@ fn entry_row(s: &AppState, project: &CoreProjectRecord, entry: Entry<'_>, hero: 
     match entry {
         Entry::Session(session) => {
             let id = session.id.clone();
-            let mut body = col()
-                .grow(1.0)
-                .min_w(0.0)
-                .gap(4.0)
-                .child(text(&session.title).w_full().truncate());
-            if let Some(line) = last_output(&session.terminal_scrollback) {
-                body = body.child(caption(line).font(theme::MONO_CAPTION).w_full().truncate());
+            let ink = status_ink(present_status(session.status, session.waiting_reason).color);
+            let mut title = row()
+                .w_full()
+                .center_y()
+                .gap(spacing::SMALL)
+                .child(
+                    text(&session.title)
+                        .font(rune::TextStyle::new(if hero { 16.0 } else { 14.0 }, 600.0).family(theme::BODY.family))
+                        .color(color(if hero { dark::text::PRIMARY } else { dark::text::SECONDARY }))
+                        .min_w(0.0)
+                        .truncate(),
+                );
+            if let Some(worktree) = &session.worktree {
+                title = title.child(
+                    caption(flotilla_core::domain::branch_display_name(worktree.branch_name.clone()))
+                        .font(rune::TextStyle::new(10.0, 400.0).family(theme::MONO_CAPTION.family))
+                        .color(color(dark::text::MUTED))
+                        .max_w(200.0)
+                        .truncate_middle(),
+                );
             }
-            let accent = color(dark::accent::OCEAN);
+            title = title
+                .child(el().grow(1.0))
+                .children(s.diff_stats.get(&id).map(super::project_git::stat_chips))
+                .child(badge(session, false))
+                .child(caption(session.agent.display_name()).font(rune::TextStyle::new(11.0, 400.0).family(theme::BODY.family)));
+            let live = matches!(session.status, Some(SessionStatus::Working | SessionStatus::WaitingForInput));
+            let second = if live {
+                last_output(&session.terminal_scrollback).map(|line| caption(line).font(rune::TextStyle::new(11.0, 400.0).family(theme::MONO_CAPTION.family)).color(color(dark::text::MUTED)).w_full().truncate())
+            } else {
+                (!session.goal.is_empty()).then(|| caption(&session.goal).font(rune::TextStyle::new(12.0, 400.0).family(theme::BODY.family)).color(color(dark::text::MUTED)).w_full().truncate())
+            };
             button_content(format!("project-feed-session-{id}"), &session.title)
                 .grow(1.0)
                 .min_w(0.0)
-                .padding(spacing::SMALL)
-                .fill(if hero {
-                    accent.alpha(0.08)
-                } else {
-                    rune::Color::TRANSPARENT
-                })
-                .border(
-                    borders::HAIRLINE,
-                    if hero { accent.alpha(0.3) } else { rune::Color::TRANSPARENT },
-                )
-                .child(logo(s, session.agent, 15.0))
-                .child(body)
-                .child(badge(session, false))
+                .mb(spacing::LARGE)
+                .px(if hero { spacing::MEDIUM } else { 0.0 })
+                .py(if hero { spacing::SMALL + 2.0 } else { 0.0 })
+                .radius(radii::MEDIUM)
+                .fill(if hero { ink.alpha(0.10) } else { rune::Color::TRANSPARENT })
+                .border(borders::THIN, if hero { ink.alpha(0.28) } else { rune::Color::TRANSPARENT })
+                .child(col().w_full().min_w(0.0).gap(if hero { 5.0 } else { 4.0 }).child(title).children(second))
                 .on_press(move |s: &mut AppState| s.select(id.clone()))
         }
         Entry::Commit(commit) => git_link(
@@ -373,11 +410,14 @@ fn entry_row(s: &AppState, project: &CoreProjectRecord, entry: Entry<'_>, hero: 
         )
         .grow(1.0)
         .min_w(0.0)
-        .padding(spacing::SMALL)
+        .padding(0.0)
+        .pt(1.0)
+        .mb(spacing::LARGE)
+        .items_start()
         .fill(rune::Color::TRANSPARENT)
-        .child(text(&commit.subject).grow(1.0).min_w(0.0).truncate())
+        .child(text(&commit.subject).font(rune::TextStyle::new(13.0, 400.0).family(theme::BODY.family)).color(color(dark::text::SECONDARY)).grow(1.0).min_w(0.0).truncate())
         .child(diff_badge(Some(&commit.stat)))
-        .child(caption(&commit.short_sha).font(theme::MONO_CAPTION)),
+        .child(caption(&commit.short_sha).font(rune::TextStyle::new(11.0, 400.0).family(theme::MONO_CAPTION.family)).color(color(dark::text::MUTED))),
     }
 }
 
@@ -409,6 +449,34 @@ fn commit_week<'a>(clock: &Clock, commits: &'a [GitCommit]) -> [CommitDay<'a>; 7
     days
 }
 
+fn section_label(label: &str) -> El {
+    caption(label.to_uppercase())
+        .font(rune::TextStyle::new(11.0, 600.0).tracking(0.6).family(theme::BODY.family))
+        .color(color(dark::text::MUTED))
+}
+
+/// Mac `DiffBar`: additions and deletions share the width in proportion.
+fn diff_bar(stat: &GitDiffStat, height: f32) -> El {
+    row()
+        .w_full()
+        .h(height)
+        .gap(2.0)
+        .radius(height / 2.0)
+        .fill(color(dark::stroke::SUBTLE))
+        .children((stat.additions > 0).then(|| el().grow(stat.additions as f32).h_full().radius(height / 2.0).fill(color(dark::diff::ADDED))))
+        .children((stat.deletions > 0).then(|| el().grow(stat.deletions as f32).h_full().radius(height / 2.0).fill(color(dark::diff::REMOVED))))
+}
+
+fn count_chip(label: &str, ink: u32) -> El {
+    caption(label)
+        .font(rune::TextStyle::new(10.0, 500.0).family(theme::MONO_CAPTION.family))
+        .color(color(ink))
+        .px(5.0)
+        .py(2.0)
+        .radius(8.0)
+        .fill(color(ink).alpha(0.12))
+}
+
 fn context(
     s: &AppState,
     project: &CoreProjectRecord,
@@ -417,6 +485,45 @@ fn context(
     days: &[CommitDay; 7],
     active: usize,
 ) -> El {
+    let stat = repo.and_then(|repo| repo.changes.clone()).unwrap_or_default();
+    let unpushed = repo.and_then(|repo| repo.unpushed).unwrap_or(0);
+    let branch = repo.and_then(|repo| repo.branch.clone()).map_or_else(|| "—".to_owned(), flotilla_core::domain::branch_display_name);
+    let mono = |size: f32, weight: f32| rune::TextStyle::new(size, weight).family(theme::MONO_CAPTION.family);
+    let mut block = col()
+        .w_full()
+        .gap(spacing::SMALL)
+        .child(row().w_full().center_y().child(section_label("Working tree").grow(1.0)).child(icon(s, "chevron-right", 9.0).pixels_tint(color(dark::text::MUTED))))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .gap(6.0)
+                .child(icon(s, "git-branch", 11.0))
+                .child(text(&branch).font(mono(13.0, 500.0)).min_w(0.0).truncate_middle())
+                .child(el().grow(1.0))
+                .children((unpushed > 0).then(|| count_chip(&format!("↑{unpushed}"), dark::status::REVIEW))),
+        );
+    block = if repo.is_none() {
+        block
+    } else if stat.additions == 0 && stat.deletions == 0 {
+        block.child(
+            row()
+                .center_y()
+                .gap(6.0)
+                .child(icon(s, "circle-check", 11.0).pixels_tint(color(dark::status::WORKING)))
+                .child(caption("Working tree clean").font(rune::TextStyle::new(12.0, 400.0).family(theme::BODY.family))),
+        )
+    } else {
+        block.child(diff_bar(&stat, 8.0)).child(
+            row()
+                .w_full()
+                .gap(8.0)
+                .child(caption(format!("+{}", stat.additions)).font(mono(12.0, 400.0)).color(color(dark::diff::ADDED)))
+                .child(caption(format!("−{}", stat.deletions)).font(mono(12.0, 400.0)).color(color(dark::diff::REMOVED)))
+                .child(el().grow(1.0))
+                .child(caption(quantity(stat.files as usize, "file", "files")).font(mono(12.0, 400.0)).color(color(dark::text::MUTED))),
+        )
+    };
     let working_tree = git_link(
         "project-working-tree",
         "Working tree",
@@ -427,40 +534,22 @@ fn context(
         },
     )
     .w_full()
-    .justify_between()
+    .padding(spacing::LARGE)
+    .radius(0.0)
     .fill(rune::Color::TRANSPARENT)
-    .child(
-        col()
-            .gap(4.0)
-            .min_w(0.0)
-            .grow(1.0)
-            .child(caption("WORKING TREE").font(theme::MONO_CAPTION))
-            .child(
-                text(
-                    repo.and_then(|repo| repo.branch.as_deref())
-                        .unwrap_or("Git"),
-                )
-                .w_full()
-                .truncate(),
-            )
-            .child(diff_badge(repo.and_then(|repo| repo.changes.as_ref()))),
-    )
-    .child(icon(s, "chevron-right", 13.0));
-    let chart = week_chart(s.home.clock(), project, days, active);
+    .child(block);
     let section_rule = || el().w_full().h(borders::HAIRLINE).fill(color(dark::stroke::SUBTLE));
     col()
         .key("project-context")
         .label("Project context")
         .h_full()
-        .padding(spacing::MEDIUM)
-        .gap(spacing::MEDIUM)
         .fill(color(dark::surfaces::PANEL))
         .border_sides([0.0, 0.0, 0.0, borders::HAIRLINE], color(dark::stroke::SUBTLE))
         .child(working_tree)
         .child(section_rule())
-        .child(worktrees(s, project, repo, sessions))
+        .child(worktrees(s, project, repo, sessions).padding(spacing::MEDIUM))
         .child(section_rule())
-        .child(chart)
+        .child(week_chart(s.home.clock(), project, days, active).padding(spacing::LARGE))
 }
 
 fn week_chart(
@@ -470,10 +559,16 @@ fn week_chart(
     active: usize,
 ) -> El {
     let max = days.iter().map(|day| day.count).max().unwrap_or(1).max(1);
-    let mut bars = row().w_full().gap(4.0);
+    let mut bars = row().w_full().gap(3.0).items_end();
     for (index, day) in days.iter().enumerate() {
         let weekday = day_name(clock.today() - (6 - index) as i64);
-        let label = format!("{weekday} · {}", quantity(day.count, "commit", "commits"));
+        let today = index == 6;
+        let label = format!("{} · {}", if today { "Today" } else { weekday }, quantity(day.count, "commit", "commits"));
+        let fill = if day.count == 0 {
+            color(dark::stroke::MEDIUM)
+        } else {
+            color(dark::accent::OCEAN).alpha(if today { 0.85 } else { 0.5 })
+        };
         let link = git_link(
             format!("project-commit-week-day-{}", 6 - index),
             &label,
@@ -488,48 +583,61 @@ fn week_chart(
         .min_w(0.0)
         .padding(0.0)
         .fill(rune::Color::TRANSPARENT)
+        .hover_fill(color(dark::accent::OCEAN).alpha(0.10))
         .help(&label)
         .child(
             col()
                 .w_full()
-                .gap(4.0)
+                .gap(3.0)
                 .items_center()
+                .child(col().w_full().h(34.0).justify_end().child(el().w_full().h((34.0 * day.count as f32 / max as f32).max(2.0)).radius(2.0).fill(fill)))
                 .child(
-                    col().w_full().h(48.0).justify_end().child(
-                        el().w_full()
-                            .h(2.0 + 46.0 * day.count as f32 / max as f32)
-                            .radius(3.0)
-                            .fill(color(if day.count == 0 {
-                                dark::stroke::SUBTLE
-                            } else {
-                                dark::accent::OCEAN
-                            })),
-                    ),
-                )
-                .child(caption(weekday)),
+                    caption(weekday.chars().next().unwrap_or(' ').to_string())
+                        .font(rune::TextStyle::new(9.0, if today { 700.0 } else { 400.0 }).family(theme::BODY.family))
+                        .color(color(if today { dark::text::SECONDARY } else { dark::text::MUTED })),
+                ),
         );
         bars = bars.child(link);
     }
-    col()
+    let stat = GitDiffStat {
+        files: 0,
+        additions: days.iter().map(|day| day.additions).sum(),
+        deletions: days.iter().map(|day| day.deletions).sum(),
+    };
+    let body = rune::TextStyle::new(12.0, 400.0).family(theme::BODY.family);
+    let value = rune::TextStyle::new(12.0, 500.0).family(theme::MONO_CAPTION.family);
+    let week_row = |label: &str, number: String| {
+        row()
+            .w_full()
+            .child(caption(label).font(body).color(color(dark::text::MUTED)).grow(1.0))
+            .child(caption(number).font(value))
+    };
+    let mut chart = col()
         .key("project-commit-week-chart")
         .label("This week")
         .w_full()
         .gap(spacing::SMALL)
-        .child(caption("THIS WEEK").font(theme::MONO_CAPTION))
+        .child(section_label("This week").pb(2.0))
         .child(bars)
-        .child(caption(format!(
-            "{} · {}",
-            quantity(days.iter().map(|day| day.count).sum(), "commit", "commits"),
-            quantity(active, "session", "sessions"),
-        )))
-        .child(
-            caption(format!(
-                "+{} / −{} lines",
-                days.iter().map(|day| day.additions).sum::<i64>(),
-                days.iter().map(|day| day.deletions).sum::<i64>()
-            ))
-            .font(theme::MONO_CAPTION),
-        )
+        .child(week_row("Commits", days.iter().map(|day| day.count).sum::<usize>().to_string()))
+        .child(week_row("Sessions", active.to_string()));
+    if stat.additions + stat.deletions > 0 {
+        chart = chart.child(
+            col()
+                .w_full()
+                .gap(6.0)
+                .pt(1.0)
+                .child(
+                    row()
+                        .w_full()
+                        .child(caption("Churn").font(body).color(color(dark::text::MUTED)).grow(1.0))
+                        .child(caption(format!("+{}", stat.additions)).font(value).color(color(dark::diff::ADDED)))
+                        .child(caption(format!(" −{}", stat.deletions)).font(value).color(color(dark::diff::REMOVED))),
+                )
+                .child(diff_bar(&stat, 5.0)),
+        );
+    }
+    chart
 }
 
 fn quantity(count: usize, singular: &str, plural: &str) -> String {
@@ -584,12 +692,24 @@ fn worktrees(
     });
     trees.dedup_by(|(a, _), (b, _)| a.path == b.path);
     let count = trees.len();
+    let attached = trees.iter().filter(|(tree, _)| linked_session(tree).is_some()).count();
     let mut section = col()
         .key("project-worktrees-section")
         .label("Worktrees")
         .w_full()
         .gap(2.0)
-        .child(caption(format!("WORKTREES · {count}")).font(theme::MONO_CAPTION).pb(4.0));
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .gap(spacing::SMALL)
+                .px(spacing::SMALL)
+                .pb(4.0)
+                .child(section_label("Worktrees"))
+                .child(caption(count.to_string()).font(rune::TextStyle::new(11.0, 400.0).family(theme::MONO_CAPTION.family)).color(color(dark::text::MUTED)))
+                .child(el().grow(1.0))
+                .children((attached > 0).then(|| count_chip(&format!("{attached} active"), dark::status::WORKING))),
+        );
     if let Some(error) = repo.and_then(|repo| repo.worktrees_error.as_ref()) {
         return section.child(
             caption("Worktrees are unavailable.")
@@ -608,28 +728,42 @@ fn worktrees(
         .into_iter()
         .take(if expanded { count } else { WORKTREE_PREVIEW })
     {
-        let branch = &tree.branch;
+        let branch = flotilla_core::domain::branch_display_name(tree.branch.clone());
         let key = format!("project-worktree-{}", tree.path);
-        let mut detail = if tree.is_main_worktree {
-            "Main checkout".to_owned()
+        let session = linked_session(tree);
+        let stat = checkout.and_then(|checkout| checkout.changes.clone()).filter(|stat| stat.files > 0);
+        let ahead = checkout.and_then(|checkout| checkout.ahead).unwrap_or(0);
+        // Mac `WorktreeContextRow`: who works here, else what kind of checkout, else its drift.
+        let subtitle = if let Some(session) = session {
+            Some(format!("{} · {}", session.title, session.agent.display_name()))
+        } else if tree.is_main_worktree {
+            Some("Main checkout".to_owned())
         } else {
-            String::new()
+            stat.as_ref().map(|stat| format!("{} uncommitted", quantity(stat.files as usize, "file", "files")))
         };
-        if let Some(checkout) = checkout {
-            if let Some(stat) = checkout.changes.as_ref().filter(|stat| stat.files > 0) {
-                detail = format!("{} changed", stat.files);
-            } else if checkout.ahead.unwrap_or(0) > 0 || checkout.behind.unwrap_or(0) > 0 {
-                detail = format!(
-                    "{} ahead · {} behind",
-                    checkout.ahead.unwrap_or(0),
-                    checkout.behind.unwrap_or(0)
-                );
-            }
-        }
+        let indicator = if tree.is_main_worktree {
+            icon(s, "home", 9.0).pixels_tint(color(dark::accent::OCEAN))
+        } else if let Some(session) = session {
+            el().size(6.0, 6.0).radius(3.0).fill(status_ink(present_status(session.status, session.waiting_reason).color))
+        } else {
+            el().size(6.0, 6.0).radius(3.0).border(1.0, color(dark::stroke::MEDIUM))
+        };
+        let small_mono = rune::TextStyle::new(10.0, 400.0).family(theme::MONO_CAPTION.family);
+        let metrics = match &stat {
+            Some(stat) if stat.additions + stat.deletions > 0 => Some(
+                row()
+                    .gap(4.0)
+                    .child(caption(format!("+{}", stat.additions)).font(small_mono).color(color(dark::diff::ADDED)))
+                    .child(caption(format!("−{}", stat.deletions)).font(small_mono).color(color(dark::diff::REMOVED))),
+            ),
+            _ if ahead > 0 => Some(row().child(caption(format!("↑{ahead}")).font(small_mono).color(color(dark::status::REVIEW)))),
+            _ => None,
+        };
+        let prominent = session.is_some() || tree.is_main_worktree;
         let mut line = row().w_full().center_y().gap(4.0).child(
             git_link(
                 key,
-                branch,
+                &branch,
                 project,
                 GitContext {
                     changes: true,
@@ -639,16 +773,37 @@ fn worktrees(
             )
             .grow(1.0)
             .min_w(0.0)
+            .px(spacing::SMALL)
+            .py(6.0)
+            .gap(spacing::SMALL)
             .fill(rune::Color::TRANSPARENT)
+            .hover_fill(color(dark::surfaces::ELEVATED))
             .help(&tree.path)
+            .child(row().w(12.0).center().child(indicator))
             .child(
                 col()
                     .grow(1.0)
                     .min_w(0.0)
-                    .child(text(branch).w_full().truncate())
-                    .child(caption(detail).w_full().truncate()),
-            )
-            .child(icon(s, "chevron-right", 12.0)),
+                    .gap(2.0)
+                    .child(
+                        row()
+                            .w_full()
+                            .center_y()
+                            .gap(6.0)
+                            .child(
+                                caption(&branch)
+                                    .font(rune::TextStyle::new(12.0, 400.0).family(theme::MONO_CAPTION.family))
+                                    .color(color(if prominent { dark::text::PRIMARY } else { dark::text::SECONDARY }))
+                                    .min_w(0.0)
+                                    .truncate_middle(),
+                            )
+                            .child(el().grow(1.0))
+                            .children(metrics),
+                    )
+                    .children(subtitle.map(|subtitle| {
+                        caption(subtitle).font(rune::TextStyle::new(10.0, 400.0).family(theme::BODY.family)).color(color(dark::text::MUTED)).w_full().truncate()
+                    })),
+            ),
         );
         if let Some(session) = linked_session(tree) {
             let id = session.id.clone();

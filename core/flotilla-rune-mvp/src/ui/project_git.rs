@@ -576,7 +576,7 @@ fn identity_mark(name: &str, key: &str, size: f32) -> El {
 }
 
 /// Mac `DiffStatBadge` (chips): tinted capsules, nothing for a clean stat.
-fn stat_chips(stat: &GitDiffStat) -> El {
+pub(super) fn stat_chips(stat: &GitDiffStat) -> El {
     let chip = |label: String, ink: u32| {
         caption(label)
             .font(mono(11.0, 600.0))
