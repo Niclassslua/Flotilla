@@ -337,7 +337,7 @@ pub(crate) fn view(s: &AppState, root: &str, project_name: &str, kind: Kind) -> 
         );
 
     let left = col()
-        .w(350.0)
+        .w(440.0)
         .h_full()
         .gap(spacing::SMALL)
         .padding(spacing::MEDIUM)
@@ -407,10 +407,11 @@ pub(crate) fn view(s: &AppState, root: &str, project_name: &str, kind: Kind) -> 
 
 fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
     let mut list = col()
-        .key("project-knowledge-list")
+        .key("project-knowledge-table")
+        .label("Catalog")
         .grow(1.0)
         .min_h(0.0)
-        .gap(3.0)
+        .gap(0.0)
         .scroll(rune::ScrollSpec::default());
     let visible = knowledge.visible();
     if let Some(message) = &knowledge.error {
@@ -429,26 +430,91 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
     for item in visible {
         if group != Some(item.global) {
             group = Some(item.global);
-            list = list.child(caption(if item.global { "Global" } else { "Project" }));
+            list = list.child(
+                caption(if item.global { "GLOBAL" } else { "PROJECT" })
+                    .font(theme::MONO_CAPTION)
+                    .color(color(dark::text::MUTED))
+                    .px(spacing::SMALL)
+                    .pt(spacing::SMALL)
+                    .pb(4.0),
+            );
         }
         let item = item.clone();
         let catalog = (root.to_owned(), kind);
         let scope = if item.global { "global" } else { "project" };
-        list =
-            list.child(
+        let selected = knowledge
+            .selected
+            .as_ref()
+            .is_some_and(|current| current.global == item.global && current.path == item.path);
+        let column = |value: String, width: f32| {
+            caption(value)
+                .font(theme::MONO_CAPTION)
+                .color(color(dark::text::MUTED))
+                .w(width)
+                .truncate()
+        };
+        let title_font = if kind == Kind::Rules {
+            rune::TextStyle::new(12.0, 500.0).family(theme::MONO_CAPTION.family)
+        } else {
+            rune::TextStyle::new(12.0, 500.0).family(theme::BODY.family)
+        };
+        let modified = item.modified.and_then(|time| time.duration_since(std::time::UNIX_EPOCH).ok());
+        list = list
+            .child(
                 button_content(
                     format!("project-knowledge-row-{scope}-{}", item.path.display()),
                     &item.title,
                 )
-                .checked(knowledge.selected.as_ref().is_some_and(|current| {
-                    current.global == item.global && current.path == item.path
-                }))
+                .checked(selected)
+                .w_full()
+                .h(38.0)
+                .px(spacing::SMALL)
+                .gap(spacing::SMALL)
+                .radius(radii::SMALL)
+                .fill(if selected {
+                    color(dark::text::PRIMARY).alpha(0.08)
+                } else {
+                    rune::Color::TRANSPARENT
+                })
                 .disabled(knowledge.editor.dirty())
                 .child(
                     col()
+                        .grow(1.0)
                         .min_w(0.0)
-                        .child(text(&item.title).wrap())
-                        .child(caption(item.path.display().to_string()).wrap()),
+                        .gap(1.0)
+                        .child(text(&item.title).font(title_font).w_full().truncate_middle())
+                        .child(
+                            caption(item.path.display().to_string())
+                                .color(color(dark::text::MUTED))
+                                .w_full()
+                                .truncate_middle(),
+                        ),
+                )
+                .child(
+                    caption(knowledge::framework(&item.path).unwrap_or(""))
+                        .color(color(dark::accent::OCEAN))
+                        .w(56.0)
+                        .truncate(),
+                )
+                .child(
+                    row().w(64.0).justify_end().child(
+                        caption(byte_size(item.bytes)).font(theme::MONO_CAPTION).color(color(
+                            if item.bytes == 0 {
+                                dark::status::WAITING
+                            } else {
+                                dark::text::MUTED
+                            },
+                        )),
+                    ),
+                )
+                .child(
+                    row().w(62.0).justify_end().child(column(
+                        modified.map_or_else(
+                            || "—".into(),
+                            |since| super::home::widgets::charts::month_day((since.as_secs() / 86_400) as i64),
+                        ),
+                        62.0,
+                    ))
                 )
                 .on_press(move |s: &mut AppState| {
                     s.project_knowledge
@@ -456,9 +522,19 @@ fn rows(s: &AppState, knowledge: &Knowledge, root: &str, kind: Kind) -> El {
                         .unwrap()
                         .open(&catalog.0, item.clone())
                 }),
-            );
+            )
+            .child(el().w_full().h(borders::HAIRLINE).fill(color(dark::stroke::SUBTLE).alpha(0.5)));
     }
     list
+}
+
+/// `0 B`, `912 B`, `4.2 KB`, `1.3 MB`.
+fn byte_size(bytes: u64) -> String {
+    match bytes {
+        0..=999 => format!("{bytes} B"),
+        1_000..=999_999 => format!("{:.1} KB", bytes as f64 / 1_000.0),
+        _ => format!("{:.1} MB", bytes as f64 / 1_000_000.0),
+    }
 }
 
 /// Same copy as the Mac `KnowledgeEmptyState`.

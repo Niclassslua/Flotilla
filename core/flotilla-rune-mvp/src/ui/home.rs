@@ -16,7 +16,7 @@ const WEEKDAYS: [&str; 7] = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const HISTORY_LIMIT: i64 = 1_500;
 
 pub(super) mod screenshots;
-mod widgets;
+pub(super) mod widgets;
 pub(crate) use widgets::{gallery as widget_gallery, handle_key as handle_widget_key};
 
 pub(super) struct Checkout {

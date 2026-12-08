@@ -78,7 +78,7 @@ fn civil(days: i64) -> (i64, usize, i64) {
     (yoe + era * 400 + i64::from(month <= 2), month as usize, day)
 }
 
-fn month_day(days: i64) -> String {
+pub(crate) fn month_day(days: i64) -> String {
     let (_, month, day) = civil(days);
     format!("{} {day}", MONTHS[month - 1])
 }
