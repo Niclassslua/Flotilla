@@ -24,7 +24,7 @@ Still out of scope:
 
 ## Resume here
 
-*Status on December 8, 2026:* workstreams 1–6 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`, and the Project Git commit). **Next is 7, Project Overview and Skills/Rules detail**, then 8.
+*Status on December 8, 2026:* workstreams 1–7 are done (commits `2fe3aeda`, `69c6c80a`, `906d7215`, `114b03ae`, `565f24a0`, `7d6a9833`, and the Overview/Skills/Rules commit). **Next is 8, Smaller gaps.**
 
 How this round works:
 - One workstream at a time, one local commit on `main` each, no attribution lines. Ask before starting the next workstream.
@@ -141,6 +141,12 @@ Simplifications: attribution comes from the `flotilla-agent` trailer and Flotill
 | Ledger rows | 22 pt agent icon tile; subtitle is the item description; brand-coloured framework label; `empty` / `20 bytes` sizes; global titles `~/.claude/CLAUDE.md`; orange leading edge on selection | No tile, path as subtitle, orange framework label, `0 B` / `298 B`, bare file names | Match all six. |
 | Detail header | Large agent icon, mono path title, `global` chip, description, size and date meta, open-externally and `Edit` | File name and `Edit` | Rebuild the header. |
 | Files tree icons | Agent logos for `.claude` / `CLAUDE.md`, `M↓` for Markdown | Coloured dots; row `…` buttons always visible | Use file-type icons; show `…` on hover or selection. |
+
+*Done December 8, 2026:* all six rows.
+- **Overview** (`ui/project_overview.rs`): the masthead instrument row is the Mac's (branch · ↑unpushed · `+N −N` or `clean` · files · commits/wk), each segment a link into Project Git. The context column has the Mac's working-tree block (branch, ↑ chip, `DiffBar`, counts), a worktrees header with an `N active` chip and `WorktreeContextRow`s (home/status/hollow indicator, metrics, subtitle), and the This Week chart with the Commits / Sessions / Churn table and churn bar. Feed nodes are status-coloured (ringed on the hero, hollow for commits); the hero card is status-tinted with branch, diff, badge and agent. Checked with the `mixed-statuses` fixture, whose sessions are live.
+- **Skills/Rules** (`ui/project_knowledge.rs`, core `project/knowledge.rs`): items carry a description (skill frontmatter `name`/`description`, including `>-` block scalars; the Mac `ruleSubtitle` for rules). Rule titles are relative paths, global ones `~/…`. Rows have the 22 pt `KnowledgeIconTile`, the brand-coloured framework (skills only, as on the Mac), Mac byte sizes (`empty`, `20 bytes`, `7 KB`) and a tinted leading edge on selection; the groups have count headers. The detail header has the 44 pt tile, title, framework and scope chips, description, size and age, open-externally and Edit. The reader hides frontmatter. The Mac also lists `SKILL.md` files among project rules, so Rune keeps doing so.
+- **Files** (`ui/project_files.rs`): `file_glyph` gives agent logos (by name, e.g. `.claude`, `CLAUDE.md`), `M↓` for Markdown and a tinted file or folder; directories get chevrons. The row `⋯` shows only on hover or selection.
+- Checked: tests, both gallery suites (no difference), the Linux headless suite, and live captures of Overview, Skills, Rules and Files in the scratch project.
 
 ### 8. Smaller gaps
 

@@ -17,6 +17,8 @@ pub struct Item {
     pub path: PathBuf,
     pub global: bool,
     pub title: String,
+    /// Skill frontmatter `description`, or the Mac `ruleSubtitle` for rules.
+    pub description: String,
     pub modified: Option<SystemTime>,
     pub bytes: u64,
 }
@@ -86,23 +88,81 @@ pub fn scan(kind: Kind, project: &Path, home: Option<&Path>) -> io::Result<Vec<I
                 }
                 Err(error) => return Err(error),
             };
-            let title = match kind {
-                Kind::Skills => path.parent().and_then(Path::file_name),
-                Kind::Rules => path.file_name(),
-            }
-            .unwrap_or_default()
-            .to_string_lossy()
-            .into_owned();
+            let (title, description) = match kind {
+                Kind::Skills => {
+                    let folder = path.parent().and_then(Path::file_name).unwrap_or_default().to_string_lossy().into_owned();
+                    let text = match files::read_file(root, &path) {
+                        Ok(FileContent::Text(text)) => text,
+                        _ => String::new(),
+                    };
+                    let name = frontmatter(&text, "name").unwrap_or(folder);
+                    let description = frontmatter(&text, "description").unwrap_or_else(|| "No description provided.".into());
+                    (name, description)
+                }
+                Kind::Rules => {
+                    let title = if global { format!("~/{}", path.display()) } else { path.display().to_string() };
+                    let description = rule_subtitle(&title).to_owned();
+                    (title, description)
+                }
+            };
             items.push(Item {
                 path,
                 global,
                 title,
+                description,
                 modified: metadata.modified().ok(),
                 bytes: metadata.len(),
             });
         }
     }
     Ok(items)
+}
+
+/// One `key: value` from a leading `---` YAML block; quotes stripped, nothing nested.
+fn frontmatter(text: &str, key: &str) -> Option<String> {
+    let mut lines = text.lines();
+    if lines.next()?.trim() != "---" {
+        return None;
+    }
+    let block: Vec<_> = lines.take_while(|line| line.trim() != "---").collect();
+    let index = block.iter().position(|line| line.strip_prefix(key).is_some_and(|rest| rest.starts_with(':')))?;
+    let value = block[index][key.len() + 1..].trim();
+    // Folded or literal block scalar (`>-`, `|`): the indented lines that follow, joined.
+    let value = if value.starts_with(['>', '|']) {
+        block[index + 1..]
+            .iter()
+            .take_while(|line| line.starts_with([' ', '\t']))
+            .map(|line| line.trim())
+            .collect::<Vec<_>>()
+            .join(" ")
+    } else {
+        value.trim_matches(|c| c == '"' || c == '\'').to_owned()
+    };
+    (!value.is_empty()).then_some(value)
+}
+
+/// The document after a leading `---` frontmatter block, for reading.
+pub fn body(text: &str) -> &str {
+    let Some(rest) = text.strip_prefix("---\n") else { return text };
+    rest.find("\n---").map_or(text, |end| rest[end + 4..].trim_start_matches(['\r', '\n']))
+}
+
+/// Mac `KnowledgeItem.ruleSubtitle(for:)`, verbatim.
+fn rule_subtitle(name: &str) -> &'static str {
+    let name = name.to_lowercase();
+    if name.contains("claude") {
+        "Claude Code instructions & workflow policies"
+    } else if name.contains("gemini") {
+        "Gemini CLI system context & project guidance"
+    } else if name.contains("agent") {
+        "Autonomous coding agent guide & architecture reference"
+    } else if name.contains("cursor") {
+        "Cursor IDE workspace rules & code conventions"
+    } else if name.contains("copilot") {
+        "GitHub Copilot prompt instructions"
+    } else {
+        "AI assistant instruction file"
+    }
 }
 
 /// The agent a rule or skill belongs to, from the dot-folder in its path.
@@ -333,26 +393,32 @@ mod tests {
         for (root, relative) in [
             (&project, ".claude/rules/swift.md"),
             (&project, ".agents/skills/group/verify/SKILL.md"),
+            (&project, ".claude/skills/review/SKILL.md"),
             (&home, ".codex/AGENTS.md"),
         ] {
             let path = root.join(relative);
             fs::create_dir_all(path.parent().unwrap())?;
-            fs::write(path, "old")?;
+            let text = if relative.contains("review") { "---\nname: Review\ndescription: >-\n  Checks\n  a diff\n---\nbody" } else { "old" };
+            fs::write(path, text)?;
         }
         let rules = scan(Kind::Rules, &project, Some(&home))?;
         assert!(
             rules
                 .iter()
-                .any(|item| item.global && item.path == Path::new(".codex/AGENTS.md"))
+                .any(|item| item.global && item.title == "~/.codex/AGENTS.md")
         );
         assert!(
             rules
                 .iter()
-                .any(|item| !item.global && item.title == "swift.md")
+                .any(|item| !item.global && item.title == ".claude/rules/swift.md" && item.description.starts_with("Claude Code"))
         );
         let skills = scan(Kind::Skills, &project, Some(&home))?;
-        assert_eq!(skills.len(), 1);
-        assert_eq!(skills[0].title, "verify");
+        assert_eq!(skills.len(), 2);
+        let review = skills.iter().find(|item| item.title == "Review").unwrap();
+        assert_eq!(review.description, "Checks a diff");
+        assert_eq!(body("---\nname: x\n---\n\n# Hi"), "# Hi");
+        let skills: Vec<_> = skills.into_iter().filter(|item| item.title == "verify").collect();
+        assert_eq!(skills[0].description, "No description provided.");
         write(&project, &skills[0].path, "old", "new")?;
         assert_eq!(
             read(&project, &skills[0].path)?,
