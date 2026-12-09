@@ -37,12 +37,18 @@ install -Dsm755 "$target/release/flotilla-rune-mvp" "$dest/bin/flotilla-rune"
 install -d "$dest/share/doc/flotilla-rune"
 install -m644 "$repo/core/flotilla-rune-mvp/assets/"*-OFL.txt "$dest/share/doc/flotilla-rune/"
 install -m644 "$repo/core/flotilla-rune-mvp/assets/lucide/LICENSE" "$dest/share/doc/flotilla-rune/Lucide-LICENSE"
+# Docks ask for small sizes and don't fall back to the 512 px one (COSMIC shows a blank icon).
+for size in 16 24 32 48 64 128 256 512; do
+  install -Dm644 "$repo/core/flotilla-rune-mvp/assets/icon/$size.png" "$dest/share/icons/hicolor/${size}x${size}/apps/flotilla-rune.png"
+done
 install -d "$dest/share/applications"
 cat > "$dest/share/applications/flotilla-rune.desktop" <<'DESKTOP'
 [Desktop Entry]
 Type=Application
 Name=Flotilla
 Exec=flotilla-rune
+Icon=flotilla-rune
+StartupWMClass=flotilla-rune
 Categories=Development;
 Terminal=false
 DESKTOP
