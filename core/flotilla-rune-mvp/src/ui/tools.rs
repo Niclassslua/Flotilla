@@ -96,6 +96,11 @@ pub(super) fn banner(s: &AppState) -> Option<El> {
                             .label(&format!("Missing command-line tools: {}", items.join(", ")))
                             .color(color(dark::text::SECONDARY))
                             .wrap(),
+                    )
+                    .child(
+                        caption("Install them, or set an agent's executable path in Settings › Agents.")
+                            .color(color(dark::text::MUTED))
+                            .wrap(),
                     ),
             )
             .child(

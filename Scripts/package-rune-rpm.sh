@@ -53,6 +53,7 @@ cp -a "$stage"/. %{buildroot}/
 /usr/lib/flotilla-rune
 /usr/share/doc/flotilla-rune
 /usr/share/applications/flotilla-rune.desktop
+/usr/share/icons/hicolor/*/apps/flotilla-rune.png
 SPEC
 
 rpmbuild -bb \

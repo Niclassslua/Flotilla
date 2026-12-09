@@ -2172,6 +2172,9 @@ fn main() {
     } else {
         None
     };
+    // Matches flotilla-rune.desktop, so docks group the window with its launcher and icon.
+    rune::set_app_id("flotilla-rune");
+    rune::set_app_icon(include_bytes!("../assets/icon/512.png").as_slice()).ok();
     rune::App::new(AppSpec::<AppState> {
         poll: Some(poll),
         setup: Some(|state, waker| state.assets = Some(ui::Assets::new(waker))),

@@ -41,6 +41,7 @@ pub fn search_directories(
         conventional.push(format!("{base}/bin"));
         #[cfg(target_os = "linux")]
         conventional.push(format!("{base}/.npm-global/bin"));
+        conventional.extend(nvm_node_bins(base));
     }
     #[cfg(target_os = "macos")]
     conventional.extend(
@@ -80,6 +81,24 @@ pub fn search_directories(
         }
     }
     dirs
+}
+
+/// nvm's Node `bin` dirs, newest version first: apps launched from a dock never source the
+/// shell rc that puts them on PATH, so npm-installed agents (`codex`, …) would look missing.
+fn nvm_node_bins(base: &str) -> Vec<String> {
+    let root = format!("{base}/.nvm/versions/node");
+    let mut versions: Vec<(Vec<u32>, String)> = std::fs::read_dir(&root)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|entry| {
+            let name = entry.file_name().into_string().ok()?;
+            let version = name.strip_prefix('v')?.split('.').map(|part| part.parse().ok()).collect::<Option<_>>()?;
+            Some((version, format!("{root}/{name}/bin")))
+        })
+        .collect();
+    versions.sort_by(|a, b| b.0.cmp(&a.0));
+    versions.into_iter().map(|(_, dir)| dir).collect()
 }
 
 pub fn is_executable_file(path: &Path) -> bool {
@@ -178,6 +197,20 @@ mod tests {
             Some(tool_a.to_string_lossy().into_owned())
         );
         let _ = fs::remove_dir_all(&root);
+    }
+
+    #[test]
+    fn search_directories_include_nvm_node_bins_newest_first() {
+        let home = std::env::temp_dir().join(format!("flotilla-nvm-test-{}", Uuid::new_v4()));
+        for version in ["v9.11.2", "v24.14.0", "v20.1.0", "system"] {
+            fs::create_dir_all(home.join(".nvm/versions/node").join(version).join("bin")).unwrap();
+        }
+        let home_str = home.to_string_lossy().into_owned();
+        let nvm: Vec<String> =
+            search_directories("", &home_str, &[]).into_iter().filter(|dir| dir.contains("/.nvm/")).collect();
+        let root = format!("{home_str}/.nvm/versions/node");
+        assert_eq!(nvm, [format!("{root}/v24.14.0/bin"), format!("{root}/v20.1.0/bin"), format!("{root}/v9.11.2/bin")]);
+        let _ = fs::remove_dir_all(&home);
     }
 
     #[test]
