@@ -1,6 +1,7 @@
 import Foundation
 import SessionKit
 import CompanionKit
+import TranscriptKit
 
 @MainActor
 final class OpenCodeCompanionAdapter: CompanionSessionAdapter {
@@ -14,6 +15,9 @@ final class OpenCodeCompanionAdapter: CompanionSessionAdapter {
     private var eventTask: Task<Void, Never>?
     private var lastMessageFetch: Date = .distantPast
     private var messagesDirty = true
+    /// Attachments never change once sent, but the whole conversation is re-read
+    /// every few seconds, so each image is shrunk only once.
+    private var images: [String: TranscriptEvent] = [:]
     private let client = URLSession(configuration: .ephemeral)
     private struct Request { var nativeID: String; var question: Bool; var card: PendingInteraction }
     private(set) var transcript = SessionTranscript()
@@ -92,6 +96,12 @@ final class OpenCodeCompanionAdapter: CompanionSessionAdapter {
                     // A rejected or failed call has no output, only its error.
                     else if let error = state["error"] as? String { events.append(.init(id: partID + ":result", content: .toolResult(toolUseID: partID, output: error, isError: true, timestamp: timestamp))) }
                 }
+                // Attached images, e.g. a screenshot pasted straight into the chat.
+                if part["type"] as? String == "file", let mime = part["mime"] as? String, mime.hasPrefix("image/"), let url = part["url"] as? String,
+                   let image = images[partID] ?? Self.imageEvent(id: partID, url: url, timestamp: timestamp) {
+                    images[partID] = image
+                    events.append(image)
+                }
             }
             if let error = info["error"] as? [String: Any] { events.append(.init(id: id + ":error", content: .turnFailed(message: (error["data"] as? [String: Any])?["message"] as? String ?? "OpenCode turn failed."))) }
         }
@@ -122,6 +132,22 @@ final class OpenCodeCompanionAdapter: CompanionSessionAdapter {
         }
         requests = requests.filter { active.contains($0.value.nativeID) }
         order.removeAll { requests[$0] == nil }
+    }
+
+    /// OpenCode embeds pasted images as a data URI and references files on disk
+    /// by URL. Only the shrunk copy is sent: a full-size one could exceed the
+    /// companion's frame limit. `timestamp` must be the message's own: that is
+    /// how the screenshot panel tells the user's images from the agent's.
+    nonisolated static func imageEvent(id: String, url: String, timestamp: Date) -> TranscriptEvent? {
+        let shrunk: (mimeType: String, base64: String)?
+        if url.hasPrefix("data:"), let comma = url.firstIndex(of: ",") {
+            shrunk = Data(base64Encoded: String(url[url.index(after: comma)...])).flatMap { ImageDownsampler.downsample(data: $0) }
+        } else if let file = URL(string: url), file.isFileURL {
+            shrunk = ImageDownsampler.downsample(at: file)
+        } else {
+            shrunk = nil
+        }
+        return shrunk.map { .init(id: id, content: .image(mimeType: $0.mimeType, base64: $0.base64, filename: nil, timestamp: timestamp)) }
     }
 
     func sendPrompt(_ text: String) async throws {
