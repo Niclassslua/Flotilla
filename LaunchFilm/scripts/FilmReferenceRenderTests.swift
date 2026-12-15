@@ -61,8 +61,8 @@ struct FilmGitService: GitServiceProtocol {
         Set(Self.history.prefix(2).map(\.sha))
     }
 
-    func logGraph(at repoPath: URL, maxCount: Int) async throws -> [GitCommit] {
-        Array(Self.history.prefix(maxCount))
+    func logGraph(at repoPath: URL, skip: Int, maxCount: Int) async throws -> [GitCommit] {
+        Array(Self.history.dropFirst(skip).prefix(maxCount))
     }
 
     func branches(at repoPath: URL) async throws -> [GitBranch] {
@@ -168,8 +168,8 @@ struct FilmGraphGitService: GitServiceProtocol {
         Set(Self.graph.prefix(2).map(\.sha))
     }
 
-    func logGraph(at repoPath: URL, maxCount: Int) async throws -> [GitCommit] {
-        Array(Self.graph.prefix(maxCount))
+    func logGraph(at repoPath: URL, skip: Int, maxCount: Int) async throws -> [GitCommit] {
+        Array(Self.graph.dropFirst(skip).prefix(maxCount))
     }
 
     func branches(at repoPath: URL) async throws -> [GitBranch] {

@@ -283,7 +283,7 @@ pub(crate) fn refresh(s: &mut AppState, project_id: &str) {
     thread::spawn(move || {
         let git = Git::new(None, HashMap::new());
         let path = || scope_path.clone();
-        let commits = git.log_graph(path(), 120).map_err(|e| e.to_string());
+        let commits = git.log_graph(path(), 0, 120).map_err(|e| e.to_string());
         let attributions = commits
             .as_ref()
             .map(|list| attributions(&git, &support_dir, &scope_path, list, &sessions))

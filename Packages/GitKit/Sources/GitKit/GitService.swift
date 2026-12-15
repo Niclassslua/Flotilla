@@ -262,8 +262,8 @@ public protocol GitServiceProtocol: Sendable {
     /// a session's branch may have been pruned already.
     func commitsOnBranch(_ branch: String, notOn base: String, at repoPath: URL) async throws -> Set<String>
 
-    /// Retrieves commits across all branches with topological ordering for graph visualization.
-    func logGraph(at repoPath: URL, maxCount: Int) async throws -> [GitCommit]
+    /// Retrieves one page of commits across all branches with topological ordering for graph visualization.
+    func logGraph(at repoPath: URL, skip: Int, maxCount: Int) async throws -> [GitCommit]
 
     /// Lists all local and remote branches with tip SHAs and current checkout status.
     func branches(at repoPath: URL) async throws -> [GitBranch]
@@ -556,8 +556,10 @@ public struct GitService: GitServiceProtocol {
         }
     }
 
-    public func logGraph(at repoPath: URL, maxCount: Int = 500) async throws -> [GitCommit] {
-        try await call { try $0.logGraph(repoPath: repoPath.path, maxCount: Int64(maxCount)).map(Self.mapCommit) }
+    public func logGraph(at repoPath: URL, skip: Int = 0, maxCount: Int = 500) async throws -> [GitCommit] {
+        try await call {
+            try $0.logGraph(repoPath: repoPath.path, skip: Int64(skip), maxCount: Int64(maxCount)).map(Self.mapCommit)
+        }
     }
 
     public func branches(at repoPath: URL) async throws -> [GitBranch] {

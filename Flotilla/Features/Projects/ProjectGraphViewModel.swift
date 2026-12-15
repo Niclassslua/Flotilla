@@ -160,7 +160,7 @@ final class ProjectGraphViewModel {
 
         do {
             async let logTask = gitService.log(at: repoPath, ref: selectedBranchFilter, skip: 0, maxCount: Self.pageSize)
-            async let graphTask = gitService.logGraph(at: repoPath, maxCount: Self.pageSize)
+            async let graphTask = gitService.logGraph(at: repoPath, skip: 0, maxCount: Self.pageSize)
             async let branchesTask = gitService.branches(at: repoPath)
             async let unpushedTask = gitService.unpushedSHAs(at: repoPath, ref: selectedBranchFilter)
             let (page, graphPage, branchList) = try await (logTask, graphTask, branchesTask)
@@ -198,18 +198,26 @@ final class ProjectGraphViewModel {
         }
     }
 
+    /// False while searching: paging a filtered list would be misleading.
+    var canLoadMore: Bool { hasMore && !isLoadingMore && !isLoading && !isSearching }
+
     func loadMore() async {
-        guard hasMore, !isLoadingMore, !isLoading, !isSearching else { return }
+        guard canLoadMore else { return }
         isLoadingMore = true
         defer { isLoadingMore = false }
+        let loadedCount = commits.count
+        // Every page lays the whole graph out again, so pages grow with what is
+        // already loaded; fixed-size ones turn quadratic on long histories.
+        let size = min(max(Self.pageSize, loadedCount), 1000)
         do {
-            let page = try await gitService.log(
-                at: repoPath, ref: selectedBranchFilter, skip: commits.count, maxCount: Self.pageSize
-            )
+            // Same all-branches order as the first page, or the pages don't join up.
+            let page = try await gitService.logGraph(at: repoPath, skip: loadedCount, maxCount: size)
+            // A reload replaced the list while this page was in flight.
+            guard commits.count == loadedCount else { return }
             let known = Set(commits.map(\.sha))
             let newCommits = page.filter { !known.contains($0.sha) }
             commits.append(contentsOf: newCommits)
-            hasMore = page.count == Self.pageSize
+            hasMore = page.count == size
             rows = GitGraphLayout.rows(for: commits)
             colorIndexBySHA = Dictionary(
                 rows.map { ($0.commit.sha, $0.colorIndex) },

@@ -545,6 +545,14 @@ fn branch_ahead_behind_merge_and_log_all() {
     assert!(subjects.contains(&"feat: add auth"));
     assert!(subjects.contains(&"chore: main update"));
 
+    // log_graph pages continue the same all-branches order without gaps or repeats
+    let shas = |skip, max| -> Vec<String> {
+        tr.git.log_graph(repo.clone(), skip, max).unwrap().into_iter().map(|c| c.sha).collect()
+    };
+    assert_eq!(shas(0, 20).len(), 3);
+    assert_eq!([shas(0, 2), shas(2, 2)].concat(), shas(0, 20));
+    assert!(shas(3, 2).is_empty());
+
     // merge_branch integrates feature/auth into main
     tr.git.merge_branch("feature/auth".into(), repo.clone()).unwrap();
     assert!(tr

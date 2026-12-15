@@ -114,8 +114,8 @@ struct PreviewGitService: GitServiceProtocol {
         Set(Self.previewCommits.prefix(2).map(\.sha))
     }
 
-    func logGraph(at repoPath: URL, maxCount: Int) async throws -> [GitCommit] {
-        Array(Self.previewCommits.prefix(maxCount))
+    func logGraph(at repoPath: URL, skip: Int, maxCount: Int) async throws -> [GitCommit] {
+        Array(Self.previewCommits.dropFirst(skip).prefix(maxCount))
     }
 
     func branches(at repoPath: URL) async throws -> [GitBranch] {

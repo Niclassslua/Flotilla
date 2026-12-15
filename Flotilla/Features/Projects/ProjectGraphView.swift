@@ -97,6 +97,9 @@ struct ProjectGraphView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .accessibilityIdentifier("ProjectGraph.NoMatches")
+            } else if viewModel.filteredRows.isEmpty && viewModel.hasMore {
+                // The branch may only start further back than what is loaded.
+                historyLoader.frame(maxHeight: .infinity)
             } else if viewModel.filteredRows.isEmpty {
                 ContentUnavailableView {
                     Label {
@@ -311,6 +314,9 @@ struct ProjectGraphView: View {
                             sectionHeader(group.title, count: rows.count)
                         }
                     }
+                    if viewModel.hasMore && !viewModel.isSearching {
+                        historyLoader
+                    }
                 }
             }
             .scrollContentBackground(.hidden)
@@ -324,6 +330,21 @@ struct ProjectGraphView: View {
                 }
             }
         }
+    }
+
+    /// Loads older commits for as long as it is on screen. Watching `canLoadMore`
+    /// rather than only appearing covers a branch filter that hides a whole page,
+    /// which leaves the loader in place.
+    private var historyLoader: some View {
+        ProgressView()
+            .controlSize(.small)
+            .frame(maxWidth: .infinity)
+            .padding(FlotillaSpacing.medium)
+            .accessibilityLabel("Loading older commits")
+            .onAppear { Task { await viewModel.loadMore() } }
+            .onChange(of: viewModel.canLoadMore) { _, canLoad in
+                if canLoad { Task { await viewModel.loadMore() } }
+            }
     }
 
     private func sectionHeader(_ title: String, count: Int) -> some View {

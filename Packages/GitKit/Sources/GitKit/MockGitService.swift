@@ -37,7 +37,7 @@ public final class MockGitService: GitServiceProtocol, @unchecked Sendable {
     @Locked public private(set) var pushCalls: [(branch: String, repoPath: URL)] = []
     @Locked public private(set) var fetchCalls: [URL] = []
     @Locked public private(set) var logCalls: [(repoPath: URL, ref: String?, skip: Int, maxCount: Int)] = []
-    @Locked public private(set) var logGraphCalls: [(repoPath: URL, maxCount: Int)] = []
+    @Locked public private(set) var logGraphCalls: [(repoPath: URL, skip: Int, maxCount: Int)] = []
     @Locked public private(set) var branchesCalls: [URL] = []
     @Locked public private(set) var commitDetailCalls: [(sha: String, repoPath: URL)] = []
     @Locked public private(set) var commitsOnBranchCalls: [(branch: String, base: String, repoPath: URL)] = []
@@ -169,11 +169,11 @@ public final class MockGitService: GitServiceProtocol, @unchecked Sendable {
         return commitsOnBranchToReturn[branch] ?? []
     }
 
-    public func logGraph(at repoPath: URL, maxCount: Int) async throws -> [GitCommit] {
-        logGraphCalls.append((repoPath, maxCount))
+    public func logGraph(at repoPath: URL, skip: Int, maxCount: Int) async throws -> [GitCommit] {
+        logGraphCalls.append((repoPath, skip, maxCount))
         if let errorToThrow { throw errorToThrow }
-        if !graphLogToReturn.isEmpty { return Array(graphLogToReturn.prefix(maxCount)) }
-        return Array(logToReturn.prefix(maxCount))
+        let source = graphLogToReturn.isEmpty ? logToReturn : graphLogToReturn
+        return Array(source.dropFirst(skip).prefix(maxCount))
     }
 
     public func branches(at repoPath: URL) async throws -> [GitBranch] {

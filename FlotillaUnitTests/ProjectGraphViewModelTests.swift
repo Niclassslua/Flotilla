@@ -55,6 +55,23 @@ final class ProjectGraphViewModelTests: XCTestCase {
         XCTAssertEqual(service.branchesCalls.count, 1)
     }
 
+    /// The first page spans all branches; paging the current branch instead
+    /// skipped commits and never reached other branches' older ones.
+    func testLoadMoreContinuesTheAllBranchesGraph() async {
+        let service = MockGitService()
+        let graph = (0..<(ProjectGraphViewModel.pageSize + 20)).map { commit(sha: String(format: "sha-%03d", $0)) }
+        service.graphLogToReturn = graph
+        service.logToReturn = [graph[0]]
+
+        let viewModel = ProjectGraphViewModel(repoPath: repoPath, gitService: service)
+        await viewModel.reload()
+        XCTAssertTrue(viewModel.canLoadMore)
+        await viewModel.loadMore()
+
+        XCTAssertEqual(viewModel.commits.map(\.sha), graph.map(\.sha))
+        XCTAssertFalse(viewModel.canLoadMore)
+    }
+
     func testBranchFilteringFiltersRows() async {
         let service = MockGitService()
         let refMain = GitCommitRef(name: "main", kind: .localBranch)

@@ -71,10 +71,10 @@ final class ProjectHistoryViewModelTests: XCTestCase {
         XCTAssertEqual(Set(viewModel.commits.map(\.sha)).count, viewModel.commits.count, "no duplicates")
         XCTAssertFalse(viewModel.hasMore)
 
-        let callsBeforeSearch = service.logCalls.count
+        let callsBeforeSearch = service.logGraphCalls.count
         viewModel.searchQuery = "anything"
         await viewModel.loadMore()
-        XCTAssertEqual(service.logCalls.count, callsBeforeSearch, "paging a filtered list would be misleading")
+        XCTAssertEqual(service.logGraphCalls.count, callsBeforeSearch, "paging a filtered list would be misleading")
     }
 
     // MARK: - Filtering & grouping

@@ -341,10 +341,11 @@ impl Git {
         self.run_log(&repo_path, None, true, skip, max_count)
     }
 
-    pub fn log_graph(&self, repo_path: String, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
+    pub fn log_graph(&self, repo_path: String, skip: i64, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
         let args = vec![
             "log".into(), "--all".into(), "--topo-order".into(), "--no-color".into(),
             "--decorate=full".into(), "--numstat".into(),
+            format!("--skip={}", skip.max(0)),
             format!("--max-count={}", max_count.max(1)),
             format!("--format={LOG_FORMAT}"),
             "--".into(),
