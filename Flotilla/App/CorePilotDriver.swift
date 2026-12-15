@@ -351,7 +351,8 @@ final class CorePilotDriver: CorePilotDriving {
         do {
             try adapter.start(
                 executable: tmuxURL,
-                arguments: TmuxSessionWrapping.socketArguments() + ["attach-session", "-t", tmuxSession],
+                // Apps opened from Finder have no LANG, so without `-u` tmux draws non-ASCII as `_`.
+                arguments: ["-u"] + TmuxSessionWrapping.socketArguments() + ["attach-session", "-t", tmuxSession],
                 environment: ["TERM": "xterm-256color"],
                 workingDirectory: FileManager.default.temporaryDirectory,
                 initialSize: PTYSize(cols: 120, rows: 36)

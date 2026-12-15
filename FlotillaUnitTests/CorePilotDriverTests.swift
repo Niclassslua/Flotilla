@@ -258,6 +258,27 @@ final class CorePilotDriverTests: XCTestCase {
         XCTFail("Expected tmux pane \(target) to contain '\(needle)'. Last capture:\n\(lastCapture)")
     }
 
+    /// A non-UTF-8 client shows every non-ASCII character as `_`.
+    private func waitForUTF8Client(harness: IsolatedHarness, timeout: TimeInterval = 5.0) async throws {
+        let deadline = Date().addingTimeInterval(timeout)
+        var flags = ""
+        while Date() < deadline {
+            let proc = Process()
+            proc.executableURL = harness.tmuxURL
+            proc.arguments = ["-L", harness.socketName, "list-clients", "-F", "#{client_utf8}"]
+            let pipe = Pipe()
+            proc.standardOutput = pipe
+            proc.standardError = FileHandle.nullDevice
+            try proc.run()
+            proc.waitUntilExit()
+            flags = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            if flags == "1" { return }
+            try await Task.sleep(for: .milliseconds(50))
+        }
+        XCTFail("Expected one UTF-8 tmux client, got client_utf8='\(flags)'")
+    }
+
     func testCreateSessionWithProjectAndLinkedIssuePersistsAndStartsMockAgent() async throws {
         let harness = try makeHarness()
         defer { harness.cleanup() }
@@ -294,6 +315,7 @@ final class CorePilotDriverTests: XCTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: worktree.worktreePath.path))
 
         _ = try await waitForRunningProcess(in: store, sessionID: sessionID, harness: harness)
+        try await waitForUTF8Client(harness: harness)
         await store.shutdown()
 
         // Verify persistence independently by opening a fresh adapter on the same dbPath.

@@ -239,6 +239,8 @@ impl Terminal {
             "-u".into(),
             "TMUX_PANE".into(),
             tmux_executable.into(),
+            // Without a UTF-8 locale in the launch environment, tmux draws non-ASCII as `_`.
+            "-u".into(),
             "-L".into(),
             config.socket_name.clone(),
             "attach-session".into(),
