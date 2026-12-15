@@ -145,12 +145,20 @@ struct FlotillaShell: View {
     /// so they must not toggle: membership is click/control only. After a
     /// toggle (or a keyboard hop onto a row) List selection is restored to the
     /// collection so Delete/Backspace still targets the viewed surface.
-    /// Double-click (see `SessionSidebarRow`) still opens the session.
+    /// Double-click (see `FleetSessionList`) still opens the session.
     func handleSidebarSelectionChange(_ newSelection: Set<SidebarItem>) {
         guard newSelection.count == 1, let only = newSelection.first else { return }
         if let gridMembership, case .session(let id) = only {
-            let isKeyboard = NSApp.currentEvent?.type == .keyDown
-            if !isKeyboard {
+            let event = NSApp.currentEvent
+            let isKeyboard = event?.type == .keyDown
+            // macOS 26 re-selects the row on the second click of a double-click,
+            // macOS 27 does not. Only the first may toggle, because the
+            // double-click action undoes exactly one. `clickCount` raises on
+            // non-mouse events, hence the type check.
+            let isRepeatClick = event.map {
+                [.leftMouseDown, .leftMouseUp].contains($0.type) && $0.clickCount > 1
+            } ?? false
+            if !isKeyboard, !isRepeatClick {
                 gridMembership.onToggle(id)
             }
             navigator.sidebarSelection = [navigator.selection]

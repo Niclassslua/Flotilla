@@ -97,4 +97,19 @@ final class GridViewUITests: XCTestCase {
             XCTAssertFalse(element(app, .gridView).exists)
         }
     }
+
+    /// While the grid is up a single click on a sidebar row only toggles
+    /// membership; double-click is what opens the session.
+    func testDoubleClickingSidebarRowOpensSessionFromGrid() {
+        let app = launchedApp()
+        switchToGrid(app)
+        XCTAssertTrue(fastWait(element(app, .gridAddAllButton), timeout: 5))
+
+        let row = element(app, AXID.sessionRow("Fix login bug"))
+        XCTAssertTrue(fastWait(row, timeout: 5))
+        row.doubleClick()
+
+        XCTAssertTrue(fastWait(element(app, AXID.sessionBarBranch("Fix login bug")), timeout: 5))
+        XCTAssertFalse(element(app, .gridView).exists)
+    }
 }

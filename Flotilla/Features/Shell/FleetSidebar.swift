@@ -265,6 +265,17 @@ struct FleetSessionList: View {
         .scrollContentBackground(.hidden)
         .background(Color.clear)
         .accessibilityIdentifier(AXID.sidebarList.rawValue)
+        // While the grid is up a single click toggles membership (see
+        // `FlotillaShell.handleSidebarSelectionChange`), so double-click is
+        // what still opens the session. The table's own double-click action,
+        // not a `TapGesture` on the row: a row gesture competes with the
+        // click that drives List selection. Menus stay on the rows.
+        .contextMenu(forSelectionType: SidebarItem.self, menu: { _ in }, primaryAction: { items in
+            guard let gridMembership, items.count == 1, case .session(let id)? = items.first else { return }
+            // Undo the toggle the first click of the pair just made.
+            gridMembership.onToggle(id)
+            onOpenSession(id)
+        })
         // Finder/Mail-standard: Delete/Backspace acts on whatever's
         // selected. Only wired for a single selected session for now — a
         // multi-row selection has no batch-delete confirmation sheet yet.
@@ -547,16 +558,6 @@ struct SessionSidebarRow: View {
         .help(locationDescription)
         .animation(.easeOut(duration: 0.1), value: isHovering)
         .onHover { isHovering = $0 }
-        // While the grid is up a single click toggles membership (see
-        // `FlotillaShell.handleSidebarSelectionChange`), so double-click is
-        // what still opens the session — otherwise building a grid would cost
-        // you the ability to open anything from the sidebar.
-        .simultaneousGesture(
-            TapGesture(count: 2).onEnded {
-                guard gridMembership != nil else { return }
-                onOpenSession(session.id)
-            }
-        )
         .listRowInsets(EdgeInsets())
         // Clear cells so the column surface shows through; rows paint their
         // own selection fill.
