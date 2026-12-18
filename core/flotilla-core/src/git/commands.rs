@@ -16,6 +16,10 @@ use crate::transcript::civil_from_days;
 
 pub const LOG_FORMAT: &str =
     "%x1e%H%x1f%h%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%cn%x1f%ce%x1f%ct%x1f%D%x1f%s%x1f%b";
+/// `--numstat` inflates every blob a commit touches to tell text from binary,
+/// so one commit adding a build directory (~10k files) cost ~3.6s per log.
+/// Blobs past this size count as binary unread; their numstat is `-` anyway.
+const LOG_BIG_FILE_THRESHOLD: &str = "core.bigFileThreshold=1m";
 pub const EMPTY_TREE_SHA: &str = "4b825dc642cb6eb9a060e54bf8d69288fbee4904";
 const SHARED_ATTRIBUTION_DIR: &str = ".flotilla/sessions";
 
@@ -343,6 +347,7 @@ impl Git {
 
     pub fn log_graph(&self, repo_path: String, skip: i64, max_count: i64) -> Result<Vec<GitCommit>, GitError> {
         let args = vec![
+            "-c".into(), LOG_BIG_FILE_THRESHOLD.into(),
             "log".into(), "--all".into(), "--topo-order".into(), "--no-color".into(),
             "--decorate=full".into(), "--numstat".into(),
             format!("--skip={}", skip.max(0)),
@@ -642,6 +647,7 @@ impl Git {
         max_count: i64,
     ) -> Result<Vec<GitCommit>, GitError> {
         let mut args = vec![
+            "-c".into(), LOG_BIG_FILE_THRESHOLD.into(),
             "log".into(), "--no-color".into(), "--decorate=full".into(), "--numstat".into(),
             format!("--skip={}", skip.max(0)),
             format!("--max-count={}", max_count.max(1)),
