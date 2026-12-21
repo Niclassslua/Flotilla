@@ -1,6 +1,7 @@
 use super::*;
 use crate::ui::shell::Presentation;
 use flotilla_core::{
+    agents::agent_descriptor,
     domain::{branch_display_name, SessionStatus},
     store::CoreSessionRecord,
 };
@@ -868,7 +869,7 @@ fn tile_body(s: &AppState, session: &CoreSessionRecord, is_active: bool) -> El {
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .child(terminal.element_with_key::<AppState>(tile_terminal_key(id))),
+                .child(terminal.element_with_key::<AppState>(tile_terminal_key(id), &agent_descriptor(session.agent).multiline_newline)),
         );
         if !is_active {
             let activate_id = id.clone();
@@ -1284,15 +1285,15 @@ mod tests {
             .focused_terminal(Some(&tile_terminal_key(&id1)))
             .expect("pane 1")
             .paste("hello-pane-one\n");
-        // Resize pane 1 to 60 cols x 12 rows, pane 2 to 100 cols x 20 rows.
+        // Resize pane 1 to 60 cols x 12 rows, pane 2 to 100 cols x 20 rows (8.4 x 19.6 pt cells).
         assert!(state
             .focused_terminal(Some(&tile_terminal_key(&id1)))
             .unwrap()
-            .resize(480.0, 240.0));
+            .resize(60.5 * 8.4, 240.0));
         assert!(state
             .focused_terminal(Some(&tile_terminal_key(&id2)))
             .unwrap()
-            .resize(800.0, 400.0));
+            .resize(100.5 * 8.4, 400.0));
         let wait_size = |id: &str, cols: &str| {
             let name = tmux_session_name(id.to_owned());
             let deadline = Instant::now() + Duration::from_secs(2);

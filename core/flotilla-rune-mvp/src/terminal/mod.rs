@@ -32,7 +32,10 @@ use std::{
     },
 };
 
-const CELL_WIDTH: f32 = layout::terminal::CHAR_WIDTH;
+/// The bundled JetBrains Mono's advance (600 of 1000 units per em). Rune lays each row out as
+/// text at that advance, so a cell of any other width drifts from the cursor, fills and wide
+/// glyphs, which sit at `column × width`.
+const CELL_WIDTH: f32 = terminal::font::SIZE * 0.6;
 #[cfg(test)]
 const CELL_HEIGHT: f32 = terminal::font::SIZE * terminal::font::LINE_HEIGHT;
 const BG: u32 = dark::surfaces::TERMINAL;
@@ -346,12 +349,14 @@ impl Terminal {
     }
 
     /// Draw a focusable terminal. The application owns the returned element's placement.
-    pub fn element<S: 'static>(&self) -> El {
-        self.element_with_key::<S>("session-terminal")
+    /// `multiline_newline` is what Shift+Enter sends: the agent's own newline sequence.
+    pub fn element<S: 'static>(&self, multiline_newline: &[u8]) -> El {
+        self.element_with_key::<S>("session-terminal", multiline_newline)
     }
 
     /// Draw a focusable terminal with an explicit widget key (for multi-pane layouts).
-    pub fn element_with_key<S: 'static>(&self, key: impl Into<String>) -> El {
+    pub fn element_with_key<S: 'static>(&self, key: impl Into<String>, multiline_newline: &[u8]) -> El {
+        let multiline_newline = multiline_newline.to_vec();
         let (cols, rows, cursor) = self.frame();
         let key_shared = self.shared.clone();
         let layout_shared = self.shared.clone();
@@ -455,6 +460,11 @@ impl Terminal {
                     };
                     key_shared.term.lock().scroll_display(scroll);
                     key_shared.dirty.store(true, Ordering::Release);
+                    return true;
+                }
+                // Like the Mac host view: Shift+Return inserts the agent's newline instead of submitting.
+                if matches!(event.key, Key::Enter) && event.mods.shift && !event.mods.alt && !event.mods.ctrl {
+                    key_shared.write(multiline_newline.clone());
                     return true;
                 }
                 let app_cursor = key_shared.term.lock().mode().contains(TermMode::APP_CURSOR);
@@ -573,7 +583,9 @@ impl Terminal {
             for (col, cell) in row.iter().enumerate() {
                 let mut fg = resolve(cell.fg, content.colors);
                 let mut bg = resolve(cell.bg, content.colors);
-                if cell.flags.contains(Flags::INVERSE) {
+                // A steady block cursor, as the Mac's: the cell drawn in inverse.
+                let at_cursor = cursor == Some((col as u16, row_index as u16));
+                if cell.flags.contains(Flags::INVERSE) != at_cursor {
                     std::mem::swap(&mut fg, &mut bg);
                 }
                 if cell.flags.contains(Flags::DIM) {
@@ -624,11 +636,6 @@ impl Terminal {
             let mut grid_row = GridRow::new(line, spans, style).wraps(wraps);
             for (col, bg) in fills {
                 grid_row = grid_row.fill(col, col + 1, bg);
-            }
-            if let Some((col, cursor_row)) = cursor {
-                if cursor_row as usize == row_index {
-                    grid_row = grid_row.fill(col, col.saturating_add(1), Color::WHITE.alpha(0.35));
-                }
             }
             for (col, width, value, fg, flags) in pinned {
                 let mut cell_style = style;
@@ -1101,7 +1108,7 @@ mod tests {
         Fixture::wait_for(&terminal, "ECHO:hello-agent");
         assert!(terminal
             .shared
-            .resize(CELL_WIDTH * 70.0, CELL_HEIGHT * 17.0));
+            .resize(CELL_WIDTH * 70.5, CELL_HEIGHT * 17.0));
         let deadline = Instant::now() + Duration::from_secs(8);
         loop {
             let output = fixture.command(&[
@@ -1144,6 +1151,19 @@ mod tests {
         Fixture::wait_for(&terminal, "ECHO:hello-agent");
         terminal.shared.write(b"after-reattach\r".to_vec());
         Fixture::wait_for(&terminal, "ECHO:after-reattach");
+    }
+
+    #[test]
+    fn cell_width_is_the_bundled_font_advance() {
+        let font: &[u8] = include_bytes!("../../assets/JetBrainsMono.ttf");
+        let be16 = |at: usize| u16::from_be_bytes([font[at], font[at + 1]]) as usize;
+        let be32 = |at: usize| u32::from_be_bytes(font[at..at + 4].try_into().unwrap()) as usize;
+        let table = |tag: &[u8]| {
+            (0..be16(4)).map(|i| 12 + 16 * i).find(|&at| &font[at..at + 4] == tag).map(|at| be32(at + 8)).unwrap()
+        };
+        let units_per_em = be16(table(b"head") + 18) as f32;
+        let advance = be16(table(b"hmtx")) as f32; // glyph 0; every narrow glyph shares it
+        assert!((CELL_WIDTH - terminal::font::SIZE * advance / units_per_em).abs() < 1e-4);
     }
 
     #[test]

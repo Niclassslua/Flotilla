@@ -321,7 +321,7 @@ pub(super) fn view(s: &AppState) -> El {
                 .w_full()
                 .grow(1.0)
                 .min_h(0.0)
-                .child(terminal.element::<AppState>()),
+                .child(terminal.element::<AppState>(&agent_descriptor(session.agent).multiline_newline)),
         );
     } else if s.live.contains(id) {
         surface = surface.center().child(caption(
@@ -363,7 +363,7 @@ pub(super) fn view(s: &AppState) -> El {
                     .w_full()
                     .grow(1.0)
                     .min_h(0.0)
-                    .child(terminal.element::<AppState>())
+                    .child(terminal.element::<AppState>(&agent_descriptor(session.agent).multiline_newline))
             } else {
                 let output = String::from_utf8_lossy(&session.terminal_scrollback);
                 col()
