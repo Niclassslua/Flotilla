@@ -1,5 +1,6 @@
 use super::*;
 use flotilla_core::{
+    domain::branch_display_name,
     git::{Git, GitCommit, GitDiffStat, GitWorktree},
     present::sidebar::FleetSmartList,
     session::lifecycle::now_unix_ms,
@@ -38,14 +39,7 @@ pub(super) struct Repository {
 
 impl Repository {
     fn load(git: &Git, root: &str, overview: bool, support: &std::path::Path) -> Self {
-        let changes = if overview {
-            git.diff_stat(root.into()).ok()
-        } else {
-            git.status(root.into()).ok().map(|entries| GitDiffStat {
-                files: entries.len() as i64,
-                ..GitDiffStat::default()
-            })
-        };
+        let changes = git.diff_stat(root.into()).ok();
         let branch = git.current_branch(root.into()).ok();
         let unpushed = git
             .unpushed_shas(root.into(), None)
@@ -391,13 +385,7 @@ pub(super) fn project_mark(s: &AppState, project: &CoreProjectRecord, size: f32)
         )
         .font(rune::TextStyle::new(size * 0.43, 700.0).family(theme::BODY.family)),
     };
-    let accent = project
-        .accent_color
-        .as_deref()
-        .map(|value| value.trim_start_matches('#'))
-        .filter(|value| value.len() == 6)
-        .and_then(|value| u32::from_str_radix(value, 16).ok())
-        .unwrap_or(dark::text::INTERACTIVE);
+    let accent = project_accent(project);
     el().size(size, size)
         .center()
         .radius(radii::MEDIUM)
@@ -406,128 +394,165 @@ pub(super) fn project_mark(s: &AppState, project: &CoreProjectRecord, size: f32)
         .child(mark)
 }
 
+fn project_accent(project: &CoreProjectRecord) -> u32 {
+    project
+        .accent_color
+        .as_deref()
+        .map(|value| value.trim_start_matches('#'))
+        .filter(|value| value.len() == 6)
+        .and_then(|value| u32::from_str_radix(value, 16).ok())
+        .unwrap_or(dark::text::INTERACTIVE)
+}
+
+fn plural(count: usize, noun: &str) -> String {
+    format!("{count} {noun}{}", if count == 1 { "" } else { "s" })
+}
+
+/// A project as the Mac `HomeProjectCard` draws it: name and path, then branch and
+/// worktrees with a hint of live sessions, then the repository's loose ends as pills.
 fn project_card(s: &AppState, project: &CoreProjectRecord, activity: ProjectActivity) -> El {
     let repo = s.home.repository(project);
     let id = project.id.clone();
-    let mut details = Vec::new();
-    if let Some(repo) = repo {
-        if let Some(stat) = &repo.changes {
-            details.push(if stat.files == 0 {
-                "Clean".into()
-            } else {
-                format!("{} changed", stat.files)
-            });
-        }
-        if let Some(count) = repo.unpushed.filter(|count| *count > 0) {
-            details.push(format!("{count} unpushed"));
-        }
-        let count = repo
-            .worktrees
-            .iter()
-            .filter(|row| !row.tree.is_main_worktree)
-            .count();
-        if count > 0 {
-            details.push(format!("{count} worktrees"));
-        }
-        if details.is_empty() && repo.branch.is_none() {
-            details.push("Git unavailable".into());
-        }
-    } else if s.fixture {
-        if activity.worktrees > 0 {
-            details.push(format!("{} worktrees", activity.worktrees));
-        }
-    } else {
-        details.push("Loading repository…".into());
-    }
-    let mut session_summary = row().gap(spacing::MEDIUM).flex_wrap();
-    if activity.needs_you > 0 {
-        session_summary = session_summary.child(project_signal(
-            match activity.needs_you {
-                1 => "1 needs attention".into(),
-                count => format!("{count} need attention"),
-            },
-            dark::status::WAITING,
-        ));
-    }
-    if activity.working > 0 {
-        session_summary = session_summary.child(project_signal(
-            format!("{} working", activity.working),
-            dark::status::WORKING,
-        ));
-    }
-    if activity.needs_you == 0 && activity.working == 0 {
-        session_summary = session_summary.child(caption(match activity.sessions {
-            0 => "No sessions".into(),
-            1 => "1 session".into(),
-            count => format!("{count} sessions"),
-        }));
-    }
-    let branch = repo.and_then(|repository| repository.branch.as_deref());
-    button_content(format!("home-project-{id}"), &project.name)
-        .w(340.0)
-        .max_w(420.0)
-        .min_w(0.0)
-        .grow(1.0)
-        .padding(spacing::LARGE)
-        .gap(spacing::LARGE)
-        .radius(radii::LARGE)
-        .fill(color(dark::surfaces::PANEL))
-        .border(borders::HAIRLINE, color(dark::stroke::SUBTLE))
+    let small = rune::TextStyle::new(12.0, 500.0).family(theme::BODY.family);
+    let muted = color(dark::text::MUTED);
+
+    let header = row()
+        .w_full()
+        .center_y()
+        .gap(spacing::MEDIUM)
+        .child(project_identity::editable_mark(s, project, 38.0, true))
         .child(
             col()
                 .min_w(0.0)
                 .grow(1.0)
-                .gap(spacing::SMALL)
+                .gap(3.0)
                 .child(
-                    row()
+                    text(&project.name)
+                        .font(rune::TextStyle::new(18.0, 600.0).family(theme::BODY.family))
                         .w_full()
-                        .center_y()
-                        .gap(spacing::MEDIUM)
-                        .child(project_identity::editable_mark(s, project, 38.0))
-                        .child(
-                            text(&project.name)
-                                .font(rune::TextStyle {
-                                    weight: 600.0,
-                                    ..theme::BODY
-                                })
-                                .min_w(0.0)
-                                .grow(1.0)
-                                .truncate(),
-                        )
-                        .child(icon(s, "chevron-right", 13.0)),
-                )
-                .children(branch.map(|branch| {
-                    row()
-                        .center_y()
-                        .gap(spacing::X_SMALL)
-                        .min_w(0.0)
-                        .child(icon(s, "git", 12.0))
-                        .child(
-                            caption(branch)
-                                .font(theme::MONO_CAPTION)
-                                .min_w(0.0)
-                                .truncate_middle(),
-                        )
-                }))
-                .children(
-                    (!details.is_empty()).then(|| caption(details.join(" · ")).w_full().wrap()),
+                        .truncate(),
                 )
                 .child(
-                    el().w_full()
-                        .h(borders::HAIRLINE)
-                        .fill(color(dark::stroke::SUBTLE)),
-                )
-                .child(session_summary),
+                    caption(onboarding::tilde(Path::new(&project.root_path)))
+                        .font(theme::MONO_CAPTION)
+                        .color(muted)
+                        .w_full()
+                        .truncate_middle(),
+                ),
+        );
+
+    let mut meta = row().w_full().h(18.0).center_y().gap(spacing::MEDIUM);
+    if let Some(branch) = repo.and_then(|repo| repo.branch.clone()) {
+        meta = meta.child(
+            row()
+                .center_y()
+                .gap(5.0)
+                .shrink()
+                .help(&branch)
+                .child(icon(s, "git-branch", 11.0))
+                .child(
+                    caption(branch_display_name(branch))
+                        .font(rune::TextStyle { weight: 500.0, ..theme::MONO_CAPTION })
+                        .min_w(0.0)
+                        .truncate_middle(),
+                ),
+        );
+    }
+    let worktrees = repo.map_or(activity.worktrees, |repo| {
+        repo.worktrees.iter().filter(|row| !row.tree.is_main_worktree).count()
+    });
+    if worktrees > 0 {
+        meta = meta.child(
+            row()
+                .center_y()
+                .gap(5.0)
+                .child(icon(s, "layers", 11.0).pixels_tint(muted))
+                .child(caption(plural(worktrees, "worktree")).font(rune::TextStyle { weight: 400.0, ..small }).color(muted)),
+        );
+    }
+    meta = meta.child(el().grow(1.0));
+    if activity.needs_you > 0 {
+        meta = meta.child(project_signal(format!("{} needs you", activity.needs_you), dark::status::WAITING));
+    }
+    if activity.working > 0 {
+        meta = meta.child(project_signal(format!("{} working", activity.working), dark::status::WORKING));
+    }
+
+    let pill = |glyph: &str, label: String, rgb: u32| {
+        row()
+            .center_y()
+            .gap(6.0)
+            .h(26.0)
+            .px(spacing::SMALL + 2.0)
+            .radius(13.0)
+            .fill(color(rgb).alpha(0.13))
+            .child(icon(s, glyph, 10.0).pixels_tint(color(rgb)))
+            .child(text(label).font(small).color(color(rgb)))
+    };
+    let mut status = row().w_full().flex_wrap().gap(spacing::SMALL);
+    match repo {
+        Some(Repository { changes: Some(stat), unpushed, .. }) => {
+            let unpushed = unpushed.unwrap_or(0);
+            if stat.files == 0 && unpushed == 0 {
+                status = status.child(pill("check", "Clean".into(), dark::status::WORKING));
+            }
+            if stat.files > 0 {
+                // Line counts only when there are lines: untracked folders and binaries have none.
+                let lines = [(stat.additions, '+', dark::diff::ADDED), (stat.deletions, '\u{2212}', dark::diff::REMOVED)];
+                status = status.child(
+                    pill("pencil", format!("{} uncommitted", stat.files), WARNING).children(
+                        lines
+                            .into_iter()
+                            .filter(|(count, ..)| *count > 0)
+                            .map(|(count, sign, rgb)| {
+                                text(format!("{sign}{}", widgets::charts::compact(count))).font(small).color(color(rgb))
+                            }),
+                    ),
+                );
+            }
+            if unpushed > 0 {
+                status = status.child(pill("arrow-up", format!("{unpushed} unpushed"), READY));
+            }
+        }
+        Some(_) => status = status.child(caption("Git unavailable").color(muted)),
+        None if !s.fixture => status = status.h(26.0).center_y().child(caption("Reading repository…").color(muted)),
+        None => {}
+    }
+
+    let tint = theme::color(project_accent(project));
+    button_content(format!("home-project-{id}"), &project.name)
+        .hover_group()
+        .w_full()
+        .min_w(0.0)
+        .max_w(420.0)
+        .padding(spacing::LARGE + 2.0)
+        .radius(16.0)
+        .fill(color(dark::surfaces::PANEL))
+        .hover_fill(color(dark::surfaces::PANEL))
+        .border(borders::HAIRLINE, rune::Color::WHITE.alpha(0.08))
+        .hover_border(tint.alpha(0.55))
+        .child(
+            col()
+                .w_full()
+                .min_w(0.0)
+                .gap(spacing::MEDIUM)
+                .child(header)
+                .child(meta)
+                .child(status),
         )
         .on_press(move |s: &mut AppState| s.navigate(Destination::Project(id.clone())))
 }
 
+/// The Mac's `FlotillaColors.warning` and `statusReady`, which have no design token.
+const WARNING: u32 = 0xffcc00;
+const READY: u32 = 0x42b8eb;
+
 fn project_signal(label: String, rgb: u32) -> El {
     row()
         .center_y()
-        .gap(spacing::X_SMALL)
+        .gap(5.0)
         .child(el().size(6.0, 6.0).radius(3.0).fill(color(rgb)))
-        .child(caption(label))
+        .child(caption(label).font(rune::TextStyle::new(12.0, 500.0).family(theme::BODY.family)))
 }
 
 fn import_project(s: &mut AppState) {
@@ -561,11 +586,11 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
         .hover_fill(theme::color(0xc03c10))
         .focus_border(color(dark::text::PRIMARY))
         .disabled(!s.ready || s.fixture || s.busy)
-        .child(icon(s, "plus", 14.0).pixels_tint(rune::Color::BLACK))
+        .child(icon(s, "plus", 14.0).pixels_tint(rune::Color::WHITE))
         .child(
             text("Add Project")
                 .font(theme::LABEL)
-                .color(rune::Color::BLACK),
+                .color(rune::Color::WHITE),
         )
         .on_press_tx(|s: &mut AppState, tx| {
             s.home.importing_workspace = false;
@@ -593,11 +618,9 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
             .gap(spacing::SMALL)
             .child(heading("Projects", 19.0))
             .children((!empty && s.ready).then(|| {
-                caption(projects.len().to_string())
-                    .px(spacing::X_SMALL)
-                    .py(2.0)
-                    .radius(radii::SMALL)
-                    .fill(color(dark::surfaces::ELEVATED))
+                text(projects.len().to_string())
+                    .font(rune::TextStyle::new(15.0, 500.0).family(theme::BODY.family))
+                    .color(color(dark::text::MUTED))
             })),
     );
     if !empty {
@@ -726,7 +749,7 @@ pub(super) fn view(s: &AppState, reduced_motion: bool) -> El {
         recent = recent.child(caption("Waiting for session storage…").role("status"));
     } else if !empty {
         recent = recent.child(projects.into_iter().fold(
-            row().w_full().flex_wrap().gap(spacing::MEDIUM),
+            el().w_full().auto_fill_columns(340.0).gap(spacing::LARGE),
             |cards, (project, count)| cards.child(project_card(s, project, count)),
         ));
     }

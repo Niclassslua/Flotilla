@@ -129,20 +129,22 @@ pub(super) fn symbol(name: &str) -> &str {
 }
 
 /// The project mark with a small pencil badge on its corner that opens the identity editor.
-pub(super) fn editable_mark(s: &AppState, project: &CoreProjectRecord, size: f32) -> El {
+/// `on_hover` shows the badge only while the enclosing hover group is hovered or focused.
+pub(super) fn editable_mark(s: &AppState, project: &CoreProjectRecord, size: f32, on_hover: bool) -> El {
+    let mut badge = edit_button(s, project)
+        .pin(None, None, Some(-3.0), Some(-3.0))
+        .size(14.0, 14.0)
+        .padding(0.0)
+        .center()
+        .radius(7.0)
+        .fill(color(dark::surfaces::PANEL))
+        .child(icon(s, "pencil", 8.0));
+    if on_hover {
+        badge = badge.group_opacity(0.0, 1.0);
+    }
     el().size(size, size)
         .child(home::project_mark(s, project, size))
-        .child(
-            edit_button(s, project)
-                .pin(None, None, Some(-5.0), Some(-5.0))
-                .size(18.0, 18.0)
-                .padding(0.0)
-                .center()
-                .radius(9.0)
-                .fill(color(dark::surfaces::ELEVATED))
-                .border(borders::THIN, color(dark::stroke::MEDIUM))
-                .child(icon(s, "pencil", 9.0)),
-        )
+        .child(badge)
 }
 
 fn edit_button(s: &AppState, project: &CoreProjectRecord) -> El {

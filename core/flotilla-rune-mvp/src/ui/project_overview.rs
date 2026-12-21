@@ -171,7 +171,7 @@ fn masthead(
                 .w_full()
                 .center_y()
                 .gap(spacing::MEDIUM)
-                .child(super::project_identity::editable_mark(s, project, 42.0))
+                .child(super::project_identity::editable_mark(s, project, 42.0, false))
                 .child(
                     col()
                         .grow(1.0)

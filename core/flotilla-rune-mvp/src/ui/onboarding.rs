@@ -919,7 +919,7 @@ fn option_row(s: &AppState, symbol: &str, tint: Color, title: &str, detail: Stri
         .child(accessory)
 }
 
-fn tilde(path: &std::path::Path) -> String {
+pub(super) fn tilde(path: &std::path::Path) -> String {
     let text = path.to_string_lossy().into_owned();
     match std::env::var("HOME") {
         Ok(home) if !home.is_empty() && text.starts_with(&home) => format!("~{}", &text[home.len()..]),

@@ -46,7 +46,7 @@ fn rounded(size: f32, weight: f32) -> rune::TextStyle {
 }
 
 /// `.number.notation(.compactName)`: 950, 9.5K, 27K, 1.2M.
-fn compact(value: i64) -> String {
+pub(crate) fn compact(value: i64) -> String {
     let sign = if value < 0 { "-" } else { "" };
     let magnitude = value.unsigned_abs() as f64;
     let (scaled, suffix) = if magnitude >= 1e6 {
