@@ -91,7 +91,8 @@ struct AppState {
     inspector_open: bool,
     inspector_tab: ui::inspector::Tab,
     show_output_sessions: HashSet<String>,
-    picker: Option<&'static str>,
+    /// A pop-up menu Rune hands over where it has no native ones (Linux).
+    popup_menu: Option<rune::PopupMenuRequest>,
     diff_stats: HashMap<String, GitDiffStat>,
     next_diff: Instant,
     stats_rx: Option<Receiver<HashMap<String, GitDiffStat>>>,
@@ -188,7 +189,7 @@ impl AppState {
             inspector_open: false,
             inspector_tab: ui::inspector::Tab::default(),
             show_output_sessions: HashSet::new(),
-            picker: None,
+            popup_menu: None,
             diff_stats: HashMap::new(),
             next_diff: Instant::now(),
             stats_rx: None,
@@ -448,7 +449,6 @@ impl AppState {
                 self.goal = previous_goal;
             }
             self.stay_on_create = false;
-            self.picker = None;
             self.confirmation = None;
             self.palette.open = false;
             self.settings.open = false;
@@ -1157,7 +1157,10 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
                 }
                 if was_creating && !s.creating {
                     s.overlay_origin = None;
-                    s.picker = None;
+                    // Its anchor left with the sheet.
+                    if s.popup_menu.take().is_some() {
+                        tx.resolve_popup_menu(None);
+                    }
                     if s.selected_terminal().is_some() {
                         tx.focus("session-terminal", true);
                     }
@@ -1373,7 +1376,31 @@ fn run_shortcut(s: &mut AppState, shortcut: Shortcut, tx: &mut Tx) -> bool {
     true
 }
 
+/// Linux has no native pop-up menus: Rune hands them here and `ui::popup_menu` draws them.
+fn open_popup_menu(s: &mut AppState, req: rune::PopupMenuRequest, tx: &mut Tx) {
+    // Keyboard focus starts on the checked item, as on the Mac.
+    let item = req.positioned().or_else(|| {
+        req.menu().entries().iter().find_map(|entry| match entry {
+            rune::PopupEntry::Item(item) => Some(item.id()),
+            _ => None,
+        })
+    });
+    if let Some(id) = item {
+        tx.focus(format!("popup-menu-item-{id}"), false);
+    }
+    s.popup_menu = Some(req);
+}
+
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    // An open menu owns the keyboard: Esc closes only it, arrows and Return go to its items.
+    if s.popup_menu.is_some() {
+        if matches!(ev.key, Key::Escape) {
+            s.popup_menu = None;
+            tx.resolve_popup_menu(None);
+            return true;
+        }
+        return false;
+    }
     // The sheet owns the keyboard: Esc skips, Enter is the primary button (Mac default action).
     if s.onboarding.is_open() {
         return ui::onboarding::key(s, ev, tx);
@@ -1765,6 +1792,70 @@ mod tests {
             let mut cmd_k = KeyEvent::from(Key::Command('k'));
             cmd_k.mods.cmd = true;
             assert!(is_palette_shortcut(&cmd_k));
+        }
+    }
+
+    #[test]
+    fn workspace_picker_opens_a_menu_with_the_current_choice_checked() {
+        let (mut state, dir) = test_state();
+        let project = CoreProjectRecord {
+            id: "p1".into(),
+            name: "Flotilla".into(),
+            root_path: dir.to_string_lossy().into_owned(),
+            icon: None,
+            accent_color: None,
+        };
+        state.select_draft_project(Some(&project));
+        state.directory = TextEdit::new(&project.root_path);
+        state.projects = vec![project];
+        state.creating = true;
+        let mut rt = rune::App::new(AppSpec::new("Flotilla", (1280.0, 820.0), AppState::default, ui::view))
+            .init(move || state)
+            .on_key_capture(on_key)
+            .on_popup_menu(open_popup_menu)
+            .headless_runtime((1280.0, 820.0), rune::Env::new(true, 1.0));
+        let press = |rt: &mut rune::Runtime<AppState>, key: &str| {
+            let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} is visible"));
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            let _ = rt.frame(0.0);
+        };
+        // macOS and Windows show a native menu; Linux hands it to `open_popup_menu`.
+        let native = rune::popup_menu_supported();
+        let items = |rt: &rune::Runtime<AppState>| -> Option<Vec<(String, bool)>> {
+            let menu = if native { rt.popup_menu() } else { rt.state.popup_menu.as_ref().map(|req| req.menu()) };
+            Some(
+                menu?
+                    .entries()
+                    .iter()
+                    .filter_map(|entry| match entry {
+                        rune::PopupEntry::Item(item) => Some((item.title().to_owned(), item.is_checked())),
+                        _ => None,
+                    })
+                    .collect(),
+            )
+        };
+        let _ = rt.frame(0.0);
+
+        press(&mut rt, "project-picker");
+        assert_eq!(items(&rt), Some(vec![("General".into(), false), ("Flotilla".into(), true)]));
+        if native {
+            rt.resolve_popup(Some("0")).unwrap();
+            let _ = rt.frame(0.0);
+        } else {
+            press(&mut rt, "popup-menu-item-0");
+        }
+        assert_eq!(items(&rt), None);
+        assert_eq!(rt.state.draft.project_id, None, "General was picked");
+
+        if !native {
+            // Esc closes only the menu, not the sheet under it.
+            press(&mut rt, "project-picker");
+            assert!(rt.state.popup_menu.is_some());
+            rt.key(KeyEvent::from(Key::Escape));
+            let _ = rt.frame(0.0);
+            assert!(rt.state.popup_menu.is_none());
+            assert!(rt.state.creating);
         }
     }
 
@@ -2238,6 +2329,7 @@ fn main() {
     })
     .args(args)
     .on_key_capture(on_key)
+    .on_popup_menu(open_popup_menu)
     .on_focus(|s, focused, _| s.window_active = focused)
     .on_ime(on_ime)
     .run();

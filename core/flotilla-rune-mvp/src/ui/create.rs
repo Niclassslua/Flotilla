@@ -245,7 +245,6 @@ pub(super) fn view(s: &AppState) -> El {
     } else {
         workspace = workspace
             .child(picker(
-                s,
                 "project",
                 "Workspace",
                 workspace_label,
@@ -449,7 +448,6 @@ pub(super) fn view(s: &AppState) -> El {
         if enabled {
             segment = segment.on_press(move |s: &mut AppState| {
                 s.draft.select_agent(agent);
-                s.picker = None;
             });
         } else {
             segment = segment.disabled(true).focusable(false).opacity(0.45);
@@ -465,7 +463,6 @@ pub(super) fn view(s: &AppState) -> El {
             .map(|(name, slug)| (name, Some(slug))),
     );
     let mut choices = row().w_full().gap(spacing::X_SMALL).child(picker(
-        s,
         "model",
         "Model",
         &models::model_label(&s.models, agent, sub, model),
@@ -482,7 +479,6 @@ pub(super) fn view(s: &AppState) -> El {
             .map(|level| descriptor.effort_label(level))
             .unwrap_or_else(|| "Default".into());
         choices = choices.child(picker(
-            s,
             "effort",
             "Effort",
             &effort,
@@ -747,43 +743,20 @@ fn choice(key: &str, label: &str, selected: bool) -> El {
 }
 
 fn picker<T: Clone + 'static>(
-    s: &AppState,
     key: &'static str,
     label: &str,
     current: &str,
     options: impl IntoIterator<Item = (String, T)>,
     choose: fn(&mut AppState, T),
 ) -> El {
-    let mut picker = col().w_full().gap(spacing::X_SMALL).child(
-        button(format!("{key}-picker"), &format!("{label} · {current}"))
-            .w_full()
-            .on_press(move |s: &mut AppState| {
-                s.picker = if s.picker == Some(key) {
-                    None
-                } else {
-                    Some(key)
-                }
-            }),
-    );
-    if s.picker == Some(key) {
-        let mut menu = col()
-            .w_full()
-            .max_h(layout::terminal::MIN_HEIGHT / 2.0)
-            .scroll(rune::ScrollSpec::default())
-            .gap(spacing::X_SMALL);
-        for (index, (name, value)) in options.into_iter().enumerate() {
-            menu = menu.child(
-                button(format!("{key}-option-{index}"), &name)
-                    .w_full()
-                    .on_press(move |s: &mut AppState| {
-                        choose(s, value.clone());
-                        s.picker = None;
-                    }),
-            );
-        }
-        picker = picker.child(menu);
-    }
-    picker
+    let anchor = format!("{key}-picker");
+    let options: Vec<_> = options.into_iter().collect();
+    let current = current.to_owned();
+    button(anchor.clone(), &format!("{label} · {current}"))
+        .w_full()
+        .on_press_tx(move |_: &mut AppState, tx| {
+            pop_up(tx, &anchor, options.clone(), &current, choose)
+        })
 }
 
 #[cfg(test)]

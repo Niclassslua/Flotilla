@@ -42,7 +42,6 @@ pub(crate) struct LogState {
     detail_generation: u64,
     branches: Vec<String>,
     selected_branch: Option<String>,
-    branch_menu_open: bool,
     commits: Option<Result<Vec<GitCommit>, String>>,
     has_more: bool,
     loading_more: bool,
@@ -62,7 +61,6 @@ impl Default for LogState {
             detail_generation: 0,
             branches: Vec::new(),
             selected_branch: None,
-            branch_menu_open: false,
             commits: None,
             has_more: false,
             loading_more: false,
@@ -84,7 +82,6 @@ impl LogState {
     pub(crate) fn set_selected_branch(&mut self, branch: Option<String>) {
         if self.selected_branch != branch {
             self.selected_branch = branch;
-            self.branch_menu_open = false;
             self.commits = None;
             self.has_more = false;
             self.loading_more = false;
@@ -111,7 +108,6 @@ impl LogState {
         self.detail_read = None;
         self.loading_more = false;
         self.reached_end.set(false);
-        self.branch_menu_open = false;
 
         if let Some(cached) = target.as_ref().and_then(|t| self.cache.get(&t.path)) {
             self.branches = cached.branches.clone();
@@ -406,34 +402,25 @@ pub(crate) fn view(s: &AppState) -> El {
                         .min_w(0.0),
                 )
                 .child(icon(s, "chevron-down", 10.0))
-                .on_press(|s: &mut AppState| {
-                    s.log.branch_menu_open = !s.log.branch_menu_open;
+                .on_press_tx({
+                    let branches: Vec<_> = if current { log.branches.clone() } else { Vec::new() };
+                    let current = branch_filter_label(selected_branch).to_owned();
+                    move |_: &mut AppState, tx| {
+                        let options = branches
+                            .iter()
+                            .map(|branch| (branch_filter_label(Some(branch)).to_owned(), branch.clone()))
+                            .collect();
+                        pop_up(tx, "log-branch", options, &current, |s, branch| {
+                            s.log.set_selected_branch(Some(branch));
+                            refresh(s);
+                        });
+                    }
                 }),
         )
         .child(el().grow(1.0))
         .child(caption(format!("{commit_count}")).font(theme::MONO_CAPTION));
 
     content = content.child(toolbar).child(rule_line());
-
-    // Branch filter dropdown menu when open
-    if current && log.branch_menu_open {
-        let mut menu = col()
-            .key("log-branch-menu")
-            .w_full()
-            .padding(spacing::SMALL)
-            .gap(2.0)
-            .fill(color(dark::surfaces::ELEVATED));
-        for branch in &log.branches {
-            menu = menu.child(branch_option_row(
-                s,
-                format!("log-branch-option-{branch}"),
-                branch,
-                branch,
-                selected_branch == Some(branch.as_str()),
-            ));
-        }
-        content = content.child(menu).child(rule_line());
-    }
 
     // Commit list
     let list = col().key("log-list").w_full().grow(1.0).min_h(0.0);
@@ -501,31 +488,6 @@ pub(crate) fn view(s: &AppState) -> El {
     }
 
     content
-}
-
-fn branch_option_row(
-    s: &AppState,
-    key: impl Into<String>,
-    label: &str,
-    value: &str,
-    selected: bool,
-) -> El {
-    let value_owned = value.to_owned();
-    let mut row_btn = button_content(key, label)
-        .w_full()
-        .fill(color(if selected {
-            dark::stroke::MEDIUM
-        } else {
-            dark::surfaces::PANEL
-        }))
-        .on_press(move |s: &mut AppState| {
-            s.log.set_selected_branch(Some(value_owned.clone()));
-            refresh(s);
-        });
-    if selected {
-        row_btn = row_btn.child(icon(s, "check", 11.0));
-    }
-    row_btn.child(caption(label).font(theme::MONO_CAPTION).truncate_middle())
 }
 
 fn commit_row(commit: &GitCommit, selected: bool) -> El {

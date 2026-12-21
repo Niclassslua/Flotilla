@@ -261,6 +261,94 @@ fn button_content(key: impl Into<String>, label: &str) -> El {
         .focus_border(color(dark::accent::OCEAN))
 }
 
+/// Opens the menu of the pop-up button keyed `anchor`, as a Mac menu-style `Picker` does: the
+/// option titled `current` is checked and laid over the button. `choose` gets the picked value.
+fn pop_up<T: 'static>(
+    tx: &mut rune::Tx,
+    anchor: &str,
+    options: Vec<(String, T)>,
+    current: &str,
+    choose: impl FnOnce(&mut AppState, T) + 'static,
+) {
+    if options.is_empty() {
+        return;
+    }
+    let selected = options.iter().position(|(title, _)| title == current);
+    let menu = rune::PopupMenu::picker(
+        options.iter().enumerate().map(|(i, (title, _))| (i.to_string(), title.clone())),
+        &selected.map(|i| i.to_string()).unwrap_or_default(),
+    );
+    tx.popup_menu(menu, anchor, move |s: &mut AppState, picked, _| {
+        let index = picked.and_then(|id| id.parse::<usize>().ok());
+        if let Some((_, value)) = index.and_then(|i| options.into_iter().nth(i)) {
+            choose(s, value);
+        }
+    });
+}
+
+/// Where Rune has no native menus (Linux), it hands them to the app; this draws them under
+/// their anchor. Esc goes through `on_key`, a click outside through the modal.
+pub(crate) fn popup_menu(req: &rune::PopupMenuRequest) -> El {
+    fn close(s: &mut AppState, tx: &mut rune::Tx, picked: Option<&str>) {
+        s.popup_menu = None;
+        tx.resolve_popup_menu(picked);
+    }
+    let mut items = col()
+        .role("menu")
+        .focus_group()
+        .shrink()
+        .min_h(0.0)
+        .scroll(rune::ScrollSpec::default())
+        .gap(1.0);
+    for entry in req.menu().entries() {
+        items = match entry {
+            rune::PopupEntry::Item(item) => {
+                let id = item.id().to_owned();
+                items.child(
+                    row()
+                        .key(format!("popup-menu-item-{id}"))
+                        .label(item.title())
+                        .role("menuitem")
+                        .focusable(true)
+                        .checked(item.is_checked())
+                        .disabled(!item.is_enabled())
+                        .w_full()
+                        .px(spacing::SMALL)
+                        .py(5.0)
+                        .gap(spacing::X_SMALL)
+                        .radius(radii::SMALL)
+                        .hover_fill(color(dark::accent::OCEAN))
+                        .focus_highlight(color(dark::accent::OCEAN))
+                        .child(text(if item.is_checked() { "✓" } else { "" }).w(12.0))
+                        .child(text(item.title()))
+                        .on_press_tx(move |s: &mut AppState, tx| close(s, tx, Some(&id))),
+                )
+            }
+            rune::PopupEntry::Separator => items.child(
+                el().w_full().h(borders::HAIRLINE).my(3.0).fill(color(dark::stroke::SUBTLE)),
+            ),
+            _ => items,
+        };
+    }
+    let menu = col()
+        .key("popup-menu")
+        .min_w(req.min_width())
+        .min_h(0.0)
+        .padding(spacing::X_SMALL)
+        .radius(radii::MEDIUM)
+        .fill(color(dark::surfaces::ELEVATED))
+        .border(borders::THIN, color(dark::stroke::SUBTLE))
+        .shadow(6.0, 18.0, rune::Color::BLACK.alpha(0.35))
+        .child(items)
+        .modal_tx(true, |s: &mut AppState, tx| close(s, tx, None));
+    match req.anchor() {
+        rune::PopupAnchor::Key(key) => menu
+            .focus_return(key.clone())
+            .anchored_fit(key.clone(), rune::Side::Bottom, rune::Align::Start, 4.0),
+        _ => menu.pin(Some(req.point().x), Some(req.point().y), None, None),
+    }
+}
+
 /// Track for a row of `segment`s, like a Mac segmented picker.
 fn segmented() -> El {
     row()
@@ -513,6 +601,9 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .anchored("session-handoff", rune::Side::Bottom, rune::Align::Start, 6.0)
                 .modal_tx(true, AppState::dismiss_overlay),
         );
+    }
+    if let Some(req) = &s.popup_menu {
+        root = root.child(popup_menu(req));
     }
     root
 }

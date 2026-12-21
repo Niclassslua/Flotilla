@@ -86,7 +86,6 @@ pub(crate) struct ProjectGitState {
     pub(crate) commit_message: TextEdit,
     pub(crate) error: Option<String>,
     pub(crate) status_note: Option<String>,
-    scope_picker_open: bool,
     load_rx: Option<Receiver<Snapshot>>,
     detail_rx: Option<Receiver<DetailResult>>,
     action_rx: Option<Receiver<ActionResult>>,
@@ -118,7 +117,6 @@ impl ProjectGitState {
             commit_message: TextEdit::new(""),
             error: None,
             status_note: None,
-            scope_picker_open: false,
             load_rx: None,
             detail_rx: None,
             action_rx: None,
@@ -263,7 +261,6 @@ pub(crate) fn enter(
             state.detail = None;
         }
     }
-    state.scope_picker_open = false;
     refresh(s, project_id);
 }
 
@@ -753,12 +750,33 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
                 .child(icon(s, if main_scope { "home" } else { "git-branch" }, 10.0))
                 .child(caption(&scope_label).font(mono(11.0, 500.0)))
                 .child(icon(s, "chevron-down", 8.0))
-                .on_press({
-                    let id = project.id.clone();
-                    move |s: &mut AppState| {
-                        if let Some(st) = s.project_git.get_mut(&id) {
-                            st.scope_picker_open = !st.scope_picker_open;
+                .on_press_tx({
+                    let mut choices = vec![(format!("Main · {}", project.name), project.root_path.clone())];
+                    for wt in &state.worktrees {
+                        if wt.path != project.root_path {
+                            choices.push((format!("Worktree · {}", wt.branch), wt.path.clone()));
                         }
+                    }
+                    let current = choices
+                        .iter()
+                        .find(|(_, path)| *path == state.scope_path)
+                        .map(|(title, _)| title.clone())
+                        .unwrap_or_default();
+                    let pid = project.id.clone();
+                    move |_: &mut AppState, tx| {
+                        let pid = pid.clone();
+                        pop_up(tx, "project-git-scope", choices.clone(), &current, move |s, path| {
+                            leave(s, &pid);
+                            if let Some(st) = s.project_git.get_mut(&pid) {
+                                st.scope_path = path;
+                                st.selected_sha = None;
+                                st.detail = None;
+                                st.branch_filter = None;
+                                st.expanded.clear();
+                                st.seen_captured = false;
+                            }
+                            refresh(s, &pid);
+                        });
                     }
                 }),
         )
@@ -777,46 +795,6 @@ pub(super) fn view(s: &AppState, project: &flotilla_core::store::CoreProjectReco
         .min_w(0.0)
         .h_full()
         .child(top);
-
-    if state.scope_picker_open {
-        let mut picker = row()
-            .key("project-git-scope-list")
-            .w_full()
-            .px(spacing::MEDIUM)
-            .py(spacing::SMALL)
-            .gap(spacing::SMALL)
-            .fill(color(dark::surfaces::ELEVATED))
-            .border_sides([0.0, 0.0, borders::THIN, 0.0], color(dark::stroke::SUBTLE));
-        let mut choices: Vec<(String, String)> =
-            vec![(project.root_path.clone(), format!("Main · {}", project.name))];
-        for wt in &state.worktrees {
-            if wt.path != project.root_path {
-                choices.push((wt.path.clone(), format!("Worktree · {}", wt.branch)));
-            }
-        }
-        for (path, label) in choices {
-            let active = state.scope_path == path;
-            let pid = project.id.clone();
-            picker = picker.child(
-                button(format!("project-git-scope-{label}"), &label)
-                    .checked(active)
-                    .on_press(move |s: &mut AppState| {
-                        leave(s, &pid);
-                        if let Some(st) = s.project_git.get_mut(&pid) {
-                            st.scope_path = path.clone();
-                            st.scope_picker_open = false;
-                            st.selected_sha = None;
-                            st.detail = None;
-                            st.branch_filter = None;
-                            st.expanded.clear();
-                            st.seen_captured = false;
-                        }
-                        refresh(s, &pid);
-                    }),
-            );
-        }
-        root = root.child(picker);
-    }
 
     if let Some(err) = &state.error {
         root = root.child(banner(s, err, "alert-triangle", dark::status::CRASHED, None));
