@@ -679,56 +679,6 @@ fn confirmation(s: &AppState) -> El {
                         ),
                 )
         }
-        Confirmation::Delete(id) => {
-            let has_worktree = s
-                .sessions
-                .iter()
-                .any(|session| &session.id == id && session.worktree.is_some());
-            let action = |key, label, remove_worktree, delete_branch| {
-                let id = id.clone();
-                button(key, label).on_press_tx(move |s: &mut AppState, tx| {
-                    s.dismiss_overlay(tx);
-                    s.request(Request::Delete {
-                        id: id.clone(),
-                        remove_worktree,
-                        delete_branch,
-                    });
-                })
-            };
-            let git = &s.settings.values.git;
-            let keep = action(
-                "confirm-delete-session",
-                "Delete session, keep files",
-                false,
-                false,
-            );
-            let mut buttons = col().gap(spacing::SMALL);
-            if has_worktree {
-                let worktree = action(
-                    "confirm-delete-worktree",
-                    if git.delete_branch_with_worktree {
-                        "Delete session, worktree and branch"
-                    } else {
-                        "Delete session and worktree"
-                    },
-                    true,
-                    git.delete_branch_with_worktree,
-                );
-                if git.worktree_on_session_delete
-                    == flotilla_core::settings::CoreWorktreeOnSessionDelete::Remove
-                {
-                    buttons = buttons.child(worktree).child(keep);
-                } else {
-                    buttons = buttons.child(keep).child(worktree);
-                }
-            } else {
-                buttons = buttons.child(keep);
-            }
-            panel
-                .key("delete-confirmation")
-                .child(text("Delete this session? Its agent will stop."))
-                .child(buttons)
-                .child(cancel("cancel-delete-session"))
-        }
+        Confirmation::Delete { id, remove_worktree } => session::delete_dialog(panel, s, id, *remove_worktree),
     }
 }

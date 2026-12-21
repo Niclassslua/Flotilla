@@ -25,11 +25,20 @@ use std::{
 
 #[derive(Clone)]
 enum Confirmation {
-    Delete(String),
+    Delete { id: String, remove_worktree: bool },
     RestartFresh(String),
     DiscardChange { target: ui::inspector::Target, path: String, untracked: bool },
     ProjectDiscard { project_id: String, path: String, untracked: bool },
     ProjectFile { root: String, operation: ui::project_files::FileOperation },
+}
+
+impl Confirmation {
+    /// Seeds the worktree choice from Settings ▸ Git, like the Mac sheet; the dialog still confirms.
+    fn delete(s: &AppState, id: String) -> Self {
+        let remove_worktree = s.settings.values.git.worktree_on_session_delete
+            == flotilla_core::settings::CoreWorktreeOnSessionDelete::Remove;
+        Self::Delete { id, remove_worktree }
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -428,7 +437,7 @@ impl AppState {
             self.remember_overlay_focus(tx);
             tx.focus(
                 match &confirmation {
-                    Confirmation::Delete(_) => "cancel-delete-session",
+                    Confirmation::Delete { .. } => "cancel-delete-session",
                     Confirmation::RestartFresh(_) => "cancel-restart-fresh-session",
                     Confirmation::DiscardChange { .. } | Confirmation::ProjectDiscard { .. } => "cancel-discard-change",
                     Confirmation::ProjectFile { operation, .. } => operation.focus_key(),
@@ -1370,7 +1379,7 @@ fn run_shortcut(s: &mut AppState, shortcut: Shortcut, tx: &mut Tx) -> bool {
         Shortcut::Delete => {
             // A text field keeps its own delete-word / delete-line chord.
             let Some(id) = s.selected.clone().filter(|_| !tx.text_focused()) else { return false };
-            s.open_confirmation(Confirmation::Delete(id), tx);
+            s.open_confirmation(Confirmation::delete(s, id), tx);
         }
     }
     true

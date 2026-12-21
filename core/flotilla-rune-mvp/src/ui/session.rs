@@ -544,10 +544,235 @@ pub(super) fn actions(s: &AppState) -> El {
                 .child(caption("Delete Session…").color(color(dark::status::CRASHED)))
                 .on_press_tx(move |s: &mut AppState, tx| {
                     s.session_actions = None;
-                    s.open_confirmation(Confirmation::Delete(delete_id.clone()), tx);
+                    s.open_confirmation(Confirmation::delete(s, delete_id.clone()), tx);
                 }),
         )
         .child(button("session-actions-close", "Close").on_press_tx(AppState::dismiss_overlay))
+}
+
+/// Mac `DeleteSessionSheet`: header, running warning, linked worktree and a Keep / Remove choice.
+pub(super) fn delete_dialog(panel: El, s: &AppState, id: &str, remove_worktree: bool) -> El {
+    use super::onboarding::{glyph, label, mono, pal};
+    let session = s.sessions.iter().find(|session| session.id == id);
+    let worktree = session.and_then(|session| session.worktree.as_ref());
+    let remove_worktree = remove_worktree && worktree.is_some();
+    let callout = |value: &str, ink| label(value, 12.0, 400.0, ink).wrap().grow(1.0).min_w(0.0);
+
+    let header = row()
+        .w_full()
+        .items_start()
+        .gap(spacing::LARGE)
+        .child(
+            el().size(44.0, 44.0)
+                .radius(radii::MEDIUM)
+                .center()
+                .fill(pal::danger().alpha(0.12))
+                .child(glyph(s, "trash-2", 20.0, pal::danger())),
+        )
+        .child(
+            col()
+                .grow(1.0)
+                .min_w(0.0)
+                .gap(spacing::SMALL)
+                .child(label("Delete session?", 25.0, 600.0, pal::primary()))
+                .child(
+                    rune::text(session.map_or("", |session| session.title.as_str()))
+                        .font(mono(14.0))
+                        .color(pal::primary())
+                        .wrap(),
+                )
+                .child(callout(
+                    "Terminal history and session metadata will be permanently removed.",
+                    pal::secondary(),
+                )),
+        );
+    let mut panel = panel
+        .key("delete-confirmation")
+        .w(if worktree.is_some() { 620.0 } else { 480.0 })
+        .gap(spacing::X_LARGE)
+        .child(header);
+
+    if s.live.contains(id) {
+        panel = panel.child(
+            row()
+                .key("delete-running-warning")
+                .w_full()
+                .items_start()
+                .gap(spacing::SMALL)
+                .child(glyph(s, "alert-triangle", 14.0, pal::waiting()))
+                .child(callout(
+                    "This session's agent is still running. Deleting it stops the process immediately.",
+                    pal::waiting(),
+                )),
+        );
+    }
+
+    if let Some(worktree) = worktree {
+        let details = col()
+            .w_full()
+            .gap(spacing::X_SMALL)
+            .child(
+                row()
+                    .w_full()
+                    .center_y()
+                    .justify_between()
+                    .child(
+                        rune::text("LINKED WORKTREE")
+                            .font(super::onboarding::font(10.0, 600.0).tracking(1.2))
+                            .color(pal::secondary()),
+                    )
+                    .child(
+                        row()
+                            .center_y()
+                            .gap(spacing::X_SMALL)
+                            .child(glyph(s, "git-branch", 12.0, pal::primary()))
+                            .child(label(&worktree.branch_name, 11.0, 400.0, pal::primary())),
+                    ),
+            )
+            .child(
+                rune::text(&worktree.worktree_path)
+                    .font(mono(11.0))
+                    .color(pal::secondary())
+                    .wrap()
+                    .max_lines(2)
+                    .selectable(true),
+            );
+        let choices = row()
+            .w_full()
+            .gap(spacing::SMALL)
+            .child(worktree_choice(
+                s,
+                "delete-keep-worktree",
+                "Keep worktree",
+                "Its files and branch stay on disk.",
+                "folder",
+                false,
+                !remove_worktree,
+            ))
+            .child(worktree_choice(
+                s,
+                "delete-remove-worktree",
+                "Remove worktree",
+                "Remove its files. Branch cleanup follows Git settings.",
+                "trash-2",
+                true,
+                remove_worktree,
+            ));
+        panel = panel.child(details).child(
+            col()
+                .w_full()
+                .gap(spacing::SMALL)
+                .child(label("What happens to the worktree?", 12.0, 600.0, pal::primary()))
+                .child(choices),
+        );
+    }
+
+    let delete_label = if remove_worktree { "Delete Session & Worktree" } else { "Delete Session" };
+    let delete_branch = remove_worktree && s.settings.values.git.delete_branch_with_worktree;
+    let id = id.to_owned();
+    panel
+        .child(el().w_full().h(borders::THIN).fill(pal::separator()))
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .justify_between()
+                .child(
+                    row()
+                        .key("cancel-delete-session")
+                        .label("Cancel")
+                        .role("button")
+                        .focusable(true)
+                        .h(28.0)
+                        .px(spacing::LARGE)
+                        .center()
+                        .radius(14.0)
+                        .fill(pal::blue())
+                        .focus_border(pal::primary())
+                        .child(label("Cancel", 13.0, 400.0, rune::Color::WHITE))
+                        .on_press_tx(AppState::dismiss_overlay),
+                )
+                .child(
+                    row()
+                        .key("confirm-delete-session")
+                        .label(delete_label)
+                        .role("button")
+                        .focusable(true)
+                        .center_y()
+                        .gap(spacing::SMALL)
+                        .px(spacing::LARGE)
+                        .py(spacing::SMALL)
+                        .radius(radii::SMALL)
+                        .fill(pal::danger())
+                        .focus_border(pal::primary())
+                        .child(glyph(s, "trash-2", 14.0, rune::Color::WHITE))
+                        .child(label(delete_label, 12.0, 600.0, rune::Color::WHITE))
+                        .on_press_tx(move |s: &mut AppState, tx| {
+                            s.dismiss_overlay(tx);
+                            s.request(Request::Delete {
+                                id: id.clone(),
+                                remove_worktree,
+                                delete_branch,
+                            });
+                        }),
+                ),
+        )
+}
+
+fn worktree_choice(
+    s: &AppState,
+    key: &str,
+    title: &str,
+    detail: &str,
+    symbol: &str,
+    remove: bool,
+    selected: bool,
+) -> El {
+    use super::onboarding::{glyph, label, pal};
+    let accent = if remove { pal::danger() } else { pal::accent() };
+    let radio = if selected {
+        el().size(16.0, 16.0)
+            .radius(8.0)
+            .center()
+            .fill(accent)
+            .child(glyph(s, "check", 10.0, rune::Color::WHITE))
+    } else {
+        el().size(16.0, 16.0).radius(8.0).border(borders::MEDIUM, pal::secondary())
+    };
+    col()
+        .key(key)
+        .label(format!("{title}. {detail}"))
+        .role("radio")
+        .checked(selected)
+        .focusable(true)
+        .grow(1.0)
+        .min_w(0.0)
+        .min_h(72.0)
+        .padding(spacing::MEDIUM)
+        .gap(spacing::MEDIUM)
+        .radius(radii::MEDIUM)
+        .fill(if selected { accent.alpha(0.09) } else { pal::surface() })
+        .border(borders::THIN, if selected { accent.alpha(0.75) } else { pal::separator() })
+        .focus_border(accent)
+        .child(
+            row()
+                .w_full()
+                .center_y()
+                .justify_between()
+                .child(glyph(s, symbol, 18.0, if selected { accent } else { pal::secondary() }))
+                .child(radio),
+        )
+        .child(
+            col()
+                .gap(spacing::X_SMALL)
+                .child(label(title, 12.0, 600.0, pal::primary()))
+                .child(label(detail, 11.0, 400.0, pal::secondary()).wrap()),
+        )
+        .on_press(move |s: &mut AppState| {
+            if let Some(Confirmation::Delete { remove_worktree, .. }) = &mut s.confirmation {
+                *remove_worktree = remove;
+            }
+        })
 }
 
 fn metadata_item(s: &AppState, key: &str, glyph: &str, value: String, help: &str, cap: f32) -> El {

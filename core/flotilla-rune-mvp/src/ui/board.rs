@@ -828,7 +828,7 @@ fn context_menu_overlay(s: &AppState, menu: &BoardContextMenu) -> El {
             menu_item("board-menu-delete", "Delete Session…", true).on_press_tx(
                 move |s: &mut AppState, tx| {
                     s.board.context_menu = None;
-                    s.open_confirmation(Confirmation::Delete(delete_id.clone()), tx);
+                    s.open_confirmation(Confirmation::delete(s, delete_id.clone()), tx);
                 },
             ),
         );
