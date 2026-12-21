@@ -76,6 +76,8 @@ struct AppState {
     forward: Vec<Destination>,
     marks: HashSet<Destination>,
     navigator_visible: bool,
+    /// Dragged by the navigator's trailing edge; saved to `navigator-width.json`.
+    navigator_width: f32,
     /// Measured Focus bar width; 0 until the first layout.
     focus_bar_width: f32,
     projects: Vec<CoreProjectRecord>,
@@ -173,6 +175,7 @@ impl AppState {
             forward: Vec::new(),
             marks: HashSet::new(),
             navigator_visible: true,
+            navigator_width: flotilla_rune_mvp::theme::layout::shell::NAVIGATOR_WIDTH,
             focus_bar_width: 0.0,
             projects: Vec::new(),
             agents: Vec::new(),
@@ -904,6 +907,9 @@ impl AppState {
                 if !self.fixture {
                     let path = std::path::Path::new(&self.service.tmux.support_dir);
                     self.sidebar = SidebarState::load(path);
+                    if let Some(width) = ui::sidebar::load_width(path) {
+                        self.navigator_width = width;
+                    }
                     self.home.load_widgets(path);
                     self.board.load_order(path);
                 }
@@ -1577,6 +1583,41 @@ mod tests {
         runtime.pointer_up(x, y);
         runtime.frame(0.0);
         assert_eq!(&*clipboard.text().expect("Clipboard was written"), &format!("{root}/notes/Release plan.md"));
+    }
+
+    #[test]
+    fn dragging_the_navigator_edge_resizes_it_within_bounds() {
+        let fleet = flotilla_core::present::fixture::load(fixture_bytes("mixed-statuses").unwrap())
+            .unwrap();
+        let mut state = AppState::with_service(SessionService::fixture(fleet));
+        state.fixture = true;
+        while let Ok(update) = state.service.updates.try_recv() {
+            state.apply_update(update);
+        }
+        let mut rt =
+            rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+        let drag = |rt: &mut rune::Runtime<AppState>, dx: f32| {
+            let (x, y) = rt.find("navigator-divider").expect("divider is visible");
+            rt.pointer_down(x, y);
+            rt.pointer_move(x + dx, y);
+            rt.pointer_up(x + dx, y);
+            let _ = rt.frame(0.0);
+        };
+        drag(&mut rt, 100.0);
+        assert_eq!(rt.state.navigator_width, 404.0);
+        drag(&mut rt, 1000.0);
+        assert_eq!(rt.state.navigator_width, 560.0);
+        drag(&mut rt, -1000.0);
+        assert_eq!(rt.state.navigator_width, 260.0);
+
+        // Outside the read-only fixture, the width survives a restart.
+        let (state, dir) = test_state();
+        let mut rt =
+            rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let _ = rt.frame(0.0);
+        drag(&mut rt, 50.0);
+        assert_eq!(ui::sidebar::load_width(&dir), Some(354.0));
     }
 
     #[test]

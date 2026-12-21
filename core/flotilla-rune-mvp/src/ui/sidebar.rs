@@ -123,7 +123,7 @@ pub(super) fn view(s: &AppState) -> El {
     let mut sidebar = col()
         .key("sidebar")
         .label("Navigator")
-        .w(layout::shell::NAVIGATOR_WIDTH)
+        .w(s.navigator_width)
         .h_full()
         .pt(10.0)
         .gap(5.0)
@@ -157,7 +157,40 @@ pub(super) fn view(s: &AppState) -> El {
         }
         sidebar = sidebar.child(menu);
     }
-    sidebar.child(list).child(footer)
+    let divider = el()
+        .key("navigator-divider")
+        .w(5.0)
+        .pin(None, Some(0.0), Some(0.0), Some(0.0))
+        .cursor(rune::Cursor::ResizeEw)
+        .on_drag(|s: &mut AppState, drag, _| match drag.phase {
+            rune::Phase::Down => drag.data = s.navigator_width,
+            rune::Phase::Move => s.navigator_width = (drag.data + drag.dx).clamp(MIN_WIDTH, MAX_WIDTH),
+            rune::Phase::Up if drag.cancelled() => s.navigator_width = drag.data,
+            rune::Phase::Up => save_width(s),
+        });
+    sidebar.child(list).child(footer).child(divider)
+}
+
+// Same range as the Mac `FlotillaLayoutWidth.sidebarMin`/`sidebarMax`.
+const MIN_WIDTH: f32 = 260.0;
+const MAX_WIDTH: f32 = 560.0;
+const WIDTH_FILE: &str = "navigator-width.json";
+
+pub(crate) fn load_width(directory: &std::path::Path) -> Option<f32> {
+    let bytes = std::fs::read(directory.join(WIDTH_FILE)).ok()?;
+    let width: f32 = serde_json::from_slice(&bytes).ok()?;
+    Some(width.clamp(MIN_WIDTH, MAX_WIDTH))
+}
+
+fn save_width(s: &AppState) {
+    if s.fixture {
+        return;
+    }
+    let path = std::path::Path::new(&s.service.tmux.support_dir).join(WIDTH_FILE);
+    let tmp = path.with_extension("tmp");
+    if std::fs::write(&tmp, s.navigator_width.to_string()).is_ok() {
+        let _ = std::fs::rename(tmp, path);
+    }
 }
 
 fn save(s: &mut AppState) {

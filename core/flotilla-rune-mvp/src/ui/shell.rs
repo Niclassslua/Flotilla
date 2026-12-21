@@ -1,7 +1,7 @@
 use super::*;
 use flotilla_core::present::sidebar::{session_group_chips, FleetGroup};
 use flotilla_core::project::knowledge::Kind;
-use layout::shell::{BAR_HEIGHT, GROUP_BAR_HEIGHT, NAVIGATOR_WIDTH, RAIL_WIDTH};
+use layout::shell::{BAR_HEIGHT, GROUP_BAR_HEIGHT, RAIL_WIDTH};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub(crate) enum Presentation {
@@ -125,7 +125,7 @@ pub(super) fn global_bar(s: &AppState) -> El {
         .child(
             row()
                 .w(if s.navigator_visible {
-                    NAVIGATOR_WIDTH
+                    s.navigator_width
                 } else {
                     52.0
                 })

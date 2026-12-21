@@ -24,7 +24,7 @@ pub(crate) mod settings;
 pub(crate) mod shell;
 pub(crate) mod models;
 pub(crate) mod tools;
-mod sidebar;
+pub(crate) mod sidebar;
 
 use crate::{AppState, Confirmation, Destination, Request};
 use flotilla_core::{
