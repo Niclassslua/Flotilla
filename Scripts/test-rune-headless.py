@@ -284,21 +284,55 @@ def test_primary_lifecycle_and_terminal(binary: Path, root: Path) -> None:
             {"t": 2.3, "type": "type", "text": "perm", "every": 0.001},
             {"t": 2.5, "type": "key", "name": "Enter"},
         ]
-        after_term = run_scene(binary, root, env, "terminal-io", term_events, at=4.5, size="1200x800")
+        terminal_tree = run_scene_tree(binary, root, env, "terminal-io", term_events, at=4.5, size="1200x800")
+        after_term = list(labels(terminal_tree["accessibility"]))
         agent_input = (root / "home" / "agent_input.log").read_text()
         assert "hello-ui" in agent_input, f"terminal input did not reach agent: {agent_input!r}"
         assert "日本" in agent_input.splitlines() and "にほん" not in agent_input, agent_input
         assert any(label in ("Waiting for Input", "Needs Permission") for label in after_term), (
             f"status did not update to Waiting for input: {after_term}"
         )
-        pane_dims = run(
-            ["tmux", "-L", socket, "display-message", "-p", "-t", f"flotilla-{session_id}", "#{pane_width}x#{pane_height}"],
-            env=env,
-        ).stdout.strip()
-        w, h = (int(x) for x in pane_dims.split("x"))
-        assert (w, h) != (120, 40) and w > 100 and h >= 35, (
-            f"expected resized tmux pane (cols > 100, rows >= 35 for the full-height terminal) at 1200x800, got {pane_dims}"
+        def pane_size():
+            dims = run(
+                ["tmux", "-L", socket, "display-message", "-p", "-t", f"flotilla-{session_id}", "#{pane_width}x#{pane_height}"],
+                env=env,
+            ).stdout.strip()
+            return tuple(int(x) for x in dims.split("x"))
+
+        def terminal_size(tree):
+            nodes = list(find_nodes(tree["accessibility"], key="session-terminal"))
+            assert len(nodes) == 1, "expected one session terminal"
+            width, height = nodes[0]["bounds"][2:4]
+            assert width > 0 and height > 0, f"invalid terminal bounds: {width}x{height}"
+            return width, height
+
+        w, h = pane_size()
+        width, height = terminal_size(terminal_tree)
+        assert (w, h) != (120, 40) and w >= 80 and h >= 35, (
+            f"expected a usable resized tmux pane at 1200x800, got {w}x{h}"
         )
+
+        # A bigger viewport must resize the same pane proportionally to its actual
+        # terminal bounds. Don't freeze a column count to a particular font advance
+        # or navigator width; rounding to whole cells may differ by up to two cells.
+        larger = run_scene_tree(
+            binary, root, env, "terminal-larger",
+            [{"t": 0.4, "key": f"session-row-{session_id}", "type": "tap", "wait_s": 5}],
+            at=3.0, size="1600x1000",
+        )
+        larger_w, larger_h = pane_size()
+        larger_width, larger_height = terminal_size(larger)
+        assert larger_width > width and larger_height > height, (
+            f"larger viewport did not grow terminal bounds: {width}x{height} -> {larger_width}x{larger_height}"
+        )
+        assert larger_w > w and larger_h > h, (
+            f"larger terminal did not grow tmux pane: {w}x{h} -> {larger_w}x{larger_h}"
+        )
+        assert abs(larger_w - w * larger_width / width) <= 2 and abs(larger_h - h * larger_height / height) <= 2, (
+            f"tmux pane did not follow terminal bounds: {w}x{h} -> {larger_w}x{larger_h}, "
+            f"bounds {width}x{height} -> {larger_width}x{larger_height}"
+        )
+        print(f"PASS: tmux pane resized from {w}x{h} to {larger_w}x{larger_h} with terminal bounds")
 
         # The agent's own git runs Flotilla's attribution hooks (default mode: this computer),
         # so its commit is spooled for ingestion, or already ingested by a Home load.
