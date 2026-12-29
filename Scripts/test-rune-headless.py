@@ -160,6 +160,10 @@ def run_scene_tree(
         "--realtime",
         "--size",
         size,
+        # The default scale of 2 draws four times the pixels. With CI's software
+        # renderer that pushed the longest scenes past the timeout below.
+        "--scale",
+        "1",
     ]
     try:
         result = run(command, env=env, timeout=at + 35)
