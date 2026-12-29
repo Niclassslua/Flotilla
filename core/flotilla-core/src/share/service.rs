@@ -139,13 +139,7 @@ impl ShareService {
 
     /// Why Share is disabled for `session`, or `None` when it can be offered.
     pub fn unavailable_reason(&self, session: CoreSessionRecord) -> Option<String> {
-        if session.project_id.is_none() {
-            return Some("Only sessions in a git project can be shared.".into());
-        }
-        if !can_read(session.agent) {
-            return Some(format!("{} sessions can't be shared yet.", session.agent.display_name()));
-        }
-        None
+        unavailable_reason(&session)
     }
 
     /// Agents a share can be continued in: the handoff destinations. Cursor
@@ -515,6 +509,17 @@ fn comment_body(ref_name: &str, login: &str, agent: AgentKind, user_turns: i64, 
     )
 }
 
+/// Why Share is disabled for `session`, or `None` when it can be offered.
+pub fn unavailable_reason(session: &CoreSessionRecord) -> Option<String> {
+    if session.project_id.is_none() {
+        return Some("Only sessions in a git project can be shared.".into());
+    }
+    if !can_read(session.agent) {
+        return Some(format!("{} sessions can't be shared yet.", session.agent.display_name()));
+    }
+    None
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -611,3 +616,4 @@ mod tests {
         let _ = fs::remove_dir_all(root);
     }
 }
+

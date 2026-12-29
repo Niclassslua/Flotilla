@@ -183,7 +183,13 @@ fn masthead(
                                 .w_full()
                                 .truncate(),
                         ),
-                ),
+                )
+                .child({
+                    let id = project.id.clone();
+                    button("project-shared-sessions", "Shared Sessions…").on_press_tx(move |s: &mut AppState, tx| {
+                        super::share::open_import(s, Some(id.clone()), tx)
+                    })
+                }),
         )
         .child(instruments)
 }

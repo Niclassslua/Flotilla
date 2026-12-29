@@ -20,6 +20,7 @@ pub(crate) mod project_knowledge;
 pub(crate) mod project_overview;
 pub(crate) mod review;
 mod session;
+pub(crate) mod share;
 pub(crate) mod settings;
 pub(crate) mod shell;
 pub(crate) mod models;
@@ -500,6 +501,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 && !s.review.open
                 && s.handoff.is_none()
                 && s.project_identity.is_none()
+                && !s.sharing.is_open()
                 && !s.screenshots.preview_open()
                 && !s.onboarding.is_open()
             {
@@ -557,6 +559,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         || s.session_actions.is_some()
         || s.home.grid.gallery_open()
         || s.project_identity.is_some()
+        || s.sharing.is_open()
         || s.screenshots.preview_open()
     {
         let modal = if s.settings.open {
@@ -567,6 +570,8 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             session::actions(s)
         } else if s.project_identity.is_some() {
             project_identity::view(s)
+        } else if s.sharing.is_open() {
+            share::view(s)
         } else if s.screenshots.preview_open() {
             screenshots::preview(s)
         } else if s.home.grid.gallery_open() {
@@ -586,6 +591,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 || s.session_actions.is_some()
                 || s.home.grid.gallery_open()
                 || s.project_identity.is_some()
+                || s.sharing.is_open()
                 || s.screenshots.preview_open(),
             AppState::dismiss_overlay,
         );

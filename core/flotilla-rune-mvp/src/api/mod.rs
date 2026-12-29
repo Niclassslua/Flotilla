@@ -63,6 +63,16 @@ pub enum Request {
         agent: AgentKind,
     },
     SaveSettings(CoreAppSettings),
+    /// Records a published or removed share on the session, and a declined
+    /// share prompt. `dismissed_pr: None` leaves the stored value alone.
+    SaveShare {
+        id: String,
+        share: Option<flotilla_core::store::CoreSessionShareRecord>,
+        dismissed_pr: Option<i64>,
+    },
+    SetCollaborative { project_id: String, value: bool },
+    /// Saves a taken-over session and resumes it without re-sending the goal.
+    StartShared(CoreSessionRecord),
 }
 
 #[derive(Debug)]
@@ -81,6 +91,8 @@ pub enum Action {
     DeliverReview,
     Handoff,
     SaveSettings,
+    SaveShare,
+    StartShared,
 }
 
 pub enum Update {
@@ -117,6 +129,11 @@ impl EventSink for Events {
     fn on_event(&self, event: CoreEvent) {
         let _ = self.0.send(event);
     }
+}
+
+/// The core's sharing service over this profile's data directory.
+pub fn share_service() -> std::sync::Arc<flotilla_core::share::service::ShareService> {
+    flotilla_core::share::service::ShareService::new(profile_config().support_dir, std::env::vars().collect(), None, None)
 }
 
 fn profile_config() -> SessionRuntimeConfig {
@@ -396,6 +413,40 @@ fn run(
                 }
                 (Some(Action::ImportWorkspace), events)
             }
+            Ok(Request::SaveShare { id, share, dismissed_pr }) => {
+                let mut events = Vec::new();
+                if let Some(mut current) = core.session_snapshot(id).map_err(|error| error.to_string())? {
+                    current.share = share;
+                    if dismissed_pr.is_some() {
+                        current.share_prompt_dismissed_pr = dismissed_pr;
+                    }
+                    events = execute(Command::SaveSession { session: current })?;
+                }
+                (Some(Action::SaveShare), events)
+            }
+            Ok(Request::SetCollaborative { project_id, value }) => {
+                let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
+                let events = match fleet.projects.into_iter().find(|row| row.id == project_id) {
+                    Some(mut project) => {
+                        project.is_collaborative = value;
+                        execute(Command::SaveProject { project })?
+                    }
+                    None => vec![project_error("set_collaborative", "This project is no longer available.".into())],
+                };
+                (Some(Action::SaveProjectIdentity), events)
+            }
+            Ok(Request::StartShared(session)) => {
+                let id = session.id.clone();
+                let mut events = execute(Command::SaveSession { session })?;
+                events.extend(execute(Command::StartSession {
+                    session_id: id,
+                    cols: 120,
+                    rows: 40,
+                    reattaching: false,
+                    deliver_goal: false,
+                })?);
+                (Some(Action::StartShared), events)
+            }
             Ok(Request::SaveProjectIdentity { id, icon, accent_color }) => {
                 let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
                 let events = if let Some(mut project) = fleet.projects.into_iter().find(|row| row.id == id) {
@@ -587,7 +638,8 @@ fn handle(
             },
         ),
         Request::SaveSettings(_) | Request::Rename(_) | Request::ImportProject { .. }
-        | Request::ImportWorkspace { .. } | Request::SaveProjectIdentity { .. } => {
+        | Request::ImportWorkspace { .. } | Request::SaveProjectIdentity { .. }
+        | Request::SaveShare { .. } | Request::SetCollaborative { .. } | Request::StartShared(_) => {
             unreachable!("handled by the service worker")
         }
     };

@@ -319,6 +319,7 @@ fn session_row(s: &AppState, session: &CoreSessionRecord) -> El {
         .w_full()
         .child(badge(session, true))
         .children(super::inspector_checks::badge(s, id))
+        .children(super::share::badge(session))
         .child(diff_badge(s.diff_stats.get(id)))
         .child(el().grow(1.0));
     col()

@@ -524,6 +524,25 @@ pub(super) fn actions(s: &AppState) -> El {
             },
         ));
     }
+    if let Some(session) = s.sessions.iter().find(|row| row.id == id) {
+        let reason = super::share::unavailable_reason(s, session);
+        let (share_id, unshare_id) = (id.clone(), id.clone());
+        let label = if session.share.is_some() { "Update Share…" } else { "Share Session…" };
+        let mut share = button("share-session", label).on_press_tx(move |s: &mut AppState, tx| {
+            s.session_actions = None;
+            super::share::open_share(s, &share_id, tx);
+        });
+        if let Some(reason) = reason {
+            share = share.disabled(true).help(reason);
+        }
+        panel = panel.child(share);
+        if session.share.is_some() {
+            panel = panel.child(button("unshare-session", "Unshare").on_press_tx(move |s: &mut AppState, tx| {
+                s.dismiss_overlay(tx);
+                super::share::unshare(s, &unshare_id);
+            }));
+        }
+    }
     panel
         .child(
             button("restart-fresh-session", "Restart Fresh…").on_press_tx(
@@ -602,6 +621,21 @@ pub(super) fn delete_dialog(panel: El, s: &AppState, id: &str, remove_worktree: 
                 .child(glyph(s, "alert-triangle", 14.0, pal::waiting()))
                 .child(callout(
                     "This session's agent is still running. Deleting it stops the process immediately.",
+                    pal::waiting(),
+                )),
+        );
+    }
+
+    if session.is_some_and(|session| session.share.is_some()) {
+        panel = panel.child(
+            row()
+                .key("delete-shared-warning")
+                .w_full()
+                .items_start()
+                .gap(spacing::SMALL)
+                .child(glyph(s, "alert-triangle", 14.0, pal::waiting()))
+                .child(callout(
+                    "This session is shared. Deleting it leaves the share on origin — choose Unshare from its menu first to remove it.",
                     pal::waiting(),
                 )),
         );

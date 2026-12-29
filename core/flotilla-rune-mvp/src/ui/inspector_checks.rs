@@ -415,6 +415,12 @@ fn verdict_glyph(verdict: Verdict) -> &'static str {
     }
 }
 
+/// The session branch's pull request number while it is open.
+pub(crate) fn open_pull_request(s: &AppState, id: &str) -> Option<i64> {
+    let pr = s.checks.entries.get(id)?.snapshot.status()?.pull_request.as_ref()?;
+    (pr.state == "OPEN").then_some(pr.number as i64)
+}
+
 pub(crate) fn tab_dot(s: &AppState, id: &str) -> Option<El> {
     let entry = s.checks.entries.get(id)?;
     entry.snapshot.status()?;

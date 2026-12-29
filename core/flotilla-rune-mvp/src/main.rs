@@ -128,6 +128,7 @@ struct AppState {
     home: ui::home::Home,
     screenshots: ui::screenshots::ScreenshotPanel,
     project_identity: Option<ui::project_identity::Draft>,
+    sharing: ui::share::Sharing,
     project_overview: ui::project_overview::Overview,
     project_git: HashMap<String, ui::project_git::ProjectGitState>,
     review: ui::review::ReviewState,
@@ -225,6 +226,7 @@ impl AppState {
             home: ui::home::Home::default(),
             screenshots: Default::default(),
             project_identity: None,
+            sharing: Default::default(),
             project_overview: ui::project_overview::Overview::default(),
             project_git: HashMap::new(),
             review: ui::review::ReviewState::default(),
@@ -465,6 +467,7 @@ impl AppState {
             self.handoff = None;
             self.session_actions = None;
             self.project_identity = None;
+            self.sharing.close();
             self.screenshots.close_preview();
             self.home.grid.close_gallery();
             match self.overlay_origin.take() {
@@ -1093,6 +1096,7 @@ impl AppState {
                         Some("Review comments sent to session.")
                     }
                     Some(Action::Rename) if errors.is_empty() => None,
+                    Some(Action::StartShared) if errors.is_empty() => Some("Shared session taken over."),
                     _ => None,
                 };
                 if matches!(action, Some(Action::SaveProjectIdentity)) && !errors.is_empty() {
@@ -1227,6 +1231,7 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     changed |= ui::project_files::poll(s, tx);
     changed |= ui::review::poll(s);
     changed |= ui::project_issues::poll(s);
+    changed |= ui::share::poll(s);
     changed |= ui::project_knowledge::poll(s);
     changed |= ui::monaco::poll(s, tx);
     changed |= ui::onboarding::poll(s, tx);

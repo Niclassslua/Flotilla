@@ -580,6 +580,44 @@ def test_startup_tool_banner(binary: Path, root: Path) -> None:
         subprocess.run(["tmux", "-L", socket, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
 
 
+def test_shared_sessions(binary: Path, root: Path) -> None:
+    """Open Shared Session by URL: lists a share on a bare origin, views it, and searches it."""
+    socket = "flotilla-share-" + uuid.uuid4().hex[:8]
+    env = make_env(root, socket)
+    fixtures = Path(__file__).resolve().parents[1] / "fixtures" / "share"
+    package = root / "package"
+    (package / ".flotilla-share").mkdir(parents=True)
+    manifest = (fixtures / "manifest.json").read_text().replace('"title" : "T"', '"title" : "Fix flaky login test"')
+    (package / ".flotilla-share" / "manifest.json").write_text(manifest)
+    shutil.copy(fixtures / "transcript.jsonl", package / ".flotilla-share" / "transcript.jsonl")
+    origin = root / "origin.git"
+    run(["git", "init", "-q", "--bare", str(origin)], env=env)
+    run(["git", "init", "-q"], env=env, cwd=package)
+    run(["git", "add", "-A"], env=env, cwd=package)
+    run(["git", "-c", "user.name=Alice", "-c", "user.email=alice@example.invalid", "commit", "-qm", "share"], env=env, cwd=package)
+    run(["git", "push", "-q", str(origin), "HEAD:refs/flotilla/shares/alice/fix-ab12cd34"], env=env, cwd=package)
+    (root / "data" / "settings.json").write_text('{"onboardingVersion":1}')
+    events = [
+        {"t": 0.4, "type": "key", "name": "k", "cmd": True, "shift": True},
+        {"t": 0.7, "type": "type", "text": "shared", "every": 0.001},
+        {"t": 1.0, "key": "palette-command-shared-sessions", "type": "tap", "wait_s": 5},
+        {"t": 1.4, "key": "shared-sessions-remote", "type": "tap", "wait_s": 5},
+        {"t": 1.6, "type": "type", "text": str(origin), "every": 0.001},
+        {"t": 2.0, "key": "shared-sessions-load", "type": "tap", "wait_s": 5},
+        {"t": 3.4, "key": "shared-session-view-0", "type": "tap", "wait_s": 10},
+        {"t": 4.0, "key": "shared-viewer-search", "type": "tap", "wait_s": 5},
+        {"t": 4.2, "type": "type", "text": "token", "every": 0.001},
+    ]
+    try:
+        tree = run_scene_tree(binary, root, env, "shared-sessions", events, at=6)
+        shown = list(labels(tree["accessibility"]))
+        assert list(find_nodes(tree["accessibility"], key="shared-viewer")), "the viewer did not open"
+        assert "Fix flaky login test" in shown, shown
+        assert "2 matches" in shown, shown
+    finally:
+        subprocess.run(["tmux", "-L", socket, "kill-server"], env=env, capture_output=True, timeout=5, check=False)
+
+
 def test_onboarding(binary: Path, root: Path) -> None:
     """First run: the sheet shows, Skip remembers it, and Launch applies the choices."""
     socket = "flotilla-onboarding-" + uuid.uuid4().hex[:8]
@@ -874,10 +912,11 @@ def main():
         test_failure_modes(binary, root / "failures")
         test_startup_tool_banner(binary, root / "tools")
         test_onboarding(binary, root / "onboarding")
+        test_shared_sessions(binary, root / "sharing")
         failed = False
         print(
             "PASS: isolated create, real agent launch, persisted selection, terminal I/O + resize, "
-            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, startup tool banner, onboarding, and failure modes"
+            "status update, reattach/restart/delete, Git diff, keyboard shortcuts, startup tool banner, onboarding, shared sessions, and failure modes"
         )
     finally:
         if failed:

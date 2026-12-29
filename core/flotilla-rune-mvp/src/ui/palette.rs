@@ -42,6 +42,8 @@ pub(crate) enum PaletteAction {
     OpenSettings,
     Onboarding,
     Presentation(super::shell::Presentation),
+    Share(String),
+    SharedSessions(Option<String>),
 }
 
 pub(crate) struct PaletteItem {
@@ -177,6 +179,24 @@ pub(crate) fn entries(s: &AppState) -> Vec<PaletteItem> {
         );
     }
 
+    push_cmd(
+        "shared-sessions",
+        if active_project_id.is_some() { "Import Shared Session…" } else { "Open Shared Session…" },
+        "Read or take over a session a teammate shared",
+        "users",
+        s.ready && !s.fixture,
+        PaletteAction::SharedSessions(active_project_id.clone()),
+    );
+    if let Some(session) = s.selected.as_ref().and_then(|id| s.sessions.iter().find(|row| &row.id == id)) {
+        push_cmd(
+            "share-session",
+            if session.share.is_some() { "Update Share…" } else { "Share Session…" },
+            "Share this session through the repository's origin",
+            "share",
+            super::share::unavailable_reason(s, session).is_none(),
+            PaletteAction::Share(session.id.clone()),
+        );
+    }
     push_cmd(
         "show-grid",
         "Show session grid",
@@ -360,6 +380,14 @@ fn execute(s: &mut AppState, action: PaletteAction, tx: &mut Tx) {
             s.request(Request::Handoff { id, agent });
         }
         PaletteAction::OpenSettings => s.open_settings(tx),
+        PaletteAction::Share(id) => {
+            s.dismiss_overlay(tx);
+            super::share::open_share(s, &id, tx);
+        }
+        PaletteAction::SharedSessions(project) => {
+            s.dismiss_overlay(tx);
+            super::share::open_import(s, project, tx);
+        }
         PaletteAction::Onboarding => super::onboarding::reopen(s, tx),
         PaletteAction::Presentation(presentation) => {
             s.dismiss_overlay(tx);
