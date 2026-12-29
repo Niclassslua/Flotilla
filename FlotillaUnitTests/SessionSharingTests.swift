@@ -394,7 +394,8 @@ struct FakeGh {
           "api -X")
             path="$4"; id="${path##*/}"
             case "$3" in
-              POST) n=$(( $(ls "$C" | wc -l) + 100 )); while [ -e "$C/$n" ]; do n=$((n+1)); done
+              # Ids are never reused, as on GitHub: a counter beside the comments.
+              POST) n=$(( $(cat "$C.next" 2>/dev/null || echo 100) )); echo $((n+1)) > "$C.next"
                     body "$@" > "$C/$n"; echo "$n" ;;
               PATCH) [ -e "$C/$id" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; body "$@" > "$C/$id"; echo "$id" ;;
               DELETE) [ -e "$C/$id" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; rm "$C/$id" ;;
