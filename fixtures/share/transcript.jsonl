@@ -1,0 +1,7 @@
+{"t":"user","text":"edit <worktree>/x.swift — ünïcode \"quoted\" \\ slash/ok","ts":"2023-11-14T22:13:20.122Z"}
+{"t":"assistant","text":"token [REDACTED:anthropic-key] and [REDACTED:aws-access-key]","ts":"2023-11-14T22:13:20.122Z"}
+{"id":"t1","input":"eyJjb21tYW5kIjoiY2F0IDx3b3JrdHJlZT5cLy5lbnYifQ==","t":"toolUse","tool":"Bash","ts":"2023-11-14T22:13:20.122Z"}
+{"isError":false,"output":"export API_TOKEN=\"[REDACTED:env-assignment]\"\nDB=postgres://[REDACTED:url-credentials]@h/db","t":"toolResult","toolUseID":"t1","ts":"2023-11-14T22:13:20.122Z"}
+{"base64":"iVBORw0KGgo=","mime":"image/png","t":"image","ts":"2023-11-14T22:13:20.122Z"}
+{"from":"claudeCode","reason":"moved","t":"handoff","to":"codexCLI","ts":"2023-11-14T22:13:20.122Z"}
+{"t":"system","text":"note","ts":"2023-11-14T22:13:20.122Z"}

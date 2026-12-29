@@ -1,0 +1,35 @@
+{
+  "code" : {
+    "hasUncommittedChanges" : true,
+    "headBranch" : "main",
+    "headCommit" : "c0ffee",
+    "pullRequest" : 12
+  },
+  "format" : "flotilla-share/1",
+  "sender" : {
+    "gitName" : "Alice",
+    "githubLogin" : "alice"
+  },
+  "session" : {
+    "agent" : "codexCLI",
+    "createdAt" : "2023-11-03T08:26:40Z",
+    "goal" : "G",
+    "linkedIssueNumber" : 7,
+    "model" : "gpt-5",
+    "title" : "T"
+  },
+  "shareID" : "ab12cd34",
+  "sharedAt" : "2023-11-14T22:13:20Z",
+  "transcript" : {
+    "entryCount" : 7,
+    "format" : "flotilla.session/1",
+    "redactions" : {
+      "anthropic-key" : 1,
+      "aws-access-key" : 1,
+      "env-assignment" : 1,
+      "url-credentials" : 1
+    },
+    "slicedAtCompaction" : false,
+    "userTurns" : 1
+  }
+}

@@ -46,6 +46,7 @@ playground.xcworkspace
 Ideas/
 /fixtures/*
 !/fixtures/fleet/
+!/fixtures/share/
 /scratch/
 
 # Editor / agent tooling (machine-local; reinstallable)

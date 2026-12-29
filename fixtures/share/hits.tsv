@@ -1,0 +1,4 @@
+aws-access-key	1	…sk-ant-abcdefghijklmnopqrstuvwxyz and [REDACTED:aws-access-key]
+anthropic-key	1	token [REDACTED:anthropic-key] and [REDACTED:aws-access-key]
+url-credentials	3	…API_TOKEN="abcd1234efgh" DB=postgres://[REDACTED:url-credentials]@h/db
+env-assignment	3	export API_TOKEN="[REDACTED:env-assignment]"…
