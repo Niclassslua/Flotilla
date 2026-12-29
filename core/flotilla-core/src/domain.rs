@@ -30,16 +30,18 @@ pub enum AgentKind {
     OpenCode,
     Antigravity,
     CursorAgent,
+    Pi,
 }
 
 impl AgentKind {
     /// `AgentKind.allCases`, in catalogue order.
-    pub const ALL: [AgentKind; 5] = [
+    pub const ALL: [AgentKind; 6] = [
         AgentKind::ClaudeCode,
         AgentKind::CodexCli,
         AgentKind::OpenCode,
         AgentKind::Antigravity,
         AgentKind::CursorAgent,
+        AgentKind::Pi,
     ];
 
     /// `SessionKit.AgentKind.displayName`.
@@ -50,6 +52,7 @@ impl AgentKind {
             AgentKind::OpenCode => "OpenCode",
             AgentKind::Antigravity => "Antigravity",
             AgentKind::CursorAgent => "Cursor Agent",
+            AgentKind::Pi => "Pi",
         }
     }
 
@@ -61,6 +64,7 @@ impl AgentKind {
             AgentKind::OpenCode => "openCode",
             AgentKind::Antigravity => "antigravity",
             AgentKind::CursorAgent => "cursorAgent",
+            AgentKind::Pi => "pi",
         }
     }
 
@@ -79,6 +83,8 @@ impl AgentKind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Enum))]
 pub enum AgentEffort {
+    /// Reasoning explicitly switched off, which is not the same as no choice (`None`).
+    Off,
     Minimal,
     Low,
     Medium,

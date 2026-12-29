@@ -20,8 +20,9 @@ use super::{
 
 pub const PROBATION_MS: i64 = 6_000;
 
+/// Pi stays out here and in `DESTINATIONS` until its session tree has a codec.
 pub fn can_read(agent: AgentKind) -> bool {
-    agent != AgentKind::OpenCode
+    !matches!(agent, AgentKind::OpenCode | AgentKind::Pi)
 }
 
 pub const DESTINATIONS: [AgentKind; 4] = [
@@ -117,7 +118,7 @@ impl<'a> HandoffTranscripts<'a> {
                     codec.read_native(path.clone()),
                 )
             }
-            AgentKind::OpenCode => unreachable!(),
+            AgentKind::OpenCode | AgentKind::Pi => unreachable!("gated by can_read"),
         };
         if !embedded
             .map_err(|error| error.to_string())?
@@ -196,6 +197,7 @@ impl<'a> HandoffTranscripts<'a> {
             AgentKind::CursorAgent => {
                 return Err("Cursor requires a native chat store to resume a handoff.".into());
             }
+            AgentKind::Pi => return Err("Pi can't receive a handoff yet.".into()),
         }
         .map_err(|error| error.to_string())
     }
@@ -217,6 +219,8 @@ impl<'a> HandoffTranscripts<'a> {
                 .cursor()
                 .remove_native_state(id.into(), directory.into()),
             AgentKind::OpenCode => return self.run_open_code(["session", "delete", id], directory),
+            // No handoff writes Pi conversations, so any that exists is the user's own.
+            AgentKind::Pi => return Err("Flotilla doesn't remove Pi conversations.".into()),
         }
         if let Some(path) = path {
             if Path::new(&path)
@@ -240,7 +244,7 @@ impl<'a> HandoffTranscripts<'a> {
                 .antigravity()
                 .transcript_path(id.into(), directory.into()),
             AgentKind::CursorAgent => self.cursor().transcript_path(id.into(), directory.into()),
-            AgentKind::OpenCode => None,
+            AgentKind::OpenCode | AgentKind::Pi => None,
         }
     }
 

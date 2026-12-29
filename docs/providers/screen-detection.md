@@ -42,6 +42,8 @@ substring matching on the bottom 8 non-empty lines, unless noted.
 
 Right after rule 1, for Cursor Agent sessions only (`TerminalScreenHeuristic(agent: .cursorAgent)`), `CursorDialog.parse` checks the bottom 60 lines: an approval → `waitingForInput` / `permission`, `Ready to build?` → `planApproval`, a skip-reason/revision prompt → no observation. See `cursor-agent.md`.
 
+For Pi sessions only, `observe_pi_screen` (`hooks/pi.rs`) replaces the rules after rule 1: `Trust project folder?` with `enter select` → `waitingForInput` / `permission`; a rule line `── … Working ─` → `working`; two bare rules without `enter select` → `readyForReview`. It is read until the extension reports, then ignored. See `pi.md`.
+
 The arbiter drops a screen `readyForReview` while the latest hook observation
 was `working` or `waitingForInput`; see `../provider-hooks.md` → "Reaching each
 status".
@@ -64,6 +66,9 @@ consecutive 100 ms polls:
 | `cwd:`, `? for help`, `What would you like` | Codex / OpenCode startup UIs (**Assumed** current) |
 | `→ Add a follow-up`, `→ Plan, search` | Cursor composer placeholders |
 | `→ Tell the agent what to do instead`, `→ Describe how to revise the plan` | Cursor skip-reason and plan-revision prompts |
+
+Pi is not on this list: its first goal waits for the extension's `ready` record,
+not for a screen. Every other prompt to Pi is refused until then.
 
 Text goes in with `send-keys -l`, or `load-buffer` + `paste-buffer -p` for
 multiline text. `Enter` follows 250 ms later.

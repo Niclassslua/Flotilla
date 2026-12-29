@@ -32,6 +32,7 @@ pub fn effort_label(level: AgentEffort, agent: AgentKind) -> String {
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn effort_summary(level: AgentEffort) -> String {
     match level {
+        AgentEffort::Off => "No reasoning before the model answers.",
         AgentEffort::Minimal => "The least reasoning the model will do.",
         AgentEffort::Low => "Fast responses with lighter reasoning.",
         AgentEffort::Medium => "Balances speed and depth for everyday tasks.",

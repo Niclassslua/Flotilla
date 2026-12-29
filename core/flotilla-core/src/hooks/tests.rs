@@ -19,6 +19,7 @@ fn parse_agent(s: &str) -> AgentKind {
         "openCode" => AgentKind::OpenCode,
         "antigravity" => AgentKind::Antigravity,
         "cursorAgent" => AgentKind::CursorAgent,
+        "pi" => AgentKind::Pi,
         other => panic!("unknown agent: {other}"),
     }
 }

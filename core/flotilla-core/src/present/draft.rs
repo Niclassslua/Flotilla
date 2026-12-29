@@ -1,6 +1,7 @@
 use std::path::Path;
 
 use crate::{
+    agents::agent_supports_plan_mode,
     domain::{AgentEffort, AgentKind, SessionMode},
     session::lifecycle::CreateSessionInput,
     store::CoreProjectRecord,
@@ -43,6 +44,9 @@ impl SessionDraft {
             self.agent = agent;
             self.model = None;
             self.effort = None;
+            if !agent_supports_plan_mode(agent) {
+                self.mode = SessionMode::Act;
+            }
         }
     }
 
@@ -79,6 +83,9 @@ impl SessionDraft {
         } else {
             (raw_goal, self.mode)
         };
+        if effective_mode == SessionMode::Plan && !agent_supports_plan_mode(self.agent) {
+            return Err(format!("{} has no Plan mode.", self.agent.display_name()));
+        }
         let title = if effective_goal.is_empty() {
             Path::new(directory)
                 .file_name()
@@ -129,6 +136,9 @@ mod tests {
         assert_eq!(input.effort, None);
         assert_eq!(input.starting_mode, SessionMode::Plan);
         assert!(draft.launch("/tmp", "  ").is_err());
+        draft.select_agent(AgentKind::Pi);
+        assert_eq!(draft.launch("/tmp", "Inspect").unwrap().starting_mode, SessionMode::Act);
+        assert!(draft.launch("/tmp", "/plan Inspect").is_err());
     }
 
     #[test]

@@ -47,12 +47,12 @@ final class MockCompanionDataSource: CompanionDataSource {
         (sessionsByMac[macID] ?? []).map(Self.withDemoHandoffTargets)
     }
 
-    /// Mirrors the Mac's codec matrix: Antigravity can't be written to, and
-    /// OpenCode can't be read from.
+    /// Mirrors the Mac's codec matrix: Antigravity can't be written to,
+    /// OpenCode can't be read from, and Pi can do neither.
     static func withDemoHandoffTargets(_ session: CompanionSession) -> CompanionSession {
         var session = session
-        if session.handoffTargets.isEmpty, session.agent != .openCode {
-            session.handoffTargets = AgentKind.allCases.filter { $0 != session.agent && $0 != .antigravity }
+        if session.handoffTargets.isEmpty, session.agent != .openCode, session.agent != .pi {
+            session.handoffTargets = AgentKind.allCases.filter { $0 != session.agent && $0 != .antigravity && $0 != .pi }
         }
         return session
     }

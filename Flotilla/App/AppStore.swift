@@ -523,12 +523,17 @@ final class AppStore {
         corePilot?.shutdown()
     }
 
-    func restartSession(sessionID: UUID) async {
+    /// Sessions whose saved conversation the agent couldn't reopen. Only the
+    /// user may give the conversation up, with a fresh restart.
+    var unrestorableSessions: Set<UUID> = []
+
+    func restartSession(sessionID: UUID, fresh: Bool = false) async {
         guard containsSession(sessionID), beginLifecycleOperation(sessionID) else { return }
         defer { lifecycleOperations.remove(sessionID) }
         agentExits.removeValue(forKey: sessionID)
+        unrestorableSessions.remove(sessionID)
         guard let corePilot else { return }
-        await corePilot.restartSession(sessionID: sessionID, fresh: false, in: self)
+        await corePilot.restartSession(sessionID: sessionID, fresh: fresh, in: self)
     }
 
     // MARK: - Handoff

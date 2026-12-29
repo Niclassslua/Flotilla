@@ -299,8 +299,11 @@ final class CompanionSnapshotBuilderTests: XCTestCase {
     func testCatalogOffersEveryAgent() {
         let catalog = CompanionSnapshotBuilder.catalog()
         for agent in AgentKind.allCases {
-            XCTAssertFalse(catalog.entry(for: agent).models.isEmpty, "\(agent) has no models")
+            // Pi's models depend on the user's own providers; offline it offers only its default.
+            XCTAssertEqual(catalog.entry(for: agent).models.isEmpty, agent == .pi, "\(agent)")
         }
+        XCTAssertEqual(catalog.entry(for: .pi).defaultModel, "")
+        XCTAssertNil(catalog.entry(for: .pi).defaultEffort)
         XCTAssertTrue(catalog.entry(for: .openCode).effortLevels.isEmpty)
     }
 

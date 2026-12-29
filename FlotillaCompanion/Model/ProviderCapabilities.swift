@@ -34,7 +34,8 @@ struct ProviderCapabilities: Sendable {
             ProviderCapabilities(streaming: .tokens, planApprovalHasModeSplit: false, alwaysAllowScope: .commandPattern)
         case .antigravity:
             ProviderCapabilities(streaming: .steps, planApprovalHasModeSplit: false, alwaysAllowScope: .conversation)
-        case .cursorAgent:
+        // Pi sends neither a transcript nor approvals to the phone yet.
+        case .cursorAgent, .pi:
             ProviderCapabilities(streaming: .lines, planApprovalHasModeSplit: false, alwaysAllowScope: .session)
         }
     }

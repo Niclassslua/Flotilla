@@ -38,6 +38,7 @@ pub(crate) fn agent_color(agent: AgentKind) -> rune::Color {
         AgentKind::OpenCode => rune::Color::WHITE,
         AgentKind::Antigravity => theme::color(0x79B36C),
         AgentKind::CursorAgent => theme::color(0xE6E6E6),
+        AgentKind::Pi => theme::color(0x4D9ABF),
     }
 }
 

@@ -219,6 +219,7 @@ would append to the same history and fork it.
 | Antigravity | yes | yes | reverse-engineered conversation DB; see `FORMAT.md` |
 | Cursor Agent | yes | yes | JSONL display transcript + `agent --print` store seed; release by deleting chat dir |
 | OpenCode | yes | yes | `opencode export` reads; `opencode session delete` releases |
+| Pi | no | no | no codec yet; `can_read` and the destination list in `handoff.rs` exclude it |
 
 These differences are expressed **only** by which protocol each codec conforms
 to. `TranscriptCodecRegistry.handoffTargets(from:)` derives the destination list

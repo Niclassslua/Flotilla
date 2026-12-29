@@ -194,13 +194,13 @@ enum CompanionSnapshotBuilder {
             } else {
                 models
             }
-            let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
+            let defaultModel = agent.offersDefaultEffort ? "" : catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
             let supportsEffort = RustCoreAgents.descriptor(for: agent).supportsEffort
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,
                 effortLevels: effortOptions.map(\.level),
-                defaultEffort: supportsEffort ? (effortOptions.first { $0.level == .medium }?.level ?? effortOptions.first?.level) : nil,
+                defaultEffort: supportsEffort && !agent.offersDefaultEffort ? (effortOptions.first { $0.level == .medium }?.level ?? effortOptions.first?.level) : nil,
                 effortLabels: Dictionary(uniqueKeysWithValues: effortOptions.map { ($0.level, $0.label) }),
                 antigravityGroups: antigravityGroups
             )
@@ -224,13 +224,13 @@ enum CompanionSnapshotBuilder {
             } else {
                 models
             }
-            let defaultModel = catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
+            let defaultModel = agent.offersDefaultEffort ? "" : catalogModels.first?.slug ?? RustCoreAgents.descriptor(for: agent).fallbackModels.first ?? ""
             let supportsEffort = RustCoreAgents.descriptor(for: agent).supportsEffort
             entries[agent] = .init(
                 models: catalogModels,
                 defaultModel: defaultModel,
                 effortLevels: options.map(\.level),
-                defaultEffort: supportsEffort ? (options.first { $0.level == .medium }?.level ?? options.first?.level) : nil,
+                defaultEffort: supportsEffort && !agent.offersDefaultEffort ? (options.first { $0.level == .medium }?.level ?? options.first?.level) : nil,
                 effortLabels: Dictionary(uniqueKeysWithValues: options.map { ($0.level, $0.label) }),
                 antigravityGroups: antigravityGroups
             )

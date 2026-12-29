@@ -14,7 +14,7 @@ pub mod title;
 pub mod trust;
 
 pub use descriptor::{
-    agent_descriptor, all_agent_descriptors, AgentDescriptor, AgentResumeStrategy, ArgumentPlacement,
+    agent_descriptor, agent_supports_plan_mode, all_agent_descriptors, AgentDescriptor, AgentResumeStrategy, ArgumentPlacement,
     EffortFlagSpec, EffortFlagStyle, EffortLabelEntry, FlagSpec, FlagStyle, HostInstructionsStyle,
     ModelCatalogFormat, SessionDiscoveryFormat,
 };
@@ -38,7 +38,7 @@ pub use models::{
     cursor_family_display_name, group_antigravity_models, group_cursor_models,
     model_family_resolved_slug, parse_antigravity_effort_levels, parse_antigravity_model_entries,
     parse_claude_initialize_models, parse_codex_model_catalog, parse_cursor_model_list,
-    parse_opencode_model_list, parse_opencode_verbose_model_list, static_antigravity_groups,
+    parse_opencode_model_list, parse_opencode_verbose_model_list, parse_pi_model_table, static_antigravity_groups,
     static_cursor_groups, static_fallback_models, static_fallback_profiles, AgentModelProfile,
     ModelFamily, ModelFamilyVariant, ModelSlugEntry,
 };

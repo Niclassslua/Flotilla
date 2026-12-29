@@ -1,0 +1,5 @@
+provider  model                context  max-out  thinking  images
+fake      plain                128K     16.4K    no        no    
+fake      shared               128K     16.4K    no        no    
+fake      vendor/nested-think  128K     16.4K    yes       no    
+other     shared               128K     16.4K    yes       no    

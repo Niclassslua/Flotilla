@@ -881,6 +881,7 @@ fn contributor(commit: &GitCommit) -> &'static str {
             "opencode" | "open-code" => Some("OpenCode"),
             "antigravity" => Some("Antigravity"),
             "cursor" | "cursor-agent" | "cursoragent" => Some("Cursor Agent"),
+            "pi" => Some("Pi"),
             _ => None,
         };
         if let Some(name) = name {
@@ -896,6 +897,7 @@ fn contributor(commit: &GitCommit) -> &'static str {
         ("opencode", _, _) | (_, "opencode", _) | (_, _, "opencode.ai") => "OpenCode",
         ("antigravity", _, _) | (_, "antigravity", _) => "Antigravity",
         ("cursor" | "cursor agent", _, _) | (_, "cursor", _) => "Cursor Agent",
+        ("pi", _, _) | (_, _, "pi.dev") => "Pi",
         _ => "You",
     }
 }

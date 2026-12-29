@@ -6,9 +6,11 @@ use std::sync::Arc;
 use super::descriptor::{agent_descriptor, ModelCatalogFormat};
 use super::effort::effort_static_options;
 use super::models::{
+    apply_pi_model_names,
     group_antigravity_models, group_cursor_models, model_display_name,
     parse_antigravity_model_entries, parse_claude_initialize_models, parse_codex_model_catalog,
     parse_cursor_model_list, parse_opencode_model_list, parse_opencode_verbose_model_list,
+    parse_pi_model_table,
     static_antigravity_groups, static_cursor_groups, static_fallback_profiles,
     variant_effort_options, AgentModelProfile, ModelFamily,
 };
@@ -135,6 +137,23 @@ pub fn fetch_model_profiles_with_runner(
             .run(executable, vec!["debug".into(), "models".into()], None, timeout_ms)
             .filter(|r| r.exit_code == 0)
             .and_then(|r| parse_codex_model_catalog(r.stdout)),
+        ModelCatalogFormat::PiListModels => runner
+            .run(executable.clone(), vec!["--list-models".into()], None, timeout_ms)
+            .filter(|r| r.exit_code == 0)
+            .map(|r| {
+                let mut profiles = parse_pi_model_table(r.stdout);
+                // The table has no names. Extensions stay off: RPC mode would run their session hooks.
+                if !profiles.is_empty() {
+                    let arguments = ["--mode", "rpc", "--no-session", "--no-extensions"];
+                    let request = b"{\"type\":\"get_available_models\"}\n".to_vec();
+                    if let Some(rpc) =
+                        runner.run(executable, arguments.map(String::from).to_vec(), Some(request), timeout_ms)
+                    {
+                        apply_pi_model_names(&mut profiles, &rpc.stdout);
+                    }
+                }
+                profiles
+            }),
         ModelCatalogFormat::OpenCodeModels => {
             fetch_opencode_profiles(executable, open_code_subscription, timeout_ms, runner.as_ref())
         }
@@ -239,7 +258,8 @@ pub fn fetch_model_families_with_runner(
         }
         ModelCatalogFormat::ClaudeInitialize
         | ModelCatalogFormat::CodexDebugModels
-        | ModelCatalogFormat::OpenCodeModels => vec![],
+        | ModelCatalogFormat::OpenCodeModels
+        | ModelCatalogFormat::PiListModels => vec![],
     }
 }
 

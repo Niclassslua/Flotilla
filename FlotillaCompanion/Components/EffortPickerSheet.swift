@@ -16,6 +16,25 @@ struct EffortPickerSheet: View {
         NavigationStack {
             List {
                 Section {
+                    if agent.offersDefaultEffort {
+                        Button {
+                            effort = nil
+                            dismiss()
+                        } label: {
+                            HStack {
+                                Text("Default")
+                                    .font(.body.weight(.medium))
+                                    .foregroundStyle(FlotillaColors.textPrimary)
+                                Spacer()
+                                if effort == nil {
+                                    Image(systemName: "checkmark")
+                                        .font(.subheadline.weight(.semibold))
+                                        .foregroundStyle(FlotillaColors.accent)
+                                }
+                            }
+                            .contentShape(Rectangle())
+                        }
+                    }
                     ForEach(availableLevels) { level in
                         Button {
                             select(level)

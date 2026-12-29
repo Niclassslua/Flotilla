@@ -113,14 +113,17 @@ pub fn launch_plan(request: LaunchRequest) -> LaunchPlan {
     let trimmed_goal = request.goal.as_deref().map(str::trim).unwrap_or("");
     let mut arguments = request.extra_arguments;
 
+    let is_resuming = matches!(request.resume_intent, ResumeIntent::Resume { .. });
+    let restores_model = is_resuming && descriptor.resume_restores_model;
+
     let trimmed_model = request.model.as_deref().map(str::trim).unwrap_or("");
-    if !trimmed_model.is_empty() {
+    if !trimmed_model.is_empty() && !restores_model {
         if let Some(model_flag) = &descriptor.model_flag {
             arguments.extend(model_flag.arguments(trimmed_model));
         }
     }
 
-    if let Some(effort) = request.effort {
+    if let Some(effort) = request.effort.filter(|_| !restores_model) {
         if descriptor.effort_levels.contains(&effort) {
             if let Some(effort_flag) = &descriptor.effort_flag {
                 arguments.extend(effort_flag.arguments(effort));
@@ -128,7 +131,6 @@ pub fn launch_plan(request: LaunchRequest) -> LaunchPlan {
         }
     }
 
-    let is_resuming = matches!(request.resume_intent, ResumeIntent::Resume { .. });
     if request.mode == SessionMode::Plan && !is_resuming {
         arguments.extend(descriptor.plan_mode_flags.iter().cloned());
     }
@@ -172,6 +174,8 @@ pub fn launch_plan(request: LaunchRequest) -> LaunchPlan {
         && matches!(request.resume_intent, ResumeIntent::None)
     {
         Some(format!("/plan {trimmed_goal}\n").into_bytes())
+    } else if descriptor.prompt_flag.is_none() && !trimmed_goal.is_empty() && !is_resuming {
+        Some(trimmed_goal.as_bytes().to_vec())
     } else {
         None
     };
@@ -231,6 +235,7 @@ mod tests {
             "openCode" => AgentKind::OpenCode,
             "antigravity" => AgentKind::Antigravity,
             "cursorAgent" => AgentKind::CursorAgent,
+            "pi" => AgentKind::Pi,
             other => panic!("unknown agent: {other}"),
         }
     }
@@ -245,6 +250,7 @@ mod tests {
 
     fn parse_effort(s: &str) -> AgentEffort {
         match s {
+            "off" => AgentEffort::Off,
             "minimal" => AgentEffort::Minimal,
             "low" => AgentEffort::Low,
             "medium" => AgentEffort::Medium,
@@ -395,15 +401,10 @@ mod tests {
 
     #[test]
     fn launch_plan_invariants() {
-        let all_agents = [
-            AgentKind::ClaudeCode,
-            AgentKind::CodexCli,
-            AgentKind::OpenCode,
-            AgentKind::Antigravity,
-            AgentKind::CursorAgent,
-        ];
+        let all_agents = AgentKind::ALL;
         let all_efforts = [
             None,
+            Some(AgentEffort::Off),
             Some(AgentEffort::Minimal),
             Some(AgentEffort::Low),
             Some(AgentEffort::Medium),
@@ -449,12 +450,12 @@ mod tests {
                         // 2. At most one model flag and one effort flag.
                         assert_eq!(
                             plan.arguments.iter().filter(|a| a.as_str() == "--model").count(),
-                            1
+                            usize::from(!(desc.resume_restores_model && matches!(resume, ResumeIntent::Resume { .. })))
                         );
                         let effort_flag_count = plan
                             .arguments
                             .iter()
-                            .filter(|a| a.as_str() == "--effort" || a.starts_with("model_reasoning_effort="))
+                            .filter(|a| a.as_str() == "--effort" || a.as_str() == "--thinking" || a.starts_with("model_reasoning_effort="))
                             .count();
                         assert!(effort_flag_count <= 1);
 
@@ -498,5 +499,37 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn pi_goal_never_reaches_argv_and_a_resume_keeps_its_own_model() {
+        let plan = |goal: &str, resume_intent| {
+            launch_plan(LaunchRequest {
+                agent: AgentKind::Pi,
+                goal: Some(goal.into()),
+                model: Some("p/vendor/m".into()),
+                effort: Some(AgentEffort::Off),
+                mode: SessionMode::Act,
+                resume_intent,
+                extra_arguments: vec![],
+                configured_path: String::new(),
+                base_environment: HashMap::new(),
+                hook_arguments: vec!["--extension".into(), "/x.ts".into()],
+                session_title: None,
+                host_name: None,
+                host_bundle_identifier: None,
+            })
+        };
+        for goal in ["@README.md", "-x", "a\n@b", "日本語 🚀"] {
+            let fresh = plan(goal, ResumeIntent::FreshWithAssignedIdentity { id: "u".into() });
+            assert_eq!(
+                fresh.arguments,
+                ["--model", "p/vendor/m", "--thinking", "off", "--session-id", "u", "--extension", "/x.ts"]
+            );
+            assert_eq!(fresh.initial_input.as_deref(), Some(goal.as_bytes()));
+        }
+        let resumed = plan("goal", ResumeIntent::Resume { id: "/s.jsonl".into() });
+        assert_eq!(resumed.arguments, ["--session", "/s.jsonl", "--extension", "/x.ts"]);
+        assert!(resumed.initial_input.is_none());
     }
 }

@@ -153,7 +153,7 @@ fn read(session: &CoreSessionRecord, home: &str) -> Option<Vec<CanonicalEntry>> 
             let codec = AntigravityCodec::new(brain.to_string_lossy().into_owned(), None);
             codec.read_native(path(&|id, directory| codec.transcript_path(id, directory))?).ok()
         }
-        AgentKind::OpenCode => None,
+        AgentKind::OpenCode | AgentKind::Pi => None,
     }
 }
 

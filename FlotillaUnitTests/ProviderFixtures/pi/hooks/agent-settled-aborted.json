@@ -1,0 +1,13 @@
+{
+  "flotilla_pi": 1,
+  "launch": "00000000-0000-4000-8000-000000000001",
+  "event": "agent_settled",
+  "session": "00000000-0000-4000-8000-000000000002",
+  "outcome": "aborted",
+  "file": "/Users/dev/.pi/agent/sessions/--Users-dev-app--/2026-12-29T17-09-27-423Z_00000000-0000-4000-8000-000000000002.jsonl",
+  "cwd": "/Users/dev/app",
+  "leaf": "a11f595c",
+  "model": "fake/vendor/nested-think",
+  "thinking": "high",
+  "idle": true
+}

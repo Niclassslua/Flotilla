@@ -244,7 +244,7 @@ public final class CoreProjectionAdapter {
                 }
             }
 
-        case .statusChanged(let sessionId, _, let to, let waitingReason):
+        case .statusChanged(let sessionId, _, let to, let waitingReason, _):
             if let id = UUID(uuidString: sessionId),
                let index = sessions.firstIndex(where: { $0.id == id }) {
                 sessions[index].status = to.swift

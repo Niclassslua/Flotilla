@@ -79,6 +79,7 @@ pub fn parse_hook_line_ref(line: &str, agent: AgentKind) -> HookLine {
         AgentKind::CodexCli => parse_codex(&obj, &make_obs),
         AgentKind::OpenCode => parse_opencode(&obj, &make_obs),
         AgentKind::CursorAgent => parse_cursor(&obj, &make_obs),
+        AgentKind::Pi => super::pi::parse_pi(&obj),
     }
 }
 
@@ -443,6 +444,7 @@ fn payload_summary(obj: &Map<String, Value>, agent: AgentKind, max_len: usize) -
                 str_field(obj, "tool").map(|t| format!("tool={t}"))
             }
         }
+        AgentKind::Pi => None,
         AgentKind::CursorAgent => {
             let p = obj_field(obj, "payload").or_else(|| obj_field(obj, "request")).unwrap_or(obj);
             if let Some(ti) = obj_field(p, "tool_input").filter(|m| !m.is_empty()) {
@@ -513,6 +515,15 @@ impl HookTailerState {
     }
 
     pub fn poll_once(&mut self) -> Vec<HookLine> {
+        self.poll_lines()
+            .iter()
+            .map(|line| parse_hook_line_ref(line, self.agent))
+            .filter(|parsed| parsed.status.is_some() || parsed.permission.is_some() || parsed.identity.is_some())
+            .collect()
+    }
+
+    /// The complete lines appended since the last call; a partial last line waits.
+    pub fn poll_lines(&mut self) -> Vec<String> {
         let Ok(mut file) = File::open(&self.path) else {
             return Vec::new();
         };
@@ -550,10 +561,7 @@ impl HookTailerState {
                 continue;
             }
             if let Ok(text) = std::str::from_utf8(raw) {
-                let parsed = parse_hook_line_ref(text, self.agent);
-                if parsed.status.is_some() || parsed.permission.is_some() || parsed.identity.is_some() {
-                    out.push(parsed);
-                }
+                out.push(text.to_string());
             }
         }
         out

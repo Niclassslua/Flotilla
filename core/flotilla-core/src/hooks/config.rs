@@ -82,6 +82,12 @@ pub fn event_file_path(session_id: &str, support_dir: &Path) -> PathBuf {
     support_dir.join("hooks").join(format!("{session_id}.jsonl"))
 }
 
+const PI_EXTENSION: &str = include_str!("../../assets/flotilla-pi.ts");
+
+fn pi_extension_path(support_dir: &Path) -> PathBuf {
+    support_dir.join("hooks/flotilla-pi.ts")
+}
+
 pub fn display_file_path(session_id: &str, support_dir: &Path) -> PathBuf {
     PathBuf::from(format!("{}{DISPLAY_FILE_SUFFIX}", event_file_path(session_id, support_dir).display()))
 }
@@ -161,6 +167,7 @@ pub fn launch_arguments_for(agent: AgentKind, support_dir: &Path) -> Vec<String>
             }
             args
         }
+        AgentKind::Pi => vec!["--extension".into(), pi_extension_path(support_dir).to_string_lossy().into_owned()],
         AgentKind::OpenCode | AgentKind::Antigravity | AgentKind::CursorAgent => Vec::new(),
     }
 }
@@ -252,6 +259,8 @@ pub fn prepare_hooks_impl(
         AgentKind::CodexCli => configure_codex(support_dir),
         AgentKind::OpenCode => configure_opencode(working_dir, &paths.opencode_plugins_dir()),
         AgentKind::CursorAgent => configure_cursor(working_dir, support_dir, &paths.cursor_file()),
+        // Loaded per process with `--extension`; Pi's own settings stay untouched.
+        AgentKind::Pi => write_atomic(&pi_extension_path(support_dir), PI_EXTENSION.as_bytes(), false).is_ok(),
     };
     PrepareHooksResult { ok, tail_start }
 }
@@ -539,7 +548,7 @@ fn write_json_object(value: &Value, path: &Path) -> Result<(), ()> {
     write_atomic(path, json.as_bytes(), false).map_err(|_| ())
 }
 
-fn write_atomic(path: &Path, bytes: &[u8], executable: bool) -> std::io::Result<()> {
+pub(crate) fn write_atomic(path: &Path, bytes: &[u8], executable: bool) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }

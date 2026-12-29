@@ -106,6 +106,7 @@ pub enum ModelCatalogFormat {
     OpenCodeModels,
     AntigravityModels,
     CursorListModels,
+    PiListModels,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -116,6 +117,8 @@ pub enum SessionDiscoveryFormat {
     OpenCodeCliAndDb,
     AntigravityTranscriptAndDb,
     CursorMetaJson,
+    /// Pi's own extension reports the conversation; nothing is discovered from disk.
+    PiExtension,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -134,6 +137,7 @@ pub struct AgentDescriptor {
     pub settings_key: String,
     pub model_flag: Option<FlagSpec>,
     pub effort_flag: Option<EffortFlagSpec>,
+    /// `None`: the goal can't go on argv and is typed into the terminal instead.
     pub prompt_flag: Option<FlagSpec>,
     pub plan_mode_flags: Vec<String>,
     pub plan_via_initial_input: bool,
@@ -147,11 +151,14 @@ pub struct AgentDescriptor {
     pub fallback_models: Vec<String>,
     pub multiline_newline: Vec<u8>,
     pub resume: AgentResumeStrategy,
+    /// The CLI restores a conversation's own model and effort, so a resume passes neither.
+    pub resume_restores_model: bool,
     pub accessibility_id_prefix: String,
 }
 
 pub fn effort_raw_value(effort: AgentEffort) -> &'static str {
     match effort {
+        AgentEffort::Off => "off",
         AgentEffort::Minimal => "minimal",
         AgentEffort::Low => "low",
         AgentEffort::Medium => "medium",
@@ -164,6 +171,7 @@ pub fn effort_raw_value(effort: AgentEffort) -> &'static str {
 
 pub fn default_effort_display_name(effort: AgentEffort) -> &'static str {
     match effort {
+        AgentEffort::Off => "Off",
         AgentEffort::Minimal => "Minimal",
         AgentEffort::Low => "Low",
         AgentEffort::Medium => "Medium",
@@ -175,6 +183,10 @@ pub fn default_effort_display_name(effort: AgentEffort) -> &'static str {
 }
 
 impl AgentDescriptor {
+    pub fn supports_plan_mode(&self) -> bool {
+        !self.plan_mode_flags.is_empty() || self.plan_via_initial_input
+    }
+
     pub fn supports_effort(&self) -> bool {
         !self.effort_levels.is_empty()
     }
@@ -202,6 +214,12 @@ impl AgentDescriptor {
     }
 }
 
+/// Whether the agent has a Plan mode Flotilla can start it in.
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn agent_supports_plan_mode(agent: AgentKind) -> bool {
+    agent_descriptor(agent).supports_plan_mode()
+}
+
 #[cfg_attr(feature = "ffi", uniffi::export)]
 pub fn all_agent_descriptors() -> Vec<AgentDescriptor> {
     vec![
@@ -210,6 +228,7 @@ pub fn all_agent_descriptors() -> Vec<AgentDescriptor> {
         agent_descriptor(AgentKind::OpenCode),
         agent_descriptor(AgentKind::Antigravity),
         agent_descriptor(AgentKind::CursorAgent),
+        agent_descriptor(AgentKind::Pi),
     ]
 }
 
@@ -260,6 +279,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
                 resume: FlagSpec { token: "--resume".into(), style: FlagStyle::SeparateTokens },
                 placement: ArgumentPlacement::AppendFlags,
             },
+            resume_restores_model: false,
             accessibility_id_prefix: "Settings.ClaudeCode".into(),
         },
 
@@ -310,6 +330,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
                 resume: FlagSpec { token: "".into(), style: FlagStyle::BareValue },
                 placement: ArgumentPlacement::LeadingSubcommand { subcommand: "resume".into() },
             },
+            resume_restores_model: false,
             accessibility_id_prefix: "Settings.CodexCLI".into(),
         },
 
@@ -392,6 +413,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
                 resume: FlagSpec { token: "--session".into(), style: FlagStyle::SeparateTokens },
                 placement: ArgumentPlacement::AppendFlags,
             },
+            resume_restores_model: false,
             accessibility_id_prefix: "Settings.OpenCode".into(),
         },
 
@@ -442,6 +464,7 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
                 resume: FlagSpec { token: "--conversation".into(), style: FlagStyle::SeparateTokens },
                 placement: ArgumentPlacement::AppendFlags,
             },
+            resume_restores_model: false,
             accessibility_id_prefix: "Settings.Antigravity".into(),
         },
 
@@ -524,7 +547,52 @@ pub fn agent_descriptor(kind: AgentKind) -> AgentDescriptor {
                 resume: FlagSpec { token: "--resume".into(), style: FlagStyle::SeparateTokens },
                 placement: ArgumentPlacement::AppendFlags,
             },
+            resume_restores_model: false,
             accessibility_id_prefix: "Settings.CursorAgent".into(),
+        },
+
+        // See docs/providers/pi.md
+        // `--session-id` creates a conversation when the id is unknown, so it is
+        // for fresh sessions only; `--session` takes a file Flotilla has verified.
+        // No prompt flag: a leading `@` on argv is read as a file, even after `--`.
+        AgentKind::Pi => AgentDescriptor {
+            kind,
+            display_name: "Pi".into(),
+            binary_name: "pi".into(),
+            settings_key: "pi".into(),
+            model_flag: Some(FlagSpec { token: "--model".into(), style: FlagStyle::SeparateTokens }),
+            effort_flag: Some(EffortFlagSpec {
+                style: EffortFlagStyle::Flag {
+                    spec: FlagSpec { token: "--thinking".into(), style: FlagStyle::SeparateTokens },
+                },
+            }),
+            prompt_flag: None,
+            plan_mode_flags: vec![],
+            plan_via_initial_input: false,
+            always_flags: vec![],
+            name_flag: None,
+            host_instructions_style: HostInstructionsStyle::AppendSystemPromptFlag,
+            model_catalog_format: ModelCatalogFormat::PiListModels,
+            session_discovery_format: SessionDiscoveryFormat::PiExtension,
+            // Every reasoning model takes these; `xhigh` and `max` are opt-in per
+            // model and `--list-models` doesn't say which models have them.
+            effort_levels: vec![
+                AgentEffort::Off,
+                AgentEffort::Minimal,
+                AgentEffort::Low,
+                AgentEffort::Medium,
+                AgentEffort::High,
+            ],
+            effort_labels: vec![],
+            fallback_models: vec![],
+            multiline_newline: vec![0x0A],
+            resume: AgentResumeStrategy::Assignable {
+                assign: FlagSpec { token: "--session-id".into(), style: FlagStyle::SeparateTokens },
+                resume: FlagSpec { token: "--session".into(), style: FlagStyle::SeparateTokens },
+                placement: ArgumentPlacement::AppendFlags,
+            },
+            resume_restores_model: true,
+            accessibility_id_prefix: "Settings.Pi".into(),
         },
     }
 }

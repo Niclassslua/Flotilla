@@ -425,7 +425,18 @@ struct DetailColumn: View {
         .background(liquidGlassEnabled ? Color.clear : FlotillaColors.canvas)
     }
 
+    @ViewBuilder
     private func restartButton(for session: Session, identifier: String) -> some View {
+        if store.unrestorableSessions.contains(session.id) {
+            Button {
+                Task { await store.restartSession(sessionID: session.id, fresh: true) }
+            } label: {
+                Label("Start New Conversation", systemImage: "plus.bubble")
+            }
+            .buttonStyle(.bordered)
+            .help("The saved conversation could not be reopened. This starts an empty one in the same checkout.")
+            .accessibilityIdentifier("Restart Fresh")
+        }
         Button {
             Task { await store.restartSession(sessionID: session.id) }
         } label: {

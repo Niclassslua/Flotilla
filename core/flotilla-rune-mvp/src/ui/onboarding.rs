@@ -188,6 +188,7 @@ fn tagline(agent: AgentKind) -> &'static str {
         AgentKind::OpenCode => "Open source, bring any model",
         AgentKind::Antigravity => "Google's coding agent",
         AgentKind::CursorAgent => "Cursor's agent, in the terminal",
+        AgentKind::Pi => "Open source, extensible, any provider",
     }
 }
 
@@ -198,6 +199,7 @@ fn install_guide(agent: AgentKind) -> &'static str {
         AgentKind::OpenCode => "https://opencode.ai/docs",
         AgentKind::Antigravity => "https://antigravity.google",
         AgentKind::CursorAgent => "https://cursor.com/cli",
+        AgentKind::Pi => "https://pi.dev",
     }
 }
 

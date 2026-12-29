@@ -14,6 +14,9 @@ actor ModelCatalogCache {
     }
 
     private var cache: [ProfileKey: [RustAgentModelProfile]] = [:]
+    /// When a CLI without static models last listed none. Signing in or a slow
+    /// start can fill the list, so it's asked again after a while.
+    private var emptySince: [ProfileKey: ContinuousClock.Instant] = [:]
     private var familiesCache: [AgentKind: [RustModelFamily]] = [:]
 
     func models(for agent: AgentKind, openCodeSubscription: OpenCodeSubscription = .none) async -> [String] {
@@ -25,11 +28,18 @@ actor ModelCatalogCache {
         if let cached = cache[key] {
             return cached
         }
+        if let since = emptySince[key], since.duration(to: .now) < .seconds(15) {
+            return []
+        }
         let sub = RustOpenCodeSubscription(openCodeSubscription)
         let profiles = await Task.detached(priority: .userInitiated) {
             RustCoreModelCatalog.fetchProfiles(for: agent, openCodeSubscription: sub)
         }.value
-        cache[key] = profiles
+        if profiles.isEmpty, RustCoreModelCatalog.staticFallback(for: agent).isEmpty {
+            emptySince[key] = .now
+        } else {
+            cache[key] = profiles
+        }
         return profiles
     }
 

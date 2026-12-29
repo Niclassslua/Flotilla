@@ -51,6 +51,20 @@ final class CreateSessionUITests: XCTestCase {
         element(app, .createSessionGoalField).typeText(text)
     }
 
+    /// Pi has no Plan mode, and its own default effort is not a level.
+    func testPiHidesPlanModeAndStartsWithItsOwnDefaults() {
+        let app = launchedApp()
+        openLauncher(app)
+        XCTAssertTrue(fastWait(element(app, "CreateSession.ModePicker"), timeout: 3))
+
+        XCTAssertTrue(tap(app, AXID.createSessionAgentOption("pi")))
+        XCTAssertTrue(element(app, "CreateSession.ModePicker").waitForNonExistence(timeout: 3))
+        XCTAssertTrue(element(app, "CreateSession.EffortPicker").label.contains("Default"))
+
+        XCTAssertTrue(tap(app, AXID.createSessionAgentOption("claudeCode")))
+        XCTAssertTrue(fastWait(element(app, "CreateSession.ModePicker"), timeout: 3))
+    }
+
     /// Drives the launcher purely through accessibility identifiers, not
     /// visible labels, so the interaction contract remains stable even if the
     /// compact Tile controls' copy changes.

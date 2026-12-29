@@ -164,6 +164,26 @@ final class AgentsLaunchParityTests: XCTestCase {
         }
     }
 
+    /// The phone has no Rust core, so SessionKit mirrors these answers.
+    func testSessionKitMirrorsTheCoresAgents() throws {
+        XCTAssertEqual(SessionKit.AgentKind.allCases.count, 6)
+        for agent in SessionKit.AgentKind.allCases {
+            XCTAssertEqual(agent.supportsPlanMode, FlotillaCore.agentSupportsPlanMode(agent: agent.ffi), "\(agent)")
+            XCTAssertEqual(agent.supportsEffortSelection, CoreAgents.descriptor(for: agent).supportsEffort, "\(agent)")
+            XCTAssertEqual(agent.displayName, CoreAgents.descriptor(for: agent).displayName)
+        }
+    }
+
+    func testPiSurvivesTheStoreRoundTrip() throws {
+        let session = Session(
+            title: "t", goal: "g", agent: .pi, model: "p/vendor/m", effort: .off,
+            projectID: nil, workingDirectory: URL(fileURLWithPath: "/tmp")
+        )
+        let restored = try XCTUnwrap(CoreStoreBridge.toDomain(CoreStoreBridge.toRecord(session)))
+        XCTAssertEqual(restored.agent, .pi)
+        XCTAssertEqual(restored.effort, .off)
+    }
+
     /// Opt-in smoke test (`FLOTILLA_LIVE_HELP_SMOKE=1`): verifies every CLI flag
     /// emitted by our descriptors appears in the installed CLI's `--help`.
     func testEmittedFlagsAppearInInstalledCLIHelp() throws {
@@ -188,6 +208,7 @@ final class AgentsLaunchParityTests: XCTestCase {
             (.openCode, ["--model", "--agent", "--prompt", "--session"]),
             (.antigravity, ["--model", "--mode", "--prompt-interactive", "--conversation"]),
             (.cursorAgent, ["--model", "--plan", "--trust", "--resume"]),
+            (.pi, ["--model", "--thinking", "--session-id", "--session", "--extension", "--append-system-prompt"]),
         ]
 
         for (agent, flags) in expectedFlags {

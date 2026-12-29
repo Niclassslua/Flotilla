@@ -1043,7 +1043,7 @@ impl AppState {
                                 }
                             }
                         }
-                        Event::StatusChanged { session_id, from, to: SessionStatus::ReadyForReview, .. }
+                        Event::StatusChanged { session_id, from, to: SessionStatus::ReadyForReview, finished: true, .. }
                             if from != Some(SessionStatus::ReadyForReview) => {
                             let prefs = &self.settings.values.notifications;
                             if prefs.finished_enabled && desktop::should_deliver(prefs, self.window_active) {

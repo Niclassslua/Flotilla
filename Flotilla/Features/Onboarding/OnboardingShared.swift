@@ -155,6 +155,7 @@ extension AgentKind {
         case .openCode: "Open source, bring any model"
         case .antigravity: "Google's coding agent"
         case .cursorAgent: "Cursor's agent, in the terminal"
+        case .pi: "Open source, extensible, any provider"
         }
     }
 
@@ -165,6 +166,7 @@ extension AgentKind {
         case .openCode: URL(string: "https://opencode.ai/docs")!
         case .antigravity: URL(string: "https://antigravity.google")!
         case .cursorAgent: URL(string: "https://cursor.com/cli")!
+        case .pi: URL(string: "https://pi.dev")!
         }
     }
 }

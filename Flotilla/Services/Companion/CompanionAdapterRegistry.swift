@@ -47,7 +47,7 @@ final class CompanionAdapterRegistry {
         case .antigravity:
             guard let screen, let send else { return nil }
             adapter = AntigravityCompanionAdapter(session: session, descriptor: descriptor, support: support, screen: screen, send: { send(session.id, $0) })
-        case .claudeCode, .cursorAgent:
+        case .claudeCode, .cursorAgent, .pi:
             return nil
         }
         if let codex = adapter as? CodexCompanionAdapter {

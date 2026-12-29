@@ -1,5 +1,6 @@
 //! Model catalog parsing, display names, family grouping, and static fallbacks.
 
+use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use serde_json::Value;
@@ -71,6 +72,7 @@ pub fn model_family_resolved_slug(
 
 pub fn parse_effort_raw(raw: &str) -> Option<AgentEffort> {
     match raw {
+        "off" => Some(AgentEffort::Off),
         "minimal" => Some(AgentEffort::Minimal),
         "low" => Some(AgentEffort::Low),
         "medium" => Some(AgentEffort::Medium),
@@ -157,6 +159,97 @@ pub fn parse_claude_initialize_models(output: String) -> Option<Vec<AgentModelPr
         return if profiles.is_empty() { None } else { Some(profiles) };
     }
     None
+}
+
+/// `pi --list-models` table -> profiles, keyed `provider/model`.
+///
+/// Columns are found by header name, so added or reordered columns don't break
+/// it. Without the expected header (Pi prints "No models available…" when signed
+/// out) there are no profiles, and the picker offers only Pi's default.
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn parse_pi_model_table(output: String) -> Vec<AgentModelProfile> {
+    let mut rows = output
+        .lines()
+        .map(|line| line.split_whitespace().collect::<Vec<_>>())
+        .skip_while(|cells| !(cells.contains(&"provider") && cells.contains(&"model")));
+    let Some(header) = rows.next() else { return vec![] };
+    let column = |name: &str| header.iter().position(|cell| *cell == name);
+    let (Some(provider), Some(model)) = (column("provider"), column("model")) else { return vec![] };
+    let thinking = column("thinking");
+    let mut profiles: Vec<_> = rows
+        .filter(|cells| cells.len() == header.len())
+        .map(|cells| {
+            let slug = format!("{}/{}", cells[provider], cells[model]);
+            AgentModelProfile {
+                // Replaced by the model's name when Pi reports one (`apply_pi_model_names`).
+                display_name: Some(slug.clone()),
+                description: None,
+                effort_options: if thinking.is_some_and(|i| cells[i] == "no") {
+                    vec![]
+                } else {
+                    effort_static_options(AgentKind::Pi)
+                },
+                slug,
+            }
+        })
+        .collect();
+    profiles.sort_by_cached_key(|profile| pi_model_order(&profile.slug));
+    profiles
+}
+
+/// Pi lists models alphabetically, which puts the oldest first. This keeps
+/// providers and families together with the newest version on top, and dated
+/// snapshots (`-20251101`, `-2411`) below the undated model. The sort is stable,
+/// so llama.cpp, the one provider Pi ranks itself, keeps Pi's order.
+fn pi_model_order(slug: &str) -> (String, String, Reverse<Vec<u64>>, bool, Reverse<Vec<u64>>) {
+    let (provider, model) = slug.split_once('/').unwrap_or(("", slug));
+    let (mut family, mut version, mut date) = (String::new(), vec![], vec![]);
+    if provider != "llama.cpp" {
+        for run in model.as_bytes().chunk_by(|a, b| a.is_ascii_digit() == b.is_ascii_digit()) {
+            let run = String::from_utf8_lossy(run);
+            if !run.as_bytes()[0].is_ascii_digit() {
+                family.extend(run.chars().filter(|c| c.is_alphanumeric()));
+                continue;
+            }
+            let number = run.parse().unwrap_or(u64::MAX);
+            if run.len() >= 4 || !date.is_empty() {
+                date.push(number);
+            } else {
+                version.push(number);
+            }
+        }
+    }
+    (provider.to_owned(), family, Reverse(version), !date.is_empty(), Reverse(date))
+}
+
+/// Replaces Pi's `provider/model` labels with the names from its RPC
+/// `get_available_models` response. A name several models share keeps the slug
+/// beside it, so every label stays unique. Models without a name keep the slug.
+pub(crate) fn apply_pi_model_names(profiles: &mut [AgentModelProfile], rpc_output: &str) {
+    let names: HashMap<String, String> = rpc_output
+        .lines()
+        .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+        .filter(|message| message["command"] == "get_available_models")
+        .filter_map(|message| message["data"]["models"].as_array().cloned())
+        .flatten()
+        .filter_map(|model| {
+            let name = model["name"].as_str()?.trim();
+            let slug = format!("{}/{}", model["provider"].as_str()?, model["id"].as_str()?);
+            (!name.is_empty()).then(|| (slug, name.to_owned()))
+        })
+        .collect();
+    let mut uses: HashMap<&str, usize> = HashMap::new();
+    for name in profiles.iter().filter_map(|profile| names.get(&profile.slug)) {
+        *uses.entry(name).or_default() += 1;
+    }
+    for profile in profiles {
+        let Some(name) = names.get(&profile.slug) else { continue };
+        profile.display_name = Some(if uses[name.as_str()] > 1 {
+            format!("{name} ({})", profile.slug)
+        } else {
+            name.clone()
+        });
+    }
 }
 
 /// `codex debug models` JSON -> profiles.
@@ -964,7 +1057,8 @@ pub fn model_display_name(slug: &str, agent: AgentKind) -> Option<String> {
         }
         ModelCatalogFormat::CodexDebugModels
         | ModelCatalogFormat::AntigravityModels
-        | ModelCatalogFormat::CursorListModels => None,
+        | ModelCatalogFormat::CursorListModels
+        | ModelCatalogFormat::PiListModels => None,
     }
 }
 
@@ -1113,7 +1207,8 @@ pub fn static_fallback_profiles(agent: AgentKind) -> Vec<AgentModelProfile> {
         }
         ModelCatalogFormat::ClaudeInitialize
         | ModelCatalogFormat::CodexDebugModels
-        | ModelCatalogFormat::OpenCodeModels => descriptor
+        | ModelCatalogFormat::OpenCodeModels
+        | ModelCatalogFormat::PiListModels => descriptor
             .fallback_models
             .into_iter()
             .map(|slug| {
@@ -1175,5 +1270,75 @@ mod tests {
         let cursor_entries = parse_cursor_model_list(cursor);
         let cursor_groups = group_cursor_models(cursor_entries);
         assert_eq!(cursor_groups.first().map(|g| g.display_name.as_str()), Some("Auto"));
+    }
+
+    #[test]
+    fn pi_table_keeps_provider_nested_ids_and_thinking_support() {
+        let table = std::fs::read_to_string(cli_fixtures_dir().join("pi-list-models.txt")).unwrap();
+        let profiles = parse_pi_model_table(table);
+        let slugs: Vec<_> = profiles.iter().map(|p| p.slug.as_str()).collect();
+        assert_eq!(slugs, ["fake/plain", "fake/shared", "fake/vendor/nested-think", "other/shared"]);
+        assert!(profiles[1].effort_options.is_empty());
+        assert_eq!(profiles[3].effort_options, effort_static_options(AgentKind::Pi));
+
+        let reordered = parse_pi_model_table("Update available\nmodel  extra  provider\nm/x  1  p\nbroken\n".into());
+        assert_eq!(reordered[0].slug, "p/m/x");
+        assert_eq!(reordered.len(), 1);
+        assert!(parse_pi_model_table("No models available. Use /login to log in.\n".into()).is_empty());
+        assert!(static_fallback_profiles(AgentKind::Pi).is_empty());
+    }
+
+    #[test]
+    fn pi_names_replace_slugs_and_shared_names_stay_distinct() {
+        let table = std::fs::read_to_string(cli_fixtures_dir().join("pi-list-models.txt")).unwrap();
+        let mut profiles = parse_pi_model_table(table);
+        let labels = |profiles: &[AgentModelProfile]| -> Vec<String> {
+            profiles.iter().map(|p| p.display_name.clone().unwrap()).collect()
+        };
+        let slugs = labels(&profiles);
+        apply_pi_model_names(&mut profiles, "not json\n{\"type\":\"response\",\"success\":false}\n");
+        assert_eq!(labels(&profiles), slugs);
+
+        let rpc = r#"{"type":"extension_ui_request"}
+{"type":"response","command":"get_available_models","success":true,"data":{"models":[{"provider":"fake","id":"plain","name":"Plain 1.0"},{"provider":"fake","id":"shared","name":"Shared"},{"provider":"other","id":"shared","name":"Shared"},{"provider":"fake","id":"unlisted","name":"Plain 1.0"}]}}"#;
+        apply_pi_model_names(&mut profiles, rpc);
+        assert_eq!(
+            labels(&profiles),
+            ["Plain 1.0", "Shared (fake/shared)", "fake/vendor/nested-think", "Shared (other/shared)"]
+        );
+    }
+
+    #[test]
+    fn pi_models_list_the_newest_version_of_each_family_first() {
+        let table = "provider model
+anthropic claude-haiku-4-5
+anthropic claude-opus-4-5
+anthropic claude-opus-4-5-20251101
+anthropic claude-opus-4-8
+anthropic claude-opus-5
+anthropic claude-opus-5-6
+llama.cpp preset-1
+llama.cpp cached-9
+openai gpt-5.10
+openai gpt-5.9
+openai gpt-5.9-mini
+";
+        let slugs: Vec<_> = parse_pi_model_table(table.into()).into_iter().map(|p| p.slug).collect();
+        assert_eq!(
+            slugs,
+            [
+                "anthropic/claude-haiku-4-5",
+                "anthropic/claude-opus-5-6",
+                "anthropic/claude-opus-5",
+                "anthropic/claude-opus-4-8",
+                "anthropic/claude-opus-4-5",
+                "anthropic/claude-opus-4-5-20251101",
+                "llama.cpp/preset-1",
+                "llama.cpp/cached-9",
+                "openai/gpt-5.10",
+                "openai/gpt-5.9",
+                "openai/gpt-5.9-mini",
+            ]
+        );
     }
 }

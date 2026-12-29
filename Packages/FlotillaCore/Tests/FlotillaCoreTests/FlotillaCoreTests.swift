@@ -99,7 +99,8 @@ final class FlotillaCoreTests: XCTestCase {
                 sessionId: "s",
                 from: index == 0 ? nil : targets[(index + 1) % 2],
                 to: targets[index % 2],
-                waitingReason: nil
+                waitingReason: nil,
+                finished: targets[index % 2] == .readyForReview
             )
         }
         XCTAssertEqual(received, expected)

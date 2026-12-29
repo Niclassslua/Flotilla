@@ -1,0 +1,163 @@
+{
+  "agent": "pi",
+  "fixtures": [
+    {
+      "file": "screens/idle.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "screens/working-tool.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "screens/working.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "screens/interrupted.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "screens/trust-prompt.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "waitingForInput",
+        "reason": "permission"
+      }
+    },
+    {
+      "file": "screens/extension-dialog.txt",
+      "source": "screen",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": null
+    },
+    {
+      "file": "hooks/session-start.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": null
+    },
+    {
+      "file": "hooks/ready.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "hooks/agent-start.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "hooks/tool-start.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "hooks/tool-end.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "hooks/agent-settled-completed.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "hooks/agent-settled-aborted.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "hooks/agent-settled-error.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "waitingForInput"
+      }
+    },
+    {
+      "file": "hooks/ui-prompt-start.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "waitingForInput",
+        "reason": "question"
+      }
+    },
+    {
+      "file": "hooks/ui-prompt-end-busy.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "working"
+      }
+    },
+    {
+      "file": "hooks/ui-prompt-end-idle.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": {
+        "status": "readyForReview"
+      }
+    },
+    {
+      "file": "hooks/session-shutdown.json",
+      "source": "hook",
+      "capturedOn": "2026-12-29",
+      "cliVersion": "1.12.0",
+      "expect": null
+    }
+  ]
+}

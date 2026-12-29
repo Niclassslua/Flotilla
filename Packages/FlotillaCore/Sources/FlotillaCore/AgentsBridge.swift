@@ -434,7 +434,7 @@ public enum CoreModelCatalog {
         switch agent {
         case .antigravity: staticAntigravityGroups()
         case .cursorAgent: staticCursorGroups()
-        case .claudeCode, .codexCLI, .openCode: []
+        case .claudeCode, .codexCLI, .openCode, .pi: []
         }
     }
 
@@ -604,6 +604,7 @@ extension SessionKit.AgentKind {
         case .openCode: self = .openCode
         case .antigravity: self = .antigravity
         case .cursorAgent: self = .cursorAgent
+        case .pi: self = .pi
         }
     }
 }
@@ -616,6 +617,7 @@ extension FlotillaCore.AgentKind {
         case .openCode: self = .openCode
         case .antigravity: self = .antigravity
         case .cursorAgent: self = .cursorAgent
+        case .pi: self = .pi
         }
     }
 }
@@ -623,6 +625,7 @@ extension FlotillaCore.AgentKind {
 extension SessionKit.AgentEffort {
     init(_ ffi: FlotillaCore.AgentEffort) {
         switch ffi {
+        case .off: self = .off
         case .minimal: self = .minimal
         case .low: self = .low
         case .medium: self = .medium
@@ -637,6 +640,7 @@ extension SessionKit.AgentEffort {
 extension FlotillaCore.AgentEffort {
     init(_ swift: SessionKit.AgentEffort) {
         switch swift {
+        case .off: self = .off
         case .minimal: self = .minimal
         case .low: self = .low
         case .medium: self = .medium

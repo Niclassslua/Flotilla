@@ -73,8 +73,9 @@ final class AgentsCatalogParityTests: XCTestCase {
         for agent in SessionKit.AgentKind.allCases {
             let fallback = CoreModelCatalog.staticFallback(for: agent)
             let profiles = CoreModelCatalog.staticFallbackProfiles(for: agent)
-            XCTAssertFalse(fallback.isEmpty, "\(agent)")
-            XCTAssertFalse(profiles.isEmpty, "\(agent)")
+            // Pi's models depend on the user's own providers; nothing is guessed.
+            XCTAssertEqual(fallback.isEmpty, agent == .pi, "\(agent)")
+            XCTAssertEqual(profiles.isEmpty, agent == .pi, "\(agent)")
             let families = CoreModelCatalog.staticFamilies(for: agent)
             if families.isEmpty {
                 XCTAssertEqual(profiles.map(\.slug), fallback, "\(agent)")

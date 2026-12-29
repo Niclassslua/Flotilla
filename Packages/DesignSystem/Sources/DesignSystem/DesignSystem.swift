@@ -556,6 +556,7 @@ public extension AgentEffort {
     /// text, so every step only has to read against the panel background.
     var tint: Color {
         switch self {
+        case .off: FlotillaColors.textSecondary
         case .minimal: Color(red: 0.42, green: 0.47, blue: 0.53)
         case .low: Color(red: 0.30, green: 0.55, blue: 0.68)
         case .medium: FlotillaColors.statusReady

@@ -18,6 +18,7 @@ public enum ProviderLogoAsset: String, CaseIterable, Sendable {
     case openCode = "ProviderLogoOpenCode"
     case antigravity = "ProviderLogoAntigravity"
     case cursor = "ProviderLogoCursor"
+    case pi = "ProviderLogoPi"
 
     public init(agent: AgentKind) {
         switch agent {
@@ -26,6 +27,7 @@ public enum ProviderLogoAsset: String, CaseIterable, Sendable {
         case .openCode: self = .openCode
         case .antigravity: self = .antigravity
         case .cursorAgent: self = .cursor
+        case .pi: self = .pi
         }
     }
 

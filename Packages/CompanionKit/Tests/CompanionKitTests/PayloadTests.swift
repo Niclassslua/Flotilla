@@ -90,6 +90,20 @@ final class MessageCodingTests: XCTestCase {
         XCTAssertNil(decoded.accentColor)
     }
 
+    /// A phone can't decode a catalog naming an agent it doesn't know, so a new
+    /// `AgentKind` needs a new `CompanionProtocol.version`: the handshake then
+    /// asks for an update instead of dropping every snapshot.
+    func testAnUnknownAgentInTheCatalogDoesNotDecode() throws {
+        let entry = AgentCatalog.Entry(models: [], defaultModel: "", effortLevels: [.off], defaultEffort: nil)
+        let data = try JSONEncoder().encode(AgentCatalog(entries: [.pi: entry]))
+        XCTAssertEqual(try JSONDecoder().decode(AgentCatalog.self, from: data).entry(for: .pi).effortLevels, [.off])
+
+        let newer = String(decoding: data, as: UTF8.self).replacingOccurrences(of: "\"pi\"", with: "\"someNewAgent\"")
+        XCTAssertTrue(newer.contains("someNewAgent"))
+        XCTAssertThrowsError(try JSONDecoder().decode(AgentCatalog.self, from: Data(newer.utf8)))
+        XCTAssertGreaterThanOrEqual(CompanionProtocol.version, 6, "Pi arrived with protocol 6")
+    }
+
     func testProjectSummaryIconAndAccentRoundTrip() throws {
         let projectID = UUID()
         let summary = ProjectSummary(

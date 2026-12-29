@@ -33,6 +33,7 @@ enum AgentBrand {
         case .openCode: .white // #FFFFFF
         case .antigravity: Color(red: 0x79 / 255, green: 0xB3 / 255, blue: 0x6C / 255) // #79B36C
         case .cursorAgent: Color(white: 0.90)
+        case .pi: Color(red: 0x4D / 255, green: 0x9A / 255, blue: 0xBF / 255) // #4D9ABF
         }
     }
 

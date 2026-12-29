@@ -54,6 +54,13 @@
       "arguments" : [
 
       ]
+    },
+    {
+      "agent" : "pi",
+      "arguments" : [
+        "--extension",
+        "\/SUPPORT\/hooks\/flotilla-pi.ts"
+      ]
     }
   ],
   "legacyCleanups" : [

@@ -13,6 +13,7 @@ use flotilla_core::{
 use std::{
     collections::HashMap,
     sync::mpsc::{self, Receiver},
+    time::{Duration, Instant},
 };
 
 type Key = (AgentKind, OpenCodeSubscription);
@@ -20,11 +21,15 @@ type Entry = (Vec<AgentModelProfile>, Vec<ModelFamily>);
 
 /// Same budget as the Mac bridge.
 const FETCH_TIMEOUT_MS: u64 = 6_000;
+/// Signing in or a slow start can fill an empty list, so it isn't cached for good.
+const EMPTY_RETRY: Duration = Duration::from_secs(15);
 
 #[derive(Default)]
 pub(crate) struct ModelCatalog {
     loaded: HashMap<Key, Entry>,
     pending: HashMap<Key, Receiver<Entry>>,
+    /// When a CLI without static models last listed none; asked again after a while.
+    empty_since: HashMap<Key, Instant>,
 }
 
 impl ModelCatalog {
@@ -32,6 +37,9 @@ impl ModelCatalog {
     pub(crate) fn request(&mut self, agent: AgentKind, subscription: OpenCodeSubscription) {
         let key = (agent, subscription);
         if self.loaded.contains_key(&key) || self.pending.contains_key(&key) {
+            return;
+        }
+        if self.empty_since.get(&key).is_some_and(|at| at.elapsed() < EMPTY_RETRY) {
             return;
         }
         let (tx, rx) = mpsc::channel();
@@ -59,7 +67,11 @@ impl ModelCatalog {
             .collect();
         for (key, entry) in &done {
             self.pending.remove(key);
-            self.loaded.insert(*key, entry.clone());
+            if entry.0.is_empty() && static_fallback_profiles(key.0).is_empty() {
+                self.empty_since.insert(*key, Instant::now());
+            } else {
+                self.loaded.insert(*key, entry.clone());
+            }
         }
         !done.is_empty()
     }

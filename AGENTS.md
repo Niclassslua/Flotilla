@@ -294,6 +294,7 @@ Kanban agent-lane gesture.
 | Antigravity | yes | yes |
 | Cursor Agent | yes | yes |
 | OpenCode | no | yes |
+| Pi | no | no |
 
 These differences are expressed by which protocol each codec conforms to
 (`TranscriptReading`, `TranscriptWriting`, or both), so the destination picker
@@ -354,6 +355,7 @@ See `docs/provider-hooks.md` → "Debugging a status change" for the line format
 | `.codexCLI` | `codex` | Yes (`--config model_reasoning_effort`) | Discoverable (`codex resume <id>`) |
 | `.openCode` | `opencode` | No | Discoverable (`--session <id>`) |
 | `.antigravity` | `agy` | Yes (`--effort`) | Discoverable (`--conversation <id>`) |
+| `.pi` | `pi` | Yes (`--thinking`) | Assignable (`--session-id` / `--session <file>`) |
 
 ## Testing
 

@@ -411,6 +411,90 @@
       "name" : "fixture:opencode\/hooks\/session-status-retry.json"
     },
     {
+      "agent" : "pi",
+      "expectedIdentity" : {
+        "nativeSessionID" : "00000000-0000-4000-8000-000000000002"
+      },
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/app\",\"event\":\"session_start\",\"file\":\"\\\/Users\\\/dev\\\/.pi\\\/agent\\\/sessions\\\/--Users-dev-app--\\\/2026-12-29T17-09-27-423Z_00000000-0000-4000-8000-000000000002.jsonl\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"leaf\":\"7a973fb2\",\"model\":\"fake\\\/vendor\\\/nested-think\",\"reason\":\"startup\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"thinking\":\"high\"}",
+      "name" : "fixture:pi\/hooks\/session-start.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: pi idle (ready)",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"ready\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/ready.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: agent_start",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"agent_start\",\"flotilla_pi\":1,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/agent-start.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: tool_start tool=bash",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"tool_start\",\"flotilla_pi\":1,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"tool\":\"bash\"}",
+      "name" : "fixture:pi\/hooks\/tool-start.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: tool_end tool=bash",
+      "expectedStatus" : "working",
+      "line" : "{\"error\":false,\"event\":\"tool_end\",\"flotilla_pi\":1,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"tool\":\"bash\"}",
+      "name" : "fixture:pi\/hooks\/tool-end.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: agent_settled completed",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/app\",\"event\":\"agent_settled\",\"file\":\"\\\/Users\\\/dev\\\/.pi\\\/agent\\\/sessions\\\/--Users-dev-app--\\\/2026-12-29T17-09-27-423Z_00000000-0000-4000-8000-000000000002.jsonl\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"leaf\":\"5d5aa0fc\",\"model\":\"fake\\\/vendor\\\/nested-think\",\"outcome\":\"completed\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"thinking\":\"high\"}",
+      "name" : "fixture:pi\/hooks\/agent-settled-completed.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: pi idle (agent_settled aborted)",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/app\",\"event\":\"agent_settled\",\"file\":\"\\\/Users\\\/dev\\\/.pi\\\/agent\\\/sessions\\\/--Users-dev-app--\\\/2026-12-29T17-09-27-423Z_00000000-0000-4000-8000-000000000002.jsonl\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"leaf\":\"a11f595c\",\"model\":\"fake\\\/vendor\\\/nested-think\",\"outcome\":\"aborted\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"thinking\":\"high\"}",
+      "name" : "fixture:pi\/hooks\/agent-settled-aborted.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: agent_settled error",
+      "expectedStatus" : "waitingForInput",
+      "line" : "{\"cwd\":\"\\\/Users\\\/dev\\\/app\",\"event\":\"agent_settled\",\"file\":\"\\\/Users\\\/dev\\\/.pi\\\/agent\\\/sessions\\\/--Users-dev-app--\\\/2026-12-29T17-09-27-423Z_00000000-0000-4000-8000-000000000002.jsonl\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"leaf\":\"72fe2db0\",\"model\":\"fake\\\/vendor\\\/nested-think\",\"outcome\":\"error\",\"session\":\"00000000-0000-4000-8000-000000000002\",\"thinking\":\"high\"}",
+      "name" : "fixture:pi\/hooks\/agent-settled-error.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: ui_prompt_start confirm",
+      "expectedStatus" : "waitingForInput",
+      "expectedWaitingReason" : "question",
+      "line" : "{\"event\":\"ui_prompt_start\",\"flotilla_pi\":1,\"kind\":\"confirm\",\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/ui-prompt-start.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: ui_prompt_end",
+      "expectedStatus" : "working",
+      "line" : "{\"event\":\"ui_prompt_end\",\"flotilla_pi\":1,\"idle\":false,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/ui-prompt-end-busy.json"
+    },
+    {
+      "agent" : "pi",
+      "expectedCause" : "hook: pi idle (ui_prompt_end)",
+      "expectedStatus" : "readyForReview",
+      "line" : "{\"event\":\"ui_prompt_end\",\"flotilla_pi\":1,\"idle\":true,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/ui-prompt-end-idle.json"
+    },
+    {
+      "agent" : "pi",
+      "line" : "{\"event\":\"session_shutdown\",\"flotilla_pi\":1,\"launch\":\"00000000-0000-4000-8000-000000000001\",\"reason\":\"new\",\"session\":\"00000000-0000-4000-8000-000000000002\"}",
+      "name" : "fixture:pi\/hooks\/session-shutdown.json"
+    },
+    {
       "agent" : "claudeCode",
       "line" : "{\"hook_event_name\":\"PostToolUse\",\"agent_id\":\"helper-1\",\"tool_name\":\"Read\"}",
       "name" : "claude-background-helper-ignored"

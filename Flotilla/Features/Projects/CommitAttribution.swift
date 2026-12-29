@@ -59,6 +59,9 @@ extension AgentKind {
         if name == "cursor" || name == "cursor agent" || email.hasPrefix("cursor@") {
             return .cursorAgent
         }
+        if name == "pi" || domain == "pi.dev" {
+            return .pi
+        }
         return nil
     }
 

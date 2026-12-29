@@ -475,6 +475,8 @@ pub fn tmux_kill_session(tmux_executable: String, config: TmuxConfig, session_na
     let target = format!("={session_name}");
     run_tmux(&tmux_executable, &config, &["kill-session", "-t", &target], None, DEFAULT_TMUX_TIMEOUT_MS, None)
         .is_ok_and(|out| out.exit_code == 0
+            // tmux 3.7's wording when the server has no sessions at all.
+            || out.stderr.trim() == "no current target"
             || out.stderr.trim() == format!("can't find session: {target}")
             || out.stderr.trim() == format!("can't find session: {session_name}")
             || out.stderr.trim() == format!("no server running on {socket}")
@@ -563,19 +565,37 @@ pub fn tmux_deliver_goal(
     goal: String,
     cancel: Option<Arc<CommandCancelToken>>,
 ) -> Result<(), TmuxError> {
-    let cancel = cancel.unwrap_or_else(CommandCancelToken::new);
-    wait_for_pane_to_stabilize(&tmux_executable, &config, &session_name, &cancel)?;
+    let paste = goal.contains('\n') || goal.contains('\r');
+    deliver(&tmux_executable, &config, &session_name, goal, paste, cancel)
+}
 
-    if goal.contains('\n') || goal.contains('\r') {
+/// Submits text as one bracketed paste whatever it contains. In Pi's composer,
+/// typed text can open a completion menu (`@README`), which then takes the Enter.
+pub fn tmux_paste_goal(exe: &str, config: &TmuxConfig, session_name: &str, goal: &str) -> Result<(), TmuxError> {
+    deliver(exe, config, session_name, goal.to_string(), true, None)
+}
+
+fn deliver(
+    tmux_executable: &str,
+    config: &TmuxConfig,
+    session_name: &str,
+    goal: String,
+    paste: bool,
+    cancel: Option<Arc<CommandCancelToken>>,
+) -> Result<(), TmuxError> {
+    let cancel = cancel.unwrap_or_else(CommandCancelToken::new);
+    wait_for_pane_to_stabilize(tmux_executable, config, session_name, &cancel)?;
+
+    if paste {
         let buffer = format!("flotilla-paste-{}", Uuid::new_v4());
-        run_tmux_checked(&tmux_executable, &config, "load-buffer", &["load-buffer", "-b", &buffer, "-"], Some(goal.into_bytes()), &cancel)?;
-        run_tmux_checked(&tmux_executable, &config, "paste-buffer", &["paste-buffer", "-p", "-d", "-b", &buffer, "-t", &session_name], None, &cancel)?;
+        run_tmux_checked(tmux_executable, config, "load-buffer", &["load-buffer", "-b", &buffer, "-"], Some(goal.into_bytes()), &cancel)?;
+        run_tmux_checked(tmux_executable, config, "paste-buffer", &["paste-buffer", "-p", "-d", "-b", &buffer, "-t", session_name], None, &cancel)?;
     } else {
-        run_tmux_checked(&tmux_executable, &config, "send-keys", &["send-keys", "-t", &session_name, "-l", &goal], None, &cancel)?;
+        run_tmux_checked(tmux_executable, config, "send-keys", &["send-keys", "-t", session_name, "-l", &goal], None, &cancel)?;
     }
 
     sleep_cancellable(Duration::from_millis(SUBMIT_SETTLE_DELAY_MS), &cancel)?;
-    run_tmux_checked(&tmux_executable, &config, "send-keys", &["send-keys", "-t", &session_name, "Enter"], None, &cancel)
+    run_tmux_checked(tmux_executable, config, "send-keys", &["send-keys", "-t", session_name, "Enter"], None, &cancel)
 }
 
 fn run_tmux_checked(

@@ -177,7 +177,9 @@ struct TilesDesign: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("CreateSession.LaunchSummary")
             Spacer(minLength: 0)
-            SessionModeToggle(mode: $draft.initialMode, accessibilityIdentifier: "CreateSession.ModePicker")
+            if draft.agent.supportsPlanMode {
+                SessionModeToggle(mode: $draft.initialMode, accessibilityIdentifier: "CreateSession.ModePicker")
+            }
         }
     }
 }

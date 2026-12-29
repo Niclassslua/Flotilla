@@ -6,7 +6,7 @@ structured edge events such as a completed tool call or approval request;
 the screen monitor remains active as a resilient fallback for provider UI
 states that hooks cannot expose.
 
-This feature supports Claude Code, Codex CLI, OpenCode, Antigravity, and Cursor Agent.
+This feature supports Claude Code, Codex CLI, OpenCode, Antigravity, Cursor Agent, and Pi.
 
 This page describes the pipeline. What each provider actually sends, which
 screen strings Flotilla matches, and the CLI version each behavior was last
@@ -85,6 +85,9 @@ created and deleted.
 | Cursor Agent | User-level `~/.cursor/hooks.json` (env-gated; project `.cursor/hooks.json` entries are removed) + support `flotilla-cursor.sh` | `beforeSubmitPrompt` / `afterAgentThought` / `preToolUse` / `beforeShellExecution` / `beforeMCPExecution` / `postToolUse` / `afterShellExecution` / `afterFileEdit` / `subagentStart` / `preCompact` | `working` | Record-only; a hook `allow` does not skip Cursor's dialog. |
 | Cursor Agent | Same | `postToolUseFailure` | `working`, or `readyForReview` when `is_interrupt` | Documented; not observed in 2026.10.01. |
 | Cursor Agent | Same | `afterAgentResponse` / `stop` / `sessionEnd` | `readyForReview` | A completed `stop` hands queued phone prompts to Cursor as `followup_message`. Dialogs come from `CursorDialog` on screen. |
+| Pi | Per-process `--extension <support>/hooks/flotilla-pi.ts`; Pi's own settings are never edited | `agent_start` / `tool_start` / `tool_end` / `compact_start` | `working` | Records carry a launch ID; those of a replaced process are ignored. |
+| Pi | Same | `ui_prompt_start` | `waitingForInput` (`question`) | An extension's blocking dialog. `ui_prompt_end` returns to what Pi was doing. Neither can answer it. |
+| Pi | Same | `agent_settled` | `readyForReview`; `waitingForInput` when the run failed | A cancelled run is ready but not announced as finished. |
 
 `SessionStatus` is the broad board/filter state and has four values:
 `working`, `waitingForInput`, `readyForReview`, and `crashed`. A session
@@ -150,6 +153,7 @@ created with, before its process has been observed doing anything.
 | **OpenCode** | `tool.execute.after` | `permission.asked` → `permission`; `question.asked` → `question` | `session.idle` | — |
 | **Antigravity** | `PreInvocation`; `PostToolUse` with no plan-feedback artifact; `PreToolUse` for any tool other than `ask_question` | `PreToolUse` for `ask_question` → `question`; `PostToolUse` whose `write_to_file` args carry `ArtifactMetadata.RequestFeedback = true` → `planApproval`; approval pickers only from the screen | `Stop` with `fullyIdle: true` (`fullyIdle: false` yields no observation); an interrupt only from the screen | — |
 | **Cursor Agent** | `beforeSubmitPrompt`; `afterAgentThought`; `preToolUse` / `beforeShellExecution` / `beforeMCPExecution` / `postToolUse` / `afterShellExecution` / `afterFileEdit`; `subagentStart`; `preCompact`; `postToolUseFailure` | approval and plan dialogs from the screen (`CursorDialog`): `permission` / `planApproval` | `afterAgentResponse` / `stop` / `sessionEnd`; `postToolUseFailure` with `is_interrupt` | — |
+| **Pi** | `agent_start`; `tool_start`; `tool_end`; `compact_start`; `ready` / `ui_prompt_end` / `compact_end` while a run is active | `ui_prompt_start` → `question`; `agent_settled` with `error` (no reason); the trust question from the screen → `permission` | `agent_settled` with `completed`; `aborted` and an idle `ready` / `ui_prompt_end` / `compact_end` without a "finished" notice | — |
 | **Terminal-screen fallback** (every provider) | an interrupt/cancel hint — `esc to interrupt`, `esc to cancel`, `ctrl+c to stop`, and close variants — in the inspected tail | the inspected tail matches a plan-approval, permission, or question marker; shows a numbered choice list with a selection caret; matches Antigravity's extended permission-picker signature; or the prompt heuristic reads the prompt as waiting | a composer prompt with transcript above it, or a dead-pane marker (`agent exited`, `pane is dead`, `process finished`). Unremarkable screens yield no observation | — |
 | **Process exit** | — | — | exit status code 0 (also fires `onSessionFinished`) | any non-zero exit code, or a launch/relaunch failure |
 | **Dead tmux pane** | — | — | a dead-pane screen observation that `tmux display-message` confirms with `pane_dead_status` 0 (also fires `onSessionFinished`) | the same, confirmed with a non-zero status or a signal |
@@ -212,6 +216,7 @@ Generated files are:
 <support>/hooks/flotilla-antigravity.sh
 <support>/hooks/flotilla-codex.sh
 <support>/hooks/flotilla-cursor.sh
+<support>/hooks/flotilla-pi.ts
 <support>/hooks/shared-config.lock
 ~/.gemini/config/hooks.json   (Antigravity, user-level, env-gated)
 ~/.cursor/hooks.json          (Cursor Agent, user-level, env-gated)

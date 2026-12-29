@@ -45,6 +45,7 @@ snapshot_provider() {
       snapshot_opencode_doc "$destination"
       ;;
     cursor-agent) printf '%s\n' beforeSubmitPrompt preToolUse beforeShellExecution beforeMCPExecution postToolUse postToolUseFailure afterShellExecution afterFileEdit afterAgentThought afterAgentResponse subagentStart preCompact sessionEnd stop > "$destination/hook-events.txt" ;;
+    pi) printf '%s\n' session_start resources_discover agent_start message_end tool_execution_start tool_execution_end agent_settled ui_prompt_start ui_prompt_end session_before_compact session_compact session_compact_failed model_select thinking_level_select session_tree session_shutdown > "$destination/hook-events.txt" ;;
   esac
   printf 'Captured %s %s\n' "$key" "$version"
 }
@@ -83,6 +84,9 @@ case "$requested" in
   all|opencode) snapshot_provider opencode opencode '--version' '--help' ;;
 esac
 case "$requested" in
+  all|pi) snapshot_provider pi pi '--version' '--help' ;;
+esac
+case "$requested" in
   all|cursor-agent)
     if command -v agent >/dev/null 2>&1; then
       snapshot_provider cursor-agent agent '--version' '--help'
@@ -91,6 +95,6 @@ case "$requested" in
     fi
     ;;
   *)
-    case "$requested" in claude-code|codex-cli|antigravity|opencode) ;; *) printf 'Unknown provider: %s\n' "$requested" >&2; exit 2 ;; esac
+    case "$requested" in claude-code|codex-cli|antigravity|opencode|pi) ;; *) printf 'Unknown provider: %s\n' "$requested" >&2; exit 2 ;; esac
     ;;
 esac

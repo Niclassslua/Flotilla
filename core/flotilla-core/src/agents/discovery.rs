@@ -101,7 +101,7 @@ fn discover_id_via_transcript(
 ) -> Option<String> {
     let format = agent_descriptor(agent).session_discovery_format;
     match format {
-        SessionDiscoveryFormat::ClaudeJsonl => None,
+        SessionDiscoveryFormat::ClaudeJsonl | SessionDiscoveryFormat::PiExtension => None,
         SessionDiscoveryFormat::CodexSqliteAndIndex => {
             let codec = CodexCodec::new(
                 home.to_string(),
@@ -190,6 +190,7 @@ fn title_for_id(
         SessionDiscoveryFormat::CursorMetaJson => {
             cursor_title_for_id(session_id, working_directory, home)
         }
+        SessionDiscoveryFormat::PiExtension => None,
     }
 }
 

@@ -81,6 +81,9 @@ struct AgentModelEffortControls: View {
                                     .font(.subheadline.weight(.medium))
                                     .foregroundStyle(currentEffort.tint)
                             }
+                        } else {
+                            Text("Default")
+                                .foregroundStyle(FlotillaColors.textSecondary)
                         }
                         Image(systemName: "chevron.right")
                             .font(.caption2.weight(.semibold))

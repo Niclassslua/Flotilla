@@ -6,6 +6,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case openCode
     case antigravity
     case cursorAgent
+    case pi
 
     public var id: String { rawValue }
 
@@ -16,6 +17,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .openCode: return "OpenCode"
         case .antigravity: return "Antigravity"
         case .cursorAgent: return "Cursor Agent"
+        case .pi: return "Pi"
         }
     }
 
@@ -25,7 +27,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
     /// which of those a given model accepts) is `AgentEffortCatalog`'s job.
     public var supportsEffortSelection: Bool {
         switch self {
-        case .claudeCode, .codexCLI, .antigravity, .cursorAgent: true
+        case .claudeCode, .codexCLI, .antigravity, .cursorAgent, .pi: true
         case .openCode: false
         }
     }
@@ -35,9 +37,16 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
     public var bakesEffortIntoModelSlug: Bool {
         switch self {
         case .antigravity, .cursorAgent: true
-        case .claudeCode, .codexCLI, .openCode: false
+        case .claudeCode, .codexCLI, .openCode, .pi: false
         }
     }
+
+    /// Pi leaves planning to its extensions, so there is no mode to start in.
+    public var supportsPlanMode: Bool { self != .pi }
+
+    /// Whether "no effort chosen" is a choice of its own. Pi then uses the
+    /// level from its own settings, which no explicit level stands for.
+    public var offersDefaultEffort: Bool { self == .pi }
 }
 
 /// The union of reasoning-effort levels across the supported CLIs, ordered
@@ -51,6 +60,7 @@ public enum AgentKind: String, Codable, CaseIterable, Sendable, Identifiable {
 /// agent-specific (`CoreEffortCatalog.label(for:agent:)`); `displayName` is
 /// the neutral fallback used for persisted values and accessibility.
 public enum AgentEffort: String, Codable, CaseIterable, Sendable, Identifiable {
+    case off
     case minimal
     case low
     case medium
@@ -69,6 +79,7 @@ public enum AgentEffort: String, Codable, CaseIterable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
+        case .off: "Off"
         case .minimal: "Minimal"
         case .low: "Low"
         case .medium: "Medium"
@@ -241,6 +252,7 @@ public struct KanbanColumn: Codable, Hashable, Sendable, Identifiable {
             KanbanColumn(id: builtInID(kind: 2, index: 2), title: "OpenCode", order: 2, agentFilter: .openCode),
             KanbanColumn(id: builtInID(kind: 2, index: 3), title: "Antigravity", order: 3, agentFilter: .antigravity),
             KanbanColumn(id: builtInID(kind: 2, index: 4), title: "Cursor Agent", order: 4, agentFilter: .cursorAgent),
+            KanbanColumn(id: builtInID(kind: 2, index: 5), title: "Pi", order: 5, agentFilter: .pi),
         ]
     }
 

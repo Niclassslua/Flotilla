@@ -369,6 +369,7 @@ fn trailer_agent(raw: &str) -> Option<AgentKind> {
         "opencode" | "open-code" => AgentKind::OpenCode,
         "antigravity" => AgentKind::Antigravity,
         "cursor" | "cursor-agent" | "cursoragent" => AgentKind::CursorAgent,
+        "pi" => AgentKind::Pi,
         _ => return None,
     })
 }

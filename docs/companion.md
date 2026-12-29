@@ -117,7 +117,13 @@ Remove a row here once its feature ships (drops the flag) or is dropped
    phone can be removed from the list in Settings at any time. Removing a Mac
    on the phone sends `ClientMessage.revoke` so the Mac drops trust too.
 
-### Handshake (protocol version 5)
+### Handshake (protocol version 6)
+
+Protocol 6 adds the `pi` agent and the `off` effort level. An older phone can't
+decode a fleet that names either, so the exact version match asks for an app
+update instead of failing on every snapshot
+(`testAnUnknownAgentInTheCatalogDoesNotDecode`). Update the phone and the Mac
+together.
 
 Protocol 5 binds `deviceName` and `mode` into the signed client transcript and
 adds phone-initiated revoke. An exact version match is required, so older peers
@@ -251,6 +257,12 @@ Decisions made without asking, recorded so they can be revisited.
      allowlist. Prompts go through tmux `send-keys`
      (`AppStore.deliverMessage`). See
      [Cursor companion notes](probe-cursor-companion.md).
+   - **Pi**: no adapter yet, so this item doesn't hold for it. A waiting
+     session shows the "Needs the terminal" card, the transcript stays empty,
+     and there are no approval buttons, no handoff and no Plan mode. Prompts
+     use `AppStore.deliverMessage`, which refuses while Pi shows a dialog. A
+     failed run counts as waiting, so its next prompt has to be typed on the
+     Mac.
    - **Codex**: a wrapper starts `codex app-server --listen unix://…` beside
      the TUI, which attaches with `--remote`; Flotilla is a second JSON-RPC
      client (experimental API) and answers `requestApproval` and

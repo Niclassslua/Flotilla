@@ -15,6 +15,7 @@ pub(crate) fn parse_agent(s: &str) -> Option<AgentKind> {
         "openCode" => Some(AgentKind::OpenCode),
         "antigravity" => Some(AgentKind::Antigravity),
         "cursorAgent" => Some(AgentKind::CursorAgent),
+        "pi" => Some(AgentKind::Pi),
         _ => None,
     }
 }
@@ -61,6 +62,7 @@ fn waiting_reason_str(r: SessionWaitingReason) -> &'static str {
 
 fn parse_effort(s: &str) -> Option<AgentEffort> {
     match s {
+        "off" => Some(AgentEffort::Off),
         "minimal" => Some(AgentEffort::Minimal),
         "low" => Some(AgentEffort::Low),
         "medium" => Some(AgentEffort::Medium),
@@ -74,6 +76,7 @@ fn parse_effort(s: &str) -> Option<AgentEffort> {
 
 fn effort_str(e: AgentEffort) -> &'static str {
     match e {
+        AgentEffort::Off => "off",
         AgentEffort::Minimal => "minimal",
         AgentEffort::Low => "low",
         AgentEffort::Medium => "medium",

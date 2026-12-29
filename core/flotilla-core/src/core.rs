@@ -12,6 +12,7 @@ use std::time::{Duration, Instant};
 
 use crate::domain::{AgentEffort, AgentKind, SessionMode, SessionStatus, SessionWaitingReason};
 use crate::hooks::config::HookGlobalConfigPaths;
+use crate::hooks::pi::PI_IDLE_CAUSE;
 use crate::runtime::tmux::{TmuxConfig, TmuxPaneExit};
 use crate::session::lifecycle::{
     CreateSessionInput, LifecycleEvent, SessionEngine, SessionRuntimeConfig,
@@ -182,6 +183,9 @@ pub enum Event {
         from: Option<SessionStatus>,
         to: SessionStatus,
         waiting_reason: Option<SessionWaitingReason>,
+        /// The agent finished a turn, which is worth announcing; a session can also
+        /// become ready because its agent only started or was cancelled.
+        finished: bool,
     },
     TransitionRefused {
         session_id: String,
@@ -634,6 +638,8 @@ fn translate_events(events: Vec<LifecycleEvent>) -> Vec<Event> {
                     from,
                     to,
                     waiting_reason,
+                    finished: to == SessionStatus::ReadyForReview
+                        && !cause.as_ref().is_some_and(|c| c.starts_with(PI_IDLE_CAUSE)),
                 });
                 if notify_waiting {
                     out.push(Event::WaitingNotificationRequested {
@@ -820,7 +826,8 @@ mod tests {
                         session_id: "s1".into(),
                         from: None,
                         to: Working,
-                        waiting_reason: None
+                        waiting_reason: None,
+                        finished: false
                     }
                 ),
                 (
@@ -829,7 +836,8 @@ mod tests {
                         session_id: "s1".into(),
                         from: Some(Working),
                         to: WaitingForInput,
-                        waiting_reason: None
+                        waiting_reason: None,
+                        finished: false
                     }
                 ),
                 (
@@ -846,7 +854,8 @@ mod tests {
                         session_id: "s1".into(),
                         from: Some(WaitingForInput),
                         to: Crashed,
-                        waiting_reason: None
+                        waiting_reason: None,
+                        finished: false
                     }
                 ),
                 (
@@ -870,7 +879,8 @@ mod tests {
                         session_id: "s1".into(),
                         from: Some(Crashed),
                         to: Working,
-                        waiting_reason: None
+                        waiting_reason: None,
+                        finished: false
                     }
                 ),
                 (

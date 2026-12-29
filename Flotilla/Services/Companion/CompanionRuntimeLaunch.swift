@@ -97,7 +97,7 @@ enum CompanionRuntimeLaunch {
         case .antigravity:
             descriptor = descriptor ?? .init(agent: .antigravity, endpoint: directory.appendingPathComponent(session.id.uuidString + ".agy.log").path, createdAt: .now)
             plan.arguments += ["--log-file", descriptor!.endpoint]
-        case .claudeCode, .cursorAgent:
+        case .claudeCode, .cursorAgent, .pi:
             // No companion control-endpoint rewrite — launch the binary as-is.
             return executable
         }

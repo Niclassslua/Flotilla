@@ -68,6 +68,10 @@ impl Assets {
                 AgentKind::CursorAgent,
                 include_bytes!("../../assets/Cursor.png").as_slice(),
             ),
+            (
+                AgentKind::Pi,
+                include_bytes!("../../assets/Pi.png").as_slice(),
+            ),
         ]
         .into_iter()
         .map(|(agent, bytes)| (agent, cache.load(bytes)))

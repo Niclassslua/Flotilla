@@ -31,18 +31,22 @@ struct CreateSessionSheet: View {
                         .lineLimit(3...8)
                         .focused($isGoalFocused)
                         .accessibilityIdentifier("CreateSession.GoalField")
-                    HStack {
-                        SessionModeToggle(mode: $mode, accessibilityIdentifier: "CreateSession.ModePicker")
-                        Spacer()
-                        if SessionMode.suggestsPlanCommand(in: goal) {
-                            Button("/plan") { mode = .plan; goal = "" }
-                                .font(.subheadline)
-                                .foregroundStyle(FlotillaColors.accent)
-                                .accessibilityIdentifier("CreateSession.Command.Plan")
+                    if agent.supportsPlanMode {
+                        HStack {
+                            SessionModeToggle(mode: $mode, accessibilityIdentifier: "CreateSession.ModePicker")
+                            Spacer()
+                            if SessionMode.suggestsPlanCommand(in: goal) {
+                                Button("/plan") { mode = .plan; goal = "" }
+                                    .font(.subheadline)
+                                    .foregroundStyle(FlotillaColors.accent)
+                                    .accessibilityIdentifier("CreateSession.Command.Plan")
+                            }
                         }
                     }
                 } footer: {
-                    Text(mode == .plan ? mode.explanation : "Type /plan to plan before making changes.")
+                    if agent.supportsPlanMode {
+                        Text(mode == .plan ? mode.explanation : "Type /plan to plan before making changes.")
+                    }
                 }
 
                 Section("Workspace") {
@@ -110,8 +114,11 @@ struct CreateSessionSheet: View {
             }
             .onChange(of: projectID) { _, newValue in applyRememberedChoice(for: newValue) }
             .onChange(of: catalog) { applyRememberedChoice(for: projectID) }
+            .onChange(of: agent) { _, newValue in
+                if !newValue.supportsPlanMode { mode = .act }
+            }
             .onChange(of: goal) { _, newValue in
-                if SessionMode.planCommandGoal(in: newValue) != nil,
+                if agent.supportsPlanMode, SessionMode.planCommandGoal(in: newValue) != nil,
                    newValue.trimmingCharacters(in: .whitespacesAndNewlines) != "/plan" {
                     mode = .plan
                 }
@@ -138,13 +145,16 @@ struct CreateSessionSheet: View {
 
     private func create() {
         isCreating = true
+        // The Mac refuses Plan mode for an agent without one; better than
+        // starting a session that may edit files after a typed /plan.
+        let asksForPlan = SessionMode.suggestsPlanCommand(in: goal) || SessionMode.planCommandGoal(in: goal) != nil
         let request = NewSessionRequest(
             goal: goal.trimmingCharacters(in: .whitespacesAndNewlines),
             projectID: projectID,
             agent: agent,
             model: model,
             effort: agent.supportsEffortSelection ? effort : nil,
-            initialMode: mode,
+            initialMode: !agent.supportsPlanMode && asksForPlan ? .plan : mode,
             createWorktree: projectID != nil && createWorktree,
             fetchFirst: fetchFirst
         )

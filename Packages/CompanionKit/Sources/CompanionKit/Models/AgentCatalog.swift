@@ -286,6 +286,12 @@ public struct AgentCatalog: Hashable, Codable, Sendable {
                 ),
             ]
         ),
+        .pi: Entry(
+            models: [],
+            defaultModel: "",
+            effortLevels: [.off, .minimal, .low, .medium, .high],
+            defaultEffort: nil
+        ),
     ])
 }
 

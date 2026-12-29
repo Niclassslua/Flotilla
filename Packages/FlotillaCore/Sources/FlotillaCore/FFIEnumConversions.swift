@@ -10,6 +10,7 @@ extension FlotillaCore.AgentKind {
         case .openCode: return .openCode
         case .antigravity: return .antigravity
         case .cursorAgent: return .cursorAgent
+        case .pi: return .pi
         }
     }
 }
@@ -22,6 +23,7 @@ extension SessionKit.AgentKind {
         case .openCode: return .openCode
         case .antigravity: return .antigravity
         case .cursorAgent: return .cursorAgent
+        case .pi: return .pi
         }
     }
 }

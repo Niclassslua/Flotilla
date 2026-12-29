@@ -3,7 +3,7 @@
 <h3 align="center">A native macOS command center for your fleet of coding agents.</h3>
 
 <p align="center">
-Run Claude Code, Codex, Cursor Agent, OpenCode, and Antigravity side by side, each in its own worktree.<br/>
+Run Claude Code, Codex, Cursor Agent, OpenCode, Antigravity, and Pi side by side, each in its own worktree.<br/>
 Hand a live conversation from one agent to another, review their diffs, and approve their requests from your iPhone.
 </p>
 
@@ -34,7 +34,7 @@ To pair, open **Settings → iPhone Companion → Pair iPhone** in Flotilla on y
 
 ### 🛰️ Run a fleet, not a terminal
 
-- **Five agents, one launcher.** Start Claude Code, Codex CLI, Cursor Agent, OpenCode, or Antigravity from one New Session window, with a model and reasoning effort picker for each and an Act/Plan mode toggle.
+- **Six agents, one launcher.** Start Claude Code, Codex CLI, Cursor Agent, OpenCode, Antigravity, or Pi from one New Session window, with a model and reasoning effort picker for each and an Act/Plan mode toggle where the agent has a Plan mode.
 - **Every session in its own worktree.** Sessions can get an isolated git worktree automatically, so parallel agents never step on the same checkout. Worktrees and branches get names that match the task.
 - **Sessions that outlive the app.** Agents run inside tmux, so quitting or updating Flotilla doesn't kill them. Relaunch it and every terminal reattaches right where it was.
 - **Watch the whole fleet or one agent.** Switch between a Mission Control grid (pick its columns × rows), a Kanban board, and a focused single-session view.
@@ -110,6 +110,7 @@ The **Flotilla Companion** for iPhone is a remote control for the Flotilla runni
 | Cursor Agent | ✓ | ✓ | ✓ | ✓ |
 | Antigravity | ✓ | ✓ | ✓ | ✓ |
 | OpenCode | ✓ | — | ✓ | ✓ |
+| Pi | ✓ | — | — | — |
 
 Flotilla launches each CLI you already have installed and signed in, so it never needs your API keys.
 
@@ -162,4 +163,4 @@ Flotilla is early (v0.1.0, beta) and built primarily for its own author's workfl
 
 [MIT](LICENSE)
 
-The Claude, Codex, Cursor, OpenCode, and Antigravity logos are trademarks of their respective owners. They are included only to identify each provider and are not covered by the MIT license.
+The Claude, Codex, Cursor, OpenCode, Antigravity, and Pi logos are trademarks of their respective owners. They are included only to identify each provider and are not covered by the MIT license.

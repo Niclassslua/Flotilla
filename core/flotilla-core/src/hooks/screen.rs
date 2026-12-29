@@ -17,7 +17,7 @@ pub struct ScreenObservation {
 }
 
 impl ScreenObservation {
-    fn new(status: SessionStatus, reason: Option<SessionWaitingReason>, cause: String) -> Self {
+    pub(super) fn new(status: SessionStatus, reason: Option<SessionWaitingReason>, cause: String) -> Self {
         let waiting_reason = if status == SessionStatus::WaitingForInput { reason } else { None };
         Self { status, waiting_reason, cause, suggests_agent_exit: false, ends_turn: false }
     }
@@ -88,6 +88,10 @@ pub fn observe_screen(screen: String, agent: Option<AgentKind>) -> Option<Screen
         }
     }
 
+    if agent == Some(AgentKind::Pi) {
+        return super::pi::observe_pi_screen(&screen);
+    }
+
     let interactive_tail = tail_of(&screen, INSPECTED_INTERACTIVE_TAIL_LINES);
     if interactive_tail.to_lowercase().contains("requesting permission for:") && shows_choice_list(&interactive_tail) {
         return Some(ScreenObservation::new(
@@ -146,7 +150,7 @@ fn quoted(marker: &str) -> String {
 }
 
 /// The bottom `max` non-empty (trimmed) lines.
-fn tail_of(screen: &str, max: usize) -> String {
+pub(super) fn tail_of(screen: &str, max: usize) -> String {
     let lines: Vec<&str> = lines(screen).into_iter().map(trim_ws).filter(|l| !l.is_empty()).collect();
     lines[lines.len().saturating_sub(max)..].join("\n")
 }
@@ -288,6 +292,7 @@ mod tests {
             "openCode" => AgentKind::OpenCode,
             "antigravity" => AgentKind::Antigravity,
             "cursorAgent" => AgentKind::CursorAgent,
+            "pi" => AgentKind::Pi,
             other => panic!("unknown agent {other}"),
         }
     }
@@ -328,7 +333,7 @@ mod tests {
                 checked += 1;
             }
         }
-        assert_eq!(checked, 10, "screen fixture count changed — update this test deliberately");
+        assert_eq!(checked, 16, "screen fixture count changed — update this test deliberately");
     }
 
     #[test]

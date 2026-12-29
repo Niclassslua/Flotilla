@@ -46,6 +46,15 @@
       "exitsImmediately": false,
       "output": null,
       "notes": "Treats an unknown UUID as a new chat (docs/providers/cursor-agent.md); does not exit with a missing-session error."
+    },
+    {
+      "agent": "pi",
+      "invocation": ["pi", "--session", "00000000-0000-4000-8000-000000000001"],
+      "cliVersion": "1.12.0",
+      "exitCode": 1,
+      "exitsImmediately": true,
+      "output": "No session found matching '00000000-0000-4000-8000-000000000001'",
+      "notes": "Flotilla resumes by file path instead. Pi silently starts an empty conversation when the path is missing, so Flotilla checks the file before launching."
     }
   ]
 }

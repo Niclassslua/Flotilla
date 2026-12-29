@@ -47,7 +47,7 @@ final class AntigravityModelEffortCoordinator {
         group(for: slug, agent: loadedAgent ?? .antigravity)
     }
 
-    func currentEffort(for draft: SessionDraft) -> AgentEffort {
+    func currentEffort(for draft: SessionDraft) -> AgentEffort? {
         if draft.agent.bakesEffortIntoModelSlug, let group = group(for: draft.model, agent: draft.agent) {
             for (lvl, s) in group.variants where s == draft.model {
                 return lvl
@@ -56,7 +56,7 @@ final class AntigravityModelEffortCoordinator {
         return draft.effort
     }
 
-    func effortBinding(for draft: SessionDraft) -> Binding<AgentEffort> {
+    func effortBinding(for draft: SessionDraft) -> Binding<AgentEffort?> {
         Binding(
             get: { [weak self] in
                 self?.currentEffort(for: draft) ?? draft.effort

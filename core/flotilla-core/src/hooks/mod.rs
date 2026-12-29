@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod events;
+pub mod pi;
 pub mod screen;
 #[cfg(test)]
 mod tests;

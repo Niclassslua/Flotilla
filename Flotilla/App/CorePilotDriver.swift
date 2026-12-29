@@ -283,8 +283,9 @@ final class CorePilotDriver: CorePilotDriving {
                 attachTerminal(for: uuid, tmuxSession: "flotilla-\(sessionId)")
             }
 
-        case .statusChanged(let sessionId, let from, let to, _):
-            if to == .readyForReview,
+        case .statusChanged(let sessionId, let from, let to, _, let finished):
+            if finished,
+               to == .readyForReview,
                from != .readyForReview,
                let uuid = UUID(uuidString: sessionId),
                let session = store.sessions.first(where: { $0.id == uuid }) {
@@ -317,6 +318,11 @@ final class CorePilotDriver: CorePilotDriving {
                 store.lastOperationError = message
             }
 
+        case .restoreRetryFreshRecommended(let sessionId):
+            if let uuid = UUID(uuidString: sessionId) {
+                store.unrestorableSessions.insert(uuid)
+            }
+
         case .waitingNotificationRequested(let sessionId, _, _):
             if let uuid = UUID(uuidString: sessionId),
                let session = store.sessions.first(where: { $0.id == uuid }) {
@@ -330,7 +336,6 @@ final class CorePilotDriver: CorePilotDriving {
              .metadataUpdated,
              .scrollbackCaptured,
              .transitionRefused,
-             .restoreRetryFreshRecommended,
              .commandCompleted:
             break
         }
@@ -374,6 +379,7 @@ final class CorePilotDriver: CorePilotDriving {
 
     private static func ffiEffort(_ effort: SessionKit.AgentEffort) -> FlotillaCore.AgentEffort {
         switch effort {
+        case .off: .off
         case .minimal: .minimal
         case .low: .low
         case .medium: .medium

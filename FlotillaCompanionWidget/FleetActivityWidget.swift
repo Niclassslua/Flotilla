@@ -313,7 +313,7 @@ private struct FleetProviderLogo: View {
                 .accessibilityHidden(true)
         case .openCode:
             ProviderLogo(agent: agent).colorInvert()
-        case .claudeCode, .antigravity, .cursorAgent:
+        case .claudeCode, .antigravity, .cursorAgent, .pi:
             ProviderLogo(agent: agent)
         }
     }

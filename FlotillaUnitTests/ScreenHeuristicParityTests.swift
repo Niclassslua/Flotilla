@@ -2,7 +2,7 @@ import FlotillaCore
 import SessionKit
 import XCTest
 
-/// Exercises the Rust screen classifier and Cursor dialog parser across all 10
+/// Exercises the Rust screen classifier and Cursor dialog parser across all 16
 /// provider screen fixtures and 5,000 seeded screens.
 final class ScreenHeuristicParityTests: XCTestCase {
     private static let vocabulary = [
@@ -27,7 +27,7 @@ final class ScreenHeuristicParityTests: XCTestCase {
             .appendingPathComponent("ProviderFixtures", isDirectory: true)
         let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: nil)!
             .compactMap { $0 as? URL }.filter { $0.path.contains("/screens/") && $0.pathExtension == "txt" }
-        XCTAssertEqual(files.count, 10, "screen fixtures not found at \(root.path)")
+        XCTAssertEqual(files.count, 16, "screen fixtures not found at \(root.path)")
         return try files.map { try String(contentsOf: $0, encoding: .utf8) }
     }
 

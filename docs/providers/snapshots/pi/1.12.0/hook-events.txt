@@ -1,0 +1,16 @@
+session_start
+resources_discover
+agent_start
+message_end
+tool_execution_start
+tool_execution_end
+agent_settled
+ui_prompt_start
+ui_prompt_end
+session_before_compact
+session_compact
+session_compact_failed
+model_select
+thinking_level_select
+session_tree
+session_shutdown

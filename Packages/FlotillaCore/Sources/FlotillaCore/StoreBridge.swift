@@ -77,10 +77,11 @@ public enum CoreStoreBridge {
             id: session.id.uuidString,
             title: session.title,
             goal: session.goal,
-            agent: session.agent == .claudeCode ? .claudeCode : session.agent == .codexCLI ? .codexCli : session.agent == .openCode ? .openCode : session.agent == .antigravity ? .antigravity : .cursorAgent,
+            agent: session.agent.ffi,
             model: session.model,
             effort: session.effort.map { e in
                 switch e {
+                case .off: return .off
                 case .minimal: return .minimal
                 case .low: return .low
                 case .medium: return .medium
@@ -123,12 +124,13 @@ public enum CoreStoreBridge {
             nativeTranscriptPath: session.nativeTranscriptPath?.path,
             pendingHandoff: session.pendingHandoff.map {
                 CorePendingHandoffRecord(
-                    sourceAgent: $0.sourceAgent == .claudeCode ? .claudeCode : $0.sourceAgent == .codexCLI ? .codexCli : $0.sourceAgent == .openCode ? .openCode : $0.sourceAgent == .antigravity ? .antigravity : .cursorAgent,
+                    sourceAgent: $0.sourceAgent.ffi,
                     sourceSessionId: $0.sourceSessionID,
                     sourceTranscriptPath: $0.sourceTranscriptPath.path,
                     sourceModel: $0.sourceModel,
                     sourceEffort: $0.sourceEffort.map { e in
                         switch e {
+                        case .off: return .off
                         case .minimal: return .minimal
                         case .low: return .low
                         case .medium: return .medium
@@ -164,9 +166,11 @@ public enum CoreStoreBridge {
         case .openCode: .openCode
         case .antigravity: .antigravity
         case .cursorAgent: .cursorAgent
+        case .pi: .pi
         }
         let effort: SessionKit.AgentEffort? = record.effort.map { e in
             switch e {
+            case .off: return .off
             case .minimal: return .minimal
             case .low: return .low
             case .medium: return .medium
@@ -221,9 +225,11 @@ public enum CoreStoreBridge {
                 case .openCode: .openCode
                 case .antigravity: .antigravity
                 case .cursorAgent: .cursorAgent
+                case .pi: .pi
                 }
                 let sourceEffort: SessionKit.AgentEffort? = $0.sourceEffort.map { e in
                     switch e {
+                    case .off: return .off
                     case .minimal: return .minimal
                     case .low: return .low
                     case .medium: return .medium

@@ -1,6 +1,6 @@
 use super::*;
 use flotilla_core::{
-    agents::agent_descriptor,
+    agents::{agent_descriptor, EffortFlagStyle},
     domain::SessionMode,
     project::issues::{self, IssueSummary},
     store::CoreIssueLinkRecord,
@@ -426,6 +426,7 @@ pub(super) fn view(s: &AppState) -> El {
         AgentKind::CodexCli,
         AgentKind::OpenCode,
         AgentKind::Antigravity,
+        AgentKind::Pi,
     ]
     .into_iter()
     .filter(|agent| flotilla_core::onboarding::enabled_agents(&s.settings.values.session_defaults).contains(agent))
@@ -557,7 +558,7 @@ pub(super) fn view(s: &AppState) -> El {
                     ),
             )
             .child(el().grow(1.0))
-            .child(row().child(mode)),
+            .children(descriptor.supports_plan_mode().then(|| row().child(mode))),
     );
 
     let tiles = row()
@@ -719,10 +720,11 @@ fn command_preview(s: &AppState) -> String {
     }
     if descriptor.supports_effort() && !s.draft.agent.bakes_effort_into_model_slug() {
         if let Some(effort) = s.draft.effort {
-            parts.push(format!(
-                "--effort {}",
-                descriptor.effort_label(effort).to_lowercase()
-            ));
+            let flag = match descriptor.effort_flag.as_ref().map(|flag| &flag.style) {
+                Some(EffortFlagStyle::Flag { spec }) => spec.token.as_str(),
+                _ => "--effort",
+            };
+            parts.push(format!("{flag} {}", descriptor.effort_label(effort).to_lowercase()));
         }
     }
     if s.draft.mode == SessionMode::Plan {

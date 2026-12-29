@@ -41,6 +41,7 @@ pub fn search_directories(
         conventional.push(format!("{base}/bin"));
         #[cfg(target_os = "linux")]
         conventional.push(format!("{base}/.npm-global/bin"));
+        conventional.push(format!("{base}/.volta/bin"));
         conventional.extend(nvm_node_bins(base));
     }
     #[cfg(target_os = "macos")]

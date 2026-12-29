@@ -152,3 +152,18 @@ Built `build/linux/flotilla-rune_0.1.0_amd64.deb` inside an Ubuntu 24.04 `linux/
 - **Real provider:** Claude Code 2.1.335 showed its initial welcome screen in isolated homes on X11 and Wayland. The same pane was available after reopening the app. No setup, folder trust, or permission prompt was accepted. Authenticated provider work and trust-prompt responses were outside this run.
 - **Visual review:** Compared five 1280 × 820 Dark and five 1280 × 820 Light fixture captures with the saved macOS references (`baseline` and `baseline-light` suites via `Scripts/rune-gallery.py --whole-window --compare`): empty, mixed statuses, crash scenario, long titles, and many projects all passed with zero missing anchors. The native Linux window chrome and opaque surfaces remain intentional.
 - **Harness status:** Updated `Scripts/test-rune-headless.py` for the `session-actions` menu, current Command Palette entries, and deterministic `missing-exe` override; the full headless suite passed on `flotilla-linux` (`Ubuntu 24.04 arm64`). Captures and run logs are in the local build output under `build/linux-parity-current/` and `build/desktop-parity/`.
+
+## Pi 1.12.0 (December 29, 2026)
+
+Environment: Ubuntu 24.04 `aarch64`, kernel `7.3.7-orbstack`, `tmux 3.4`, Node 22.24.0.
+
+- `flotilla-core` (including the scripted `pi_session` story) and `flotilla-rune-mvp` tests: passed.
+- Real Pi: `live_pi` in `core/flotilla-core/tests/pi_session.rs` passed with a stub model provider and a
+  temporary Pi profile, repository and tmux server. It covers launch, one-time goal delivery, reattach,
+  resume after the tmux server died, a missing conversation file and a fresh start. No real provider login was used.
+- `Scripts/test-rune-headless.py` needed two workarounds on this machine, both also needed by the commit
+  before Pi:
+  - Rune crashed (`SIGSEGV`) while Mesa probed the virtual GPU. A wrapper setting
+    `VK_DRIVER_FILES=/usr/share/vulkan/icd.d/lvp_icd.json` avoids it.
+  - The resize check expected more than 100 terminal columns at 1200x800; both builds gave 98. With that limit
+    lowered in a temporary copy, the whole suite passed. `6bb2e07a` has since replaced the check.

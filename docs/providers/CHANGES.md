@@ -11,9 +11,18 @@ Upstream release notes to check on each version bump:
 - OpenCode: [GitHub releases](https://github.com/anomalyco/opencode/releases)
 - Antigravity: [GitHub releases](https://github.com/google-antigravity/antigravity-cli/releases) (`agy changelog` locally)
 - Cursor Agent: [CLI changelog](https://cursor.com/docs/cli/changelog) (`agent about --format json` → `latestVersion`)
+- Pi: [GitHub releases](https://github.com/earendil-works/pi/releases)
 
 For every bump, capture the upstream notes and local snapshots, compare the
 provider page's verified rows and fixtures, then add one dated entry below.
+
+## Pi
+
+### 1.12.0 — 2026-12-29
+
+- First baseline. Launch, model list, session identity, resume, status events,
+  the trust question and goal delivery were probed on macOS against the real
+  CLI with a stub model provider in an isolated profile; see [pi.md](pi.md).
 
 ## Claude Code
 

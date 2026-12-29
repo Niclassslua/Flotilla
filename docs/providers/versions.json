@@ -55,6 +55,17 @@
       "notes": "https://cursor.com/docs/cli/changelog",
       "upstream": { "kind": "cursor-about" },
       "changelog": { "kind": "cursor-cli-docs" }
+    },
+    {
+      "key": "pi",
+      "name": "Pi",
+      "binary": "pi",
+      "validThrough": "1.12.0",
+      "checked": "2026-12-29",
+      "doc": "docs/providers/pi.md",
+      "notes": "https://github.com/earendil-works/pi/releases",
+      "upstream": { "kind": "github", "repo": "earendil-works/pi" },
+      "changelog": { "kind": "github-releases", "repo": "earendil-works/pi" }
     }
   ]
 }

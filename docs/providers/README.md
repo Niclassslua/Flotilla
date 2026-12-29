@@ -1,6 +1,6 @@
 # Provider integration reference
 
-Flotilla drives five third-party agent CLIs it does not control. Everything it
+Flotilla drives six third-party agent CLIs it does not control. Everything it
 knows about them — what state a session is in, which dialog is open, where the
 conversation lives on disk, which flags launch it — comes from one of a handful
 of techniques, each pinned to the behavior of a specific CLI release. This
@@ -15,6 +15,7 @@ diffing behavior against this baseline instead of rediscovering it.
 | OpenCode | `opencode` | [opencode.md](opencode.md) | valid through 1.18.34 · 2026-10-06 (live probe; snapshot captured 1.18.32) |
 | Antigravity | `agy` | [antigravity.md](antigravity.md) | valid through 1.3.0 · 2026-10-06 (full live probe) |
 | Cursor Agent | `agent` | [cursor-agent.md](cursor-agent.md) | valid through 2026.10.01-e373342 · 2026-10-06 (full live probe) |
+| Pi | `pi` | [pi.md](pi.md) | valid through 1.12.0 · 2026-12-29 (live probe with a stub model provider) |
 
 Machine-readable baselines live in [`versions.json`](versions.json). To see
 whether installed (or GitHub-published) CLIs have moved past those stamps:
@@ -49,17 +50,17 @@ Cross-cutting references:
 
 ## Techniques at a glance
 
-| Technique | Claude Code | Codex CLI | OpenCode | Antigravity | Cursor Agent |
-| --- | --- | --- | --- | --- | --- |
-| Hook install | `--settings <json>` per process | `--config hooks.*` per process | user-level `~/.config/opencode/plugins/flotilla-status.js` (env-gated) | user-level `~/.gemini/config/hooks.json` (env-gated) | user-level `~/.cursor/hooks.json` (env-gated) |
-| Hook transport | stdin JSON → event file | stdin JSON → event file | global plugin → event file | wrapper → `{"event","payload"}` | wrapper → `{"flotilla_provider","hook_event_name","payload"}` |
-| Hook decides anything? | Yes — `PermissionRequest` via companion socket | Yes — `PermissionRequest` via companion socket (local TUI only) | No | No (a hook can only deny in 1.3.0) | No; `stop` hands queued phone prompts over as `followup_message` |
-| Status from screen | trust dialog and interrupt only | fallback; app-server status primary | fallback | fallback; **only** source for approval dialogs | fallback |
-| Dialog source for the phone | hook (`PermissionRequest`) | app-server JSON-RPC | private HTTP API + SSE | hook payload + `--log-file` + screen | screen only (`CursorDialog`, also used for board status) |
-| Answering a dialog | hook stdout | JSON-RPC reply | private HTTP `POST …/reply` | keystrokes | keystrokes |
-| Session ID | assigned (`--session-id`) | app-server `thread/list` (SQLite + index fallback) | plugin identity; CLI list fallback | discovered (brain dir + SQLite) | assigned (`--resume <uuid>`) |
-| Transcript read | JSONL | rollout JSONL | CLI export (handoff) + private HTTP (companion) | SQLite + protobuf | JSONL |
-| Model list | `claude --print /model` | `codex debug models` | `opencode models <provider>` (with a subscription; else static) | `agy models`, `agy --help` | `agent --list-models` |
+| Technique | Claude Code | Codex CLI | OpenCode | Antigravity | Cursor Agent | Pi |
+| --- | --- | --- | --- | --- | --- | --- |
+| Hook install | `--settings <json>` per process | `--config hooks.*` per process | user-level `~/.config/opencode/plugins/flotilla-status.js` (env-gated) | user-level `~/.gemini/config/hooks.json` (env-gated) | user-level `~/.cursor/hooks.json` (env-gated) | `--extension <file>` per process |
+| Hook transport | stdin JSON → event file | stdin JSON → event file | global plugin → event file | wrapper → `{"event","payload"}` | wrapper → `{"flotilla_provider","hook_event_name","payload"}` | extension → versioned records in the event file |
+| Hook decides anything? | Yes — `PermissionRequest` via companion socket | Yes — `PermissionRequest` via companion socket (local TUI only) | No | No (a hook can only deny in 1.3.0) | No; `stop` hands queued phone prompts over as `followup_message` | No |
+| Status from screen | trust dialog and interrupt only | fallback; app-server status primary | fallback | fallback; **only** source for approval dialogs | fallback | trust question only; fallback while the extension is silent |
+| Dialog source for the phone | hook (`PermissionRequest`) | app-server JSON-RPC | private HTTP API + SSE | hook payload + `--log-file` + screen | screen only (`CursorDialog`, also used for board status) | none: the phone points to the terminal |
+| Answering a dialog | hook stdout | JSON-RPC reply | private HTTP `POST …/reply` | keystrokes | keystrokes | terminal only |
+| Session ID | assigned (`--session-id`) | app-server `thread/list` (SQLite + index fallback) | plugin identity; CLI list fallback | discovered (brain dir + SQLite) | assigned (`--resume <uuid>`) | assigned (`--session-id`); resumed by file (`--session <path>`) |
+| Transcript read | JSONL | rollout JSONL | CLI export (handoff) + private HTTP (companion) | SQLite + protobuf | JSONL | none yet |
+| Model list | `claude --print /model` | `codex debug models` | `opencode models <provider>` (with a subscription; else static) | `agy models`, `agy --help` | `agent --list-models` | `pi --list-models` |
 
 ## Evidence levels
 
@@ -124,8 +125,8 @@ object per line, exactly as the provider (or Flotilla's wrapper) wrote it.
 ### Capturing a provider release snapshot
 
 Run `Scripts/provider-snapshot.sh` after installing provider updates, or pass
-one provider key (`claude-code`, `codex-cli`, `antigravity`, `opencode`, or
-`cursor-agent`). It stores the CLI version, help output, and Flotilla's
+one provider key (`claude-code`, `codex-cli`, `antigravity`, `opencode`,
+`cursor-agent`, or `pi`). It stores the CLI version, help output, and Flotilla's
 configured hook event names under `docs/providers/snapshots/<provider>/<version>/`.
 Codex also gets the generated app-server JSON schema. OpenCode starts a local
 `opencode serve` process briefly and saves its `/doc` OpenAPI response. Review

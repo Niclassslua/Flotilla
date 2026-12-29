@@ -19,7 +19,8 @@ struct EffortLevelPicker: View {
     /// The resolved model slug; empty means "the agent's own default model",
     /// for which the agent-wide level set is offered.
     var model: String = ""
-    @Binding var effort: AgentEffort
+    /// `nil` is the agent's own default (`AgentKind.offersDefaultEffort`).
+    @Binding var effort: AgentEffort?
     var accessibilityIdentifier: String? = nil
     /// Additional caller-side condition (e.g. "does this model have more
     /// than one effort variant") layered on top of `agent.supportsEffortSelection`.
@@ -36,12 +37,12 @@ struct EffortLevelPicker: View {
     @State private var options: [RustAgentEffortOption]
     @State private var isPresented = false
     @State private var isHovering = false
-    @State private var hovered: AgentEffort?
+    @State private var hovered: String?
 
     init(
         agent: AgentKind,
         model: String = "",
-        effort: Binding<AgentEffort>,
+        effort: Binding<AgentEffort?>,
         accessibilityIdentifier: String? = nil,
         isVisible: Bool = true
     ) {
@@ -64,7 +65,7 @@ struct EffortLevelPicker: View {
     }
 
     private var selectedLabel: String {
-        selected?.label ?? RustCoreEffortCatalog.label(for: effort, agent: agent)
+        selected?.label ?? effort.map { RustCoreEffortCatalog.label(for: $0, agent: agent) } ?? "Default"
     }
 
     /// Gated on the agent's descriptor (not on `options`) so the control's
@@ -118,16 +119,25 @@ struct EffortLevelPicker: View {
 
     private func apply(_ newOptions: [RustAgentEffortOption]) {
         options = newOptions
-        if let clamped = RustCoreEffortCatalog.clamp(effort, to: newOptions), clamped != effort {
-            effort = clamped
+        guard let effort else { return }
+        let clamped = RustCoreEffortCatalog.clamp(effort, to: newOptions)
+        if clamped != effort, clamped != nil || agent.offersDefaultEffort {
+            self.effort = clamped
         }
     }
 
+    /// Every choice in menu order, with the agent's own default first.
+    private var choices: [AgentEffort?] {
+        (agent.offersDefaultEffort ? [nil] : []) + options.map(\.level)
+    }
+
+    private var tint: Color { effort?.tint ?? FlotillaColors.textSecondary }
+
     private func adjust(_ direction: AccessibilityAdjustmentDirection) {
-        guard let index = options.firstIndex(where: { $0.level == effort }) else { return }
+        guard let index = choices.firstIndex(of: effort) else { return }
         let next = direction == .increment ? index + 1 : index - 1
-        guard options.indices.contains(next) else { return }
-        effort = options[next].level
+        guard choices.indices.contains(next) else { return }
+        effort = choices[next]
     }
 
     private var chip: some View {
@@ -139,7 +149,7 @@ struct EffortLevelPicker: View {
 
                 Text(selectedLabel)
                     .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(effort.tint)
+                    .foregroundStyle(tint)
                     .lineLimit(1)
 
                 Image(systemName: "chevron.up.chevron.down")
@@ -148,9 +158,9 @@ struct EffortLevelPicker: View {
             }
             .padding(.horizontal, 9)
             .padding(.vertical, 5)
-            .background(effort.tint.opacity(isHovering ? 0.14 : 0.08), in: Capsule())
+            .background(tint.opacity(isHovering ? 0.14 : 0.08), in: Capsule())
             .overlay {
-                Capsule().strokeBorder(effort.tint.opacity(isHovering ? 0.7 : 0.35))
+                Capsule().strokeBorder(tint.opacity(isHovering ? 0.7 : 0.35))
             }
         }
         .buttonStyle(.plain)
@@ -180,11 +190,19 @@ struct EffortLevelPicker: View {
             .padding(.top, 10)
             .padding(.bottom, 4)
 
+            if agent.offersDefaultEffort {
+                card(level: nil, label: "Default", summary: "Use the level from \(agent.displayName)'s own settings.")
+            }
             ForEach(options) { option in
-                card(option)
+                card(
+                    level: option.level,
+                    label: option.label,
+                    summary: option.summary,
+                    isModelDefault: option.isModelDefault
+                )
             }
 
-            if let hint = RustCoreEffortCatalog.invocationHint(for: effort, agent: agent) {
+            if let effort, let hint = RustCoreEffortCatalog.invocationHint(for: effort, agent: agent) {
                 Divider()
                     .padding(.horizontal, 10)
                     .padding(.top, 6)
@@ -207,31 +225,37 @@ struct EffortLevelPicker: View {
         return trimmed.isEmpty ? "\(agent.displayName) default model" : trimmed
     }
 
-    private func card(_ option: RustAgentEffortOption) -> some View {
-        let isSelected = option.level == effort
+    private func card(
+        level: AgentEffort?,
+        label: String,
+        summary: String,
+        isModelDefault: Bool = false
+    ) -> some View {
+        let isSelected = level == effort
+        let tint = level?.tint ?? FlotillaColors.textSecondary
         return Button {
-            withAnimation(.snappy(duration: 0.18)) { effort = option.level }
+            withAnimation(.snappy(duration: 0.18)) { effort = level }
             isPresented = false
         } label: {
             HStack(alignment: .top, spacing: 10) {
-                meter(for: option.level, height: 16, width: 3)
+                meter(for: level, height: 16, width: 3)
                     .padding(.top, 1)
 
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(option.label)
+                        Text(label)
                             .font(.system(size: 12, weight: .semibold))
                             .foregroundStyle(FlotillaColors.textPrimary)
-                        if option.isModelDefault {
+                        if isModelDefault {
                             Text("Model default")
                                 .font(.system(size: 9, weight: .medium))
-                                .foregroundStyle(option.level.tint)
+                                .foregroundStyle(tint)
                                 .padding(.horizontal, 5)
                                 .padding(.vertical, 1)
-                                .background(option.level.tint.opacity(0.14), in: Capsule())
+                                .background(tint.opacity(0.14), in: Capsule())
                         }
                     }
-                    Text(option.summary)
+                    Text(summary)
                         .font(.system(size: 11))
                         .foregroundStyle(FlotillaColors.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -241,7 +265,7 @@ struct EffortLevelPicker: View {
 
                 Image(systemName: "checkmark")
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundStyle(option.level.tint)
+                    .foregroundStyle(tint)
                     .opacity(isSelected ? 1 : 0)
             }
             .padding(.horizontal, 10)
@@ -249,28 +273,28 @@ struct EffortLevelPicker: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background {
                 RoundedRectangle(cornerRadius: FlotillaRadius.control, style: .continuous)
-                    .fill(hovered == option.level ? option.level.tint.opacity(0.12) : .clear)
+                    .fill(hovered == label ? tint.opacity(0.12) : .clear)
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 6)
         .onHover { inside in
-            if inside { hovered = option.level } else if hovered == option.level { hovered = nil }
+            if inside { hovered = label } else if hovered == label { hovered = nil }
         }
-        .accessibilityLabel("\(option.label). \(option.summary)")
+        .accessibilityLabel("\(label). \(summary)")
         .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 
     /// Rank meter over the levels *this* model offers, so a six-level Codex
     /// model and a five-level Claude model both read as "how far up the range
     /// am I" rather than against some absolute scale.
-    private func meter(for level: AgentEffort, height: CGFloat, width: CGFloat) -> some View {
-        let index = options.firstIndex { $0.level == level } ?? 0
+    private func meter(for level: AgentEffort?, height: CGFloat, width: CGFloat) -> some View {
+        let index = level.map { level in options.firstIndex { $0.level == level } ?? 0 } ?? -1
         return HStack(alignment: .bottom, spacing: 1.5) {
             ForEach(Array(options.enumerated()), id: \.element.id) { position, option in
                 Capsule()
-                    .fill(position <= index ? level.tint : FlotillaColors.separatorStrong.opacity(0.5))
+                    .fill(position <= index ? (level?.tint ?? .clear) : FlotillaColors.separatorStrong.opacity(0.5))
                     .frame(
                         width: width,
                         height: height * (0.4 + 0.6 * CGFloat(position + 1) / CGFloat(Swift.max(options.count, 1)))
@@ -302,7 +326,7 @@ struct EffortLevelPicker: View {
 private struct StatefulEffortPreview: View {
     let agent: AgentKind
     let model: String
-    @State private var effort: AgentEffort = .medium
+    @State private var effort: AgentEffort? = .medium
 
     var body: some View {
         HStack(spacing: 10) {

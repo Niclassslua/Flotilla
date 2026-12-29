@@ -31,7 +31,7 @@ use crate::hooks::screen::observe_screen;
 use crate::runtime::tmux::{
     TmuxConfig, TmuxPaneExit, TmuxWrapRequest, parse_tmux_pane_exit, run_tmux, tmux_capture_pane,
     tmux_capture_scrollback, tmux_configuration_contents, tmux_deliver_goal, tmux_kill_session,
-    tmux_list_sessions, tmux_session_name, tmux_socket_path, tmux_wrap,
+    tmux_list_sessions, tmux_paste_goal, tmux_session_name, tmux_socket_path, tmux_wrap,
 };
 use crate::settings::{CoreAppSettings, CoreWorktreeOnSessionDelete};
 use crate::store::{
@@ -45,6 +45,7 @@ use super::status::{
 };
 
 mod handoff;
+mod pi;
 
 pub const TMUX_SCROLLBACK_MAX_BYTES: usize = 256 * 1024;
 
@@ -108,7 +109,8 @@ pub fn is_missing_conversation_output(
             screen_text.contains("Session not found:")
                 || screen_text.contains("Invalid session ID:")
         }
-        AgentKind::Antigravity | AgentKind::CursorAgent => false,
+        // Pi's saved file is checked before launch, and a failed restore keeps the identity.
+        AgentKind::Antigravity | AgentKind::CursorAgent | AgentKind::Pi => false,
     }
 }
 
@@ -366,6 +368,7 @@ pub struct SessionEngine {
     title_resolved: HashSet<String>,
     pending_resume_attempt: HashSet<String>,
     panes: HashMap<String, PaneState>,
+    pi_runs: HashMap<String, pi::PiRun>,
 }
 
 impl SessionEngine {
@@ -390,6 +393,7 @@ impl SessionEngine {
             title_resolved: HashSet::new(),
             pending_resume_attempt: HashSet::new(),
             panes: HashMap::new(),
+            pi_runs: HashMap::new(),
         };
         engine.load_fleet();
         Ok(engine)
@@ -608,6 +612,16 @@ impl SessionEngine {
         linked_issue: Option<CoreIssueLinkRecord>,
     ) -> Vec<LifecycleEvent> {
         let id = input.id.unwrap_or_else(|| Uuid::new_v4().to_string());
+        // Starting in Act instead would let the agent edit when the user asked it not to.
+        if input.starting_mode == SessionMode::Plan
+            && !agent_descriptor(input.agent).supports_plan_mode()
+        {
+            return vec![LifecycleEvent::OperationFailed {
+                operation: "create_session".into(),
+                session_id: Some(id),
+                message: format!("{} has no Plan mode.", input.agent.display_name()),
+            }];
+        }
         let now = now_unix_ms();
         let mut working_dir = input.working_directory.clone();
         let mut worktree: Option<CoreWorktreeRecord> = None;
@@ -756,10 +770,12 @@ impl SessionEngine {
         );
         self.pending_resume_attempt.remove(session_id);
         self.panes.insert(session_id.into(), PaneState::Live);
-        vec![LifecycleEvent::SessionRestored {
+        let mut events = vec![LifecycleEvent::SessionRestored {
             session_id: session_id.into(),
             reattached: true,
-        }]
+        }];
+        events.extend(self.adopt_pi_run(session_id));
+        events
     }
 
     pub fn start_session(
@@ -841,7 +857,7 @@ impl SessionEngine {
         // A new launch must not inherit the previous run's resume probation.
         self.pending_resume_attempt.remove(session_id);
 
-        let resume_intent = if let Some(aid) = session.agent_session_id.clone() {
+        let mut resume_intent = if let Some(aid) = session.agent_session_id.clone() {
             if force_resume || reattaching || session.status != Some(SessionStatus::Working) {
                 self.pending_resume_attempt.insert(session_id.to_string());
                 ResumeIntent::Resume { id: aid }
@@ -886,10 +902,12 @@ impl SessionEngine {
             if live && !dead {
                 self.pending_resume_attempt.remove(session_id);
                 self.panes.insert(session_id.into(), PaneState::Live);
-                return vec![LifecycleEvent::SessionRestored {
+                let mut events = vec![LifecycleEvent::SessionRestored {
                     session_id: session_id.to_string(),
                     reattached: true,
                 }];
+                events.extend(self.adopt_pi_run(session_id));
+                return events;
             }
             if dead {
                 let _ = tmux_kill_session(tmux_exe.clone(), tmux_cfg.clone(), tmux_name.clone());
@@ -943,6 +961,22 @@ impl SessionEngine {
         } else {
             Some(session.goal.clone()).filter(|g| !g.trim().is_empty())
         };
+        if session.agent == AgentKind::Pi {
+            match pi::resume_intent(&session, resume_intent) {
+                Ok(intent) => resume_intent = intent,
+                Err(message) => return self.pi_restore_failed(session_id, message),
+            }
+            match self.begin_pi_run(session_id, goal.is_some()) {
+                Ok(launch) => env.insert(pi::LAUNCH_ENV_KEY.into(), launch),
+                Err(message) => {
+                    return vec![LifecycleEvent::OperationFailed {
+                        operation: "prepare_hooks".into(),
+                        session_id: Some(session_id.to_string()),
+                        message,
+                    }];
+                }
+            };
+        }
 
         let plan = launch_plan(LaunchRequest {
             agent: session.agent,
@@ -959,7 +993,8 @@ impl SessionEngine {
             host_name: self.config.host_name.clone(),
             host_bundle_identifier: self.config.host_bundle_identifier.clone(),
         });
-        let initial_input = plan.initial_input.clone();
+        // Pi's goal waits for its extension to report ready; see `pi.rs`.
+        let initial_input = plan.initial_input.clone().filter(|_| session.agent != AgentKind::Pi);
 
         let conf_file = crate::runtime::tmux::write_tmux_configuration_file(
             tmux_cfg.support_dir.clone(),
@@ -1116,7 +1151,9 @@ impl SessionEngine {
         events
     }
 
-    pub(crate) fn deliver_message(&self, session_id: &str, text: &str) -> Vec<LifecycleEvent> {
+    pub(crate) fn deliver_message(&mut self, session_id: &str, text: &str) -> Vec<LifecycleEvent> {
+        // Learn about a dialog that opened since the last poll before typing.
+        let mut events = self.poll_hooks_if_pi(session_id);
         let fail = |message: String| {
             vec![LifecycleEvent::OperationFailed {
                 operation: "deliver_message".into(),
@@ -1128,6 +1165,11 @@ impl SessionEngine {
         if text.is_empty() {
             return fail("The review message is empty.".into());
         }
+        if let Some(reason) = self.pi_input_blocker(session_id) {
+            events.extend(fail(reason));
+            return events;
+        }
+        let pastes = self.session(session_id).is_some_and(|s| s.agent == AgentKind::Pi);
         let (Some(cfg), Some(exe)) = (&self.config.tmux, &self.config.tmux_executable) else {
             return fail("Reliable message delivery requires a tmux-backed session.".into());
         };
@@ -1138,10 +1180,15 @@ impl SessionEngine {
             return fail("The session has no running agent.".into());
         }
         // The worker serializes initial goals, messages and lifecycle commands.
-        match tmux_deliver_goal(exe.clone(), cfg.clone(), name, text.into(), None) {
-            Ok(()) => Vec::new(),
-            Err(error) => fail(format!("tmux could not submit the message: {error:?}")),
+        let sent = if pastes {
+            tmux_paste_goal(exe, cfg, &name, text)
+        } else {
+            tmux_deliver_goal(exe.clone(), cfg.clone(), name, text.into(), None)
+        };
+        if let Err(error) = sent {
+            events.extend(fail(format!("tmux could not submit the message: {error:?}")));
         }
+        events
     }
 
     pub(crate) fn poll_active_sessions(
@@ -1179,7 +1226,9 @@ impl SessionEngine {
                     );
                 }
                 Some(PaneState::Live) => {
-                    events.extend(self.poll_screen(&id));
+                    if !self.pi_reports_live(&id) {
+                        events.extend(self.poll_screen(&id));
+                    }
                     if discover_metadata && !self.title_resolved.contains(&id) {
                         events.extend(self.discover_metadata(&id, Some(home.into()), None, false));
                     }
@@ -1192,6 +1241,7 @@ impl SessionEngine {
 
     fn clear_run(&mut self, session_id: &str) {
         self.tailers.remove(session_id);
+        self.pi_runs.remove(session_id);
         self.launch_started_ms.remove(session_id);
         self.live_identity_reported.remove(session_id);
         self.title_resolved.remove(session_id);
@@ -1262,6 +1312,9 @@ impl SessionEngine {
     }
 
     pub fn poll_hooks(&mut self, session_id: &str) -> Vec<LifecycleEvent> {
+        if self.pi_runs.contains_key(session_id) {
+            return self.poll_pi(session_id);
+        }
         let lines = match self.tailers.get_mut(session_id) {
             Some(tailer) => tailer.poll_once(),
             None => return Vec::new(),
@@ -1277,6 +1330,9 @@ impl SessionEngine {
         let Some(agent) = self.sessions.get(session_id).map(|s| s.agent) else {
             return Vec::new();
         };
+        if self.pi_runs.contains_key(session_id) {
+            return self.observe_pi_line(session_id, raw_line);
+        }
         let parsed = parse_hook_line_ref(raw_line, agent);
         self.apply_hook_line(session_id, parsed)
     }

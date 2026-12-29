@@ -34,7 +34,8 @@ final class SessionDraft {
     /// The agents offered for picking: the ones the user works with.
     var availableAgents: [AgentKind] { store.enabledAgents }
     var model = ""
-    var effort: AgentEffort = .medium
+    /// `nil` only for agents whose own default is a choice of its own.
+    var effort: AgentEffort? = .medium
     var initialMode: SessionMode = .act
     var createWorktree: Bool
     /// Images sent alongside the goal; see `SessionAttachment`.
@@ -65,7 +66,9 @@ final class SessionDraft {
         self.requiresGoal = requiresGoal
         self.goal = initialGoal
         self.projectChoice = initialProject.map { ProjectChoice.known($0) } ?? .general
-        self.agent = store.enabledAgents.contains(defaultAgent) ? defaultAgent : store.enabledAgents[0]
+        let agent = store.enabledAgents.contains(defaultAgent) ? defaultAgent : store.enabledAgents[0]
+        self.agent = agent
+        self.effort = agent.offersDefaultEffort ? nil : .medium
         self.createWorktree = createWorktreeByDefault
         self.fetchBeforeCreatingWorktree = fetchBeforeCreatingWorktree
         self.openCodeSubscription = openCodeSubscription
@@ -214,13 +217,15 @@ final class SessionDraft {
         guard newAgent != agent else { return }
         agent = newAgent
         model = ""
+        effort = newAgent.offersDefaultEffort ? nil : effort ?? .medium
+        if !newAgent.supportsPlanMode { initialMode = .act }
     }
 
     /// Called from each design's `onChange(of: draft.goal)`. Auto-promotes to
     /// plan mode when the user types `/plan`; never auto-demotes (use the chip
     /// to switch back to Act, or clear the goal).
     func syncModeFromGoal() {
-        if trimmedGoal.hasPrefix("/plan") {
+        if agent.supportsPlanMode, trimmedGoal.hasPrefix("/plan") {
             initialMode = .plan
         }
     }
@@ -240,7 +245,10 @@ final class SessionDraft {
         // synthesis never sees the field change under it; normalization happens
         // here at launch time so the delivered goal is clean.
         let normalizedGoal = effectiveGoal
-        let effectiveMode = initialMode
+        // Without a Plan mode, a typed /plan must be refused by the core, not
+        // quietly launched as a session that may edit files.
+        let asksForPlan = trimmedGoal == "/plan" || trimmedGoal.hasPrefix("/plan ")
+        let effectiveMode = !agent.supportsPlanMode && asksForPlan ? .plan : initialMode
         return await store.createSession(
             title: SessionLaunchPreview.derivedTitle(goal: normalizedGoal, projectChoice: projectChoice),
             goal: normalizedGoal,

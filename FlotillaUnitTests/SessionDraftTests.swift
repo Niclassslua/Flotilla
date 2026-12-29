@@ -90,6 +90,26 @@ final class SessionDraftTests: XCTestCase {
         XCTAssertFalse(draft.createWorktree)
     }
 
+    func testPiKeepsItsOwnDefaultEffortAndHasNoPlanMode() throws {
+        let draft = makeDraft(store: try makeStore(), requiresGoal: false)
+        draft.initialMode = .plan
+        draft.selectAgent(.pi)
+        XCTAssertNil(draft.effort, "Pi's default must differ from every explicit level")
+        XCTAssertEqual(draft.initialMode, .act)
+        XCTAssertFalse(draft.preview.command.contains("--thinking"))
+
+        draft.effort = .off
+        XCTAssertTrue(draft.preview.command.contains("--thinking off"))
+
+        draft.goal = "/plan the work"
+        draft.syncModeFromGoal()
+        XCTAssertEqual(draft.initialMode, .act)
+
+        draft.effort = nil
+        draft.selectAgent(.claudeCode)
+        XCTAssertEqual(draft.effort, .medium)
+    }
+
     func testLaunchClearsIsCreatingEvenOnFailure() async throws {
         let store = try makeStore()
         let draft = makeDraft(store: store, requiresGoal: false)
