@@ -512,6 +512,11 @@ enum WorkspaceSheet: Identifiable, Equatable, Codable, Sendable {
     case restore
     case deleteSession(UUID)
     case onboarding
+    /// Share Session… / Update Share… for that session.
+    case shareSession(UUID)
+    /// Import Shared Session… for a project; `nil` is the projectless
+    /// Open Shared Session…, which asks for a repository and only views.
+    case sharedSessions(projectID: UUID?)
 
     static var createSession: WorkspaceSheet { .createSession() }
 
@@ -524,6 +529,8 @@ enum WorkspaceSheet: Identifiable, Equatable, Codable, Sendable {
         case .restore: "restore"
         case .deleteSession(let id): "delete-session-\(id)"
         case .onboarding: "onboarding"
+        case .shareSession(let id): "share-session-\(id)"
+        case .sharedSessions(let projectID): "shared-sessions-\(projectID?.uuidString ?? "any")"
         }
     }
 }

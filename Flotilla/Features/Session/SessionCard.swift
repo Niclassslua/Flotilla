@@ -104,7 +104,20 @@ struct SessionCard<Terminal: View>: View {
                         .lineLimit(1)
                         .truncationMode(.middle)
                 }
+                if let origin = session.sharedFrom {
+                    // A copy of someone else's share (spec Q18).
+                    SessionRowBadge(text: "from @\(origin.senderLogin)", symbol: "arrow.down.left", tint: FlotillaColors.textSecondary)
+                        .help("Taken over from @\(origin.senderLogin)'s share of \(origin.sharedAt.formatted(date: .abbreviated, time: .shortened))")
+                        .accessibilityLabel("Copied from @\(origin.senderLogin)")
+                        .accessibilityIdentifier("SessionRow-\(session.title)-CopiedFrom")
+                }
                 Spacer(minLength: 4)
+                if let share = session.share {
+                    SessionRowBadge(text: "Shared", symbol: "person.2.fill", tint: FlotillaColors.accent)
+                        .help("Shared \(share.sharedAt.formatted(date: .abbreviated, time: .shortened))\(share.pullRequest.map { " · linked on PR #\($0)" } ?? "")")
+                        .accessibilityLabel("Shared")
+                        .accessibilityIdentifier("SessionRow-\(session.title)-Shared")
+                }
                 Text(compactTimestamp(for: session.lastActiveAt))
                     .monospacedDigit()
             }
@@ -419,5 +432,26 @@ struct SessionCard<Terminal: View>: View {
         Button("Delete Session…", role: .destructive) {
             onDelete()
         }
+    }
+}
+
+
+/// A tiny capsule in a navigator row's meta line (shared, copied from).
+private struct SessionRowBadge: View {
+    let text: String
+    let symbol: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 2) {
+            Image(systemName: symbol).font(.system(size: 7, weight: .bold))
+            Text(text).lineLimit(1)
+        }
+        .font(.system(size: 9, weight: .semibold))
+        .foregroundStyle(tint)
+        .padding(.horizontal, 5)
+        .padding(.vertical, 1)
+        .background(tint.opacity(0.14), in: Capsule())
+        .fixedSize()
     }
 }

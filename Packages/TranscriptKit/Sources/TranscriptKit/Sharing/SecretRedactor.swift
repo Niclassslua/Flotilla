@@ -161,10 +161,20 @@ public struct SecretRedactor: Sendable {
     private static func placeholder(_ rule: String) -> String { "[REDACTED:\(rule)]" }
 
     private static func context(in text: String, around index: String.Index, length: Int) -> String {
-        let start = text.index(index, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex
+        var start = text.index(index, offsetBy: -40, limitedBy: text.startIndex) ?? text.startIndex
         let afterMask = text.index(index, offsetBy: length, limitedBy: text.endIndex) ?? text.endIndex
-        let end = text.index(afterMask, offsetBy: 40, limitedBy: text.endIndex) ?? text.endIndex
-        return String(text[start..<end]).replacingOccurrences(of: "\n", with: " ")
+        var end = text.index(afterMask, offsetBy: 40, limitedBy: text.endIndex) ?? text.endIndex
+        // Cut at word boundaries, so the snippet doesn't start or end mid-word.
+        if start > text.startIndex, let space = text[start..<index].firstIndex(where: \.isWhitespace) {
+            start = text.index(after: space)
+        }
+        if end < text.endIndex, let space = text[afterMask..<end].lastIndex(where: \.isWhitespace) {
+            end = space
+        }
+        let snippet = text[start..<end]
+            .split(whereSeparator: \.isNewline).joined(separator: " ")
+            .trimmingCharacters(in: .whitespaces)
+        return (start > text.startIndex ? "…" : "") + snippet + (end < text.endIndex ? "…" : "")
     }
 
     private static func trimmingTrailingSlash(_ path: String) -> String {

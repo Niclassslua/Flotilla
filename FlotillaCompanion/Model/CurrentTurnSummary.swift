@@ -1,5 +1,6 @@
 import Foundation
 import CompanionKit
+import TranscriptUI
 
 /// Pure formatting for the compact "what's happening in this turn" recap
 /// shown under the session header — a snapshot computed once per render,

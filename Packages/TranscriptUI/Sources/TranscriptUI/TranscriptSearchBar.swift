@@ -2,7 +2,7 @@ import SwiftUI
 import DesignSystem
 
 /// Find-in-transcript: a query field, a result count, and next/previous.
-struct TranscriptSearchBar: View {
+public struct TranscriptSearchBar: View {
     @Binding var query: String
     let matchCount: Int
     let currentIndex: Int
@@ -12,7 +12,23 @@ struct TranscriptSearchBar: View {
 
     @FocusState private var isFocused: Bool
 
-    var body: some View {
+    public init(
+        query: Binding<String>,
+        matchCount: Int,
+        currentIndex: Int,
+        onNext: @escaping () -> Void,
+        onPrevious: @escaping () -> Void,
+        onClose: @escaping () -> Void
+    ) {
+        _query = query
+        self.matchCount = matchCount
+        self.currentIndex = currentIndex
+        self.onNext = onNext
+        self.onPrevious = onPrevious
+        self.onClose = onClose
+    }
+
+    public var body: some View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
@@ -20,6 +36,10 @@ struct TranscriptSearchBar: View {
                 TextField("Search transcript", text: $query)
                     .textFieldStyle(.plain)
                     .focused($isFocused)
+                    .onSubmit(onNext)
+                    #if os(macOS)
+                    .onExitCommand(perform: onClose)
+                    #endif
                     .accessibilityIdentifier("Transcript.SearchField")
                 if !query.isEmpty {
                     Text(matchCount == 0 ? "No results" : "\(currentIndex + 1) of \(matchCount)")

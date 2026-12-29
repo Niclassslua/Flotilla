@@ -47,6 +47,19 @@ struct DeleteSessionSheet: View {
                 .accessibilityIdentifier("DeleteSessionDialog.RunningWarning")
             }
 
+            if session.share != nil {
+                // Deleting the session doesn't remove the share from origin.
+                Label(
+                    "This session is shared. Deleting it leaves the share on origin — choose Unshare from its menu first to remove it.",
+                    systemImage: "exclamationmark.triangle.fill"
+                )
+                .font(.callout)
+                .foregroundStyle(FlotillaColors.statusWaitingForInput)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("DeleteSessionDialog.SharedWarning")
+            }
+
             if let worktree = session.worktree {
                 worktreeDetails(worktree)
                 worktreeChoices

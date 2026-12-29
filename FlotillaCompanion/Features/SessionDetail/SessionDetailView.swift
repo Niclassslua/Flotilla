@@ -2,6 +2,7 @@ import SwiftUI
 import SessionKit
 import DesignSystem
 import CompanionKit
+import TranscriptUI
 
 /// Transcript first; diff, commits, handoff, restart, and delete one step away.
 struct SessionDetailView: View {

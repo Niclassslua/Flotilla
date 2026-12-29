@@ -3,7 +3,7 @@ import SessionKit
 import CompanionKit
 
 /// One row of the rendered transcript.
-enum TranscriptItem: Identifiable, Equatable {
+public enum TranscriptItem: Identifiable, Equatable, Sendable {
     case user(id: String, text: String)
     case assistant(id: String, text: String)
     case toolGroup(id: String, calls: [ToolCall])
@@ -14,7 +14,7 @@ enum TranscriptItem: Identifiable, Equatable {
     case resolved(id: String, text: String, isPositive: Bool)
     case failed(id: String, message: String)
 
-    var id: String {
+    public var id: String {
         switch self {
         case .user(let id, _), .assistant(let id, _), .toolGroup(let id, _), .questions(let id, _, _), .system(let id, _),
              .image(let id, _, _, _), .handoff(let id, _, _), .resolved(let id, _, _), .failed(let id, _):
@@ -24,15 +24,24 @@ enum TranscriptItem: Identifiable, Equatable {
 }
 
 /// A `toolUse` with its `toolResult`, if one has arrived.
-struct ToolCall: Identifiable, Sendable, Equatable {
-    let id: String
-    var tool: String
-    var input: [String: String]
-    var output: String?
-    var isError: Bool
-    var startedAt: Date
+public struct ToolCall: Identifiable, Sendable, Equatable {
+    public let id: String
+    public var tool: String
+    public var input: [String: String]
+    public var output: String?
+    public var isError: Bool
+    public var startedAt: Date
 
-    var isRunning: Bool { output == nil }
+    public init(id: String, tool: String, input: [String: String], output: String?, isError: Bool, startedAt: Date) {
+        self.id = id
+        self.tool = tool
+        self.input = input
+        self.output = output
+        self.isError = isError
+        self.startedAt = startedAt
+    }
+
+    public var isRunning: Bool { output == nil }
 
     /// A human-facing name for the provider's tool identifier.
     ///
@@ -40,7 +49,7 @@ struct ToolCall: Identifiable, Sendable, Equatable {
     /// provider payloads, but it is not meaningful in a transcript on its
     /// own. Keep `tool` unchanged as the raw identifier and only normalize it
     /// at the presentation boundary.
-    var displayName: String {
+    public var displayName: String {
         switch tool {
         case "exec": "Run command"
         case "apply_patch": "Edit files"
@@ -56,13 +65,13 @@ struct ToolCall: Identifiable, Sendable, Equatable {
     }
 
     /// `Run command · npm test`, `Edit · Sources/App.swift`.
-    var summary: String {
+    public var summary: String {
         guard let subject else { return displayName }
         return "\(displayName) · \(subject)"
     }
 
     /// The command, path, or pattern the call acts on.
-    var subject: String? {
+    public var subject: String? {
         if let path = input["file_path"] ?? input["path"] {
             return (path as NSString).lastPathComponent
         }
@@ -79,13 +88,13 @@ struct ToolCall: Identifiable, Sendable, Equatable {
     }
 
     /// A file the call touched, for opening the file viewer or diff.
-    var filePath: String? {
+    public var filePath: String? {
         input["file_path"] ?? input["path"]
     }
 
-    var isEdit: Bool { ["Edit", "Write", "MultiEdit", "apply_patch", "edit", "write", "write_to_file", "replace_file_content"].contains(tool) }
+    public var isEdit: Bool { ["Edit", "Write", "MultiEdit", "apply_patch", "edit", "write", "write_to_file", "replace_file_content"].contains(tool) }
 
-    var systemImage: String {
+    public var systemImage: String {
         switch tool {
         case "Bash", "shell", "run_command", "exec_command", "exec": "terminal"
         case "Edit", "MultiEdit", "apply_patch", "edit", "replace_file_content": "pencil"
@@ -99,13 +108,13 @@ struct ToolCall: Identifiable, Sendable, Equatable {
     }
 }
 
-enum TranscriptLayout {
+public enum TranscriptLayout {
     /// Pairs tool calls and collapses consecutive ones into groups.
     ///
     /// Pairs by id directly rather than through `ToolCallPairing`: that type
     /// synthesizes a result for any unanswered call, which is right for a
     /// handoff and wrong here — an unanswered call is the one still running.
-    static func items(from events: [TranscriptEvent]) -> [TranscriptItem] {
+    public static func items(from events: [TranscriptEvent]) -> [TranscriptItem] {
         var results: [String: (String, Bool)] = [:]
         for event in events {
             if case .toolResult(let useID, let output, let isError, _) = event.content {
@@ -174,7 +183,7 @@ enum TranscriptLayout {
     }
 
     /// The call still waiting for its result, looking at precomputed items in O(1).
-    static func inFlightCall(in items: [TranscriptItem]) -> ToolCall? {
+    public static func inFlightCall(in items: [TranscriptItem]) -> ToolCall? {
         switch items.last {
         case .toolGroup(_, let calls)?: calls.last(where: \.isRunning)
         case .questions(_, let call, _)? where call.isRunning: call
@@ -183,7 +192,7 @@ enum TranscriptLayout {
     }
 
     /// The call still waiting for its result, which the working indicator names.
-    static func inFlightCall(in events: [TranscriptEvent]) -> ToolCall? {
+    public static func inFlightCall(in events: [TranscriptEvent]) -> ToolCall? {
         inFlightCall(in: items(from: events))
     }
 }

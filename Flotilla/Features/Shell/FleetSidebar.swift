@@ -163,6 +163,7 @@ struct FleetSessionList: View {
     var gridMembership: GridMembership? = nil
     @Binding var collapsedProjects: Set<UUID>
     @State private var editingIconProject: Project? = nil
+    @Environment(\.workspaceNavigator) private var navigator
 
     private var filtered: SidebarFilterResult {
         // ponytail: local Swift filtering for now. Future: replace with
@@ -213,6 +214,17 @@ struct FleetSessionList: View {
                             }
                             Divider()
                         }
+                        Button("Import Shared Session…") {
+                            navigator.presentedSheet = .sharedSessions(projectID: project.id)
+                        }
+                        .accessibilityIdentifier("ProjectRow-\(project.name)-ImportShared")
+                        Toggle("Collaborative Project", isOn: Binding(
+                            get: { project.isCollaborative },
+                            set: { store.setProjectCollaborative(id: project.id, $0) }
+                        ))
+                        .help("Offer to share a session when its pull request opens")
+                        .accessibilityIdentifier("ProjectRow-\(project.name)-Collaborative")
+                        Divider()
                         Button("Change Icon & Color…") {
                             editingIconProject = project
                         }
@@ -462,6 +474,7 @@ extension AppStore {
 
 struct SessionSidebarRow: View {
     @Environment(\.appearsActive) private var appearsActive
+    @Environment(\.workspaceNavigator) private var navigator
     let session: Session
     /// Whether this row is the item `navigator.selection` currently has
     /// open, from `FleetSessionList`'s `Set` membership check.
@@ -598,6 +611,8 @@ struct SessionSidebarRow: View {
                 }
             }
             Divider()
+            shareMenuItems
+            Divider()
             Button("Delete Session…", role: .destructive) {
                 onRequestDelete(session.id)
             }
@@ -605,6 +620,34 @@ struct SessionSidebarRow: View {
         }
     }
 
+    /// Share Session… is disabled with the reason as its help text rather
+    /// than hidden, so it is discoverable on sessions that can't be shared.
+    @ViewBuilder
+    private var shareMenuItems: some View {
+        let unavailable = store.shareUnavailableReason(for: session)
+        Button(session.share == nil ? "Share Session…" : "Update Share…") {
+            navigator.presentedSheet = .shareSession(session.id)
+        }
+        .disabled(unavailable != nil)
+        .help(unavailable ?? "Publish this session to its repository for a teammate")
+        .accessibilityIdentifier("SessionRow-\(session.title)-Share")
+        if let share = session.share {
+            Button("Copy Share Ref") {
+                NSPasteboard.general.clearContents()
+                NSPasteboard.general.setString(share.refName, forType: .string)
+            }
+            Button("Unshare") {
+                Task {
+                    do {
+                        try await store.unshareSession(sessionID: session.id)
+                    } catch {
+                        store.lastOperationError = "Unshare failed: \(error.localizedDescription)"
+                    }
+                }
+            }
+            .accessibilityIdentifier("SessionRow-\(session.title)-Unshare")
+        }
+    }
 }
 
 /// The rounded selection every sidebar row draws for itself.

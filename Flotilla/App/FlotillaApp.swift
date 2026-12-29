@@ -340,6 +340,19 @@ struct FlotillaApp: App {
         .restorationBehavior(.disabled)
 #endif
 
+        // Read-only view of a teammate's shared session, keyed by its ref and
+        // snapshot so re-opening the same share raises its window.
+        WindowGroup(id: SharedSessionViewer.sceneID, for: SharedSessionViewer.Target.self) { $target in
+            if let target {
+                SharedSessionViewer(target: target, store: store)
+                    .preferredColorScheme(settingsViewModel.settings.appearance.colorScheme)
+            }
+        }
+        .defaultSize(width: 860, height: 760)
+#if FLOTILLA_EPHEMERAL
+        .restorationBehavior(.disabled)
+#endif
+
         // One non-modal viewer that follows whichever session the shell focuses.
         Window("Screenshots", id: AgentScreenshotWindow.sceneID) {
             AgentScreenshotWindow()

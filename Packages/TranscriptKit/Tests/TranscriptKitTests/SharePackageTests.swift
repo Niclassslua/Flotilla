@@ -163,4 +163,40 @@ final class SharePackageTests: XCTestCase {
         XCTAssertTrue(result.hits[0].context.contains("prefix text [REDACTED:github-token] suffix"))
         XCTAssertFalse(result.hits[0].context.contains(secret))
     }
+
+    /// A prompt typed mid-turn exists only as a `queued_command` attachment;
+    /// it has to reach the transcript, and so the secret scan.
+    func testPromptQueuedMidTurnIsReadAndItsSecretMasked() throws {
+        let secret = "ghp_" + String(repeating: "q", count: 40)
+        func queued(_ mode: String, _ kind: String, _ text: String) -> String {
+            #"{"type":"attachment","timestamp":"2026-11-08T15:36:48.697Z","attachment":{"type":"queued_command","commandMode":"\#(mode)","origin":{"kind":"\#(kind)"},"prompt":"\#(text)"}}"#
+        }
+        let lines = [
+            queued("prompt", "human", "my token is \(secret)"),
+            queued("task-notification", "task-notification", "background task done"),
+            queued("prompt", "peer", "note from another agent"),
+        ]
+        let entries = ClaudeTranscriptCodec().readRecords(lines.map { Substring($0) })
+        guard entries.count == 1, case let .userMessage(text, stamp) = entries[0] else {
+            return XCTFail("expected only the human prompt, got \(entries)")
+        }
+        XCTAssertTrue(text.contains(secret))
+
+        let result = SecretRedactor().redact(entries)
+        XCTAssertEqual(result.hits.map(\.rule), ["github-token"])
+        XCTAssertEqual(result.entries, [.userMessage(text: "my token is [REDACTED:github-token]", timestamp: stamp)])
+    }
+
+    func testHitContextCutsAtWordsAndMarksTheCuts() {
+        let secret = "ghp_" + String(repeating: "q", count: 40)
+        let text = "alpha bravo charlie delta echo foxtrot golf hotel token \(secret) if you need it, india juliett kilo lima mike"
+        let context = SecretRedactor().redact([.userMessage(text: text, timestamp: t)]).hits[0].context
+        XCTAssertTrue(context.hasPrefix("…"), context)
+        XCTAssertTrue(context.hasSuffix("…"), context)
+        // Whole words either side of the cut, never a fragment.
+        let words = Set(text.split(separator: " ").map(String.init))
+        let inner = context.dropFirst().dropLast().split(separator: " ").map(String.init)
+        XCTAssertTrue(words.contains(inner.first!), context)
+        XCTAssertTrue(words.contains(inner.last!), context)
+    }
 }

@@ -19,6 +19,12 @@ public struct FetchedShare: Sendable, Equatable, Identifiable {
     public let sha: String
 
     public var id: String { remoteRef }
+
+    public init(remoteRef: String, localRef: String, sha: String) {
+        self.remoteRef = remoteRef
+        self.localRef = localRef
+        self.sha = sha
+    }
 }
 
 public enum ShareGitError: LocalizedError, Equatable {
@@ -56,8 +62,17 @@ public struct ShareGit: Sendable {
 
     /// Pushes and fetches can take longer than the 60-second default a local
     /// `git status` needs, so the default runner allows five minutes.
+    ///
+    /// `PATH` is augmented with Homebrew and `~/.local/bin` the way agent
+    /// launches are: a push runs the user's hooks, and a Git LFS `pre-push`
+    /// hook calls `git-lfs`, which a Finder-launched app's `PATH` lacks — the
+    /// push then fails with "git-lfs was not found on your path" (caught by
+    /// `SessionSharingTests` on 2026-11-07).
     public init(
-        runner: CommandRunning = ProcessCommandRunner(timeout: 300, environmentOverrides: ["GIT_TERMINAL_PROMPT": "0"]),
+        runner: CommandRunning = ProcessCommandRunner(timeout: 300, environmentOverrides: [
+            "GIT_TERMINAL_PROMPT": "0",
+            "PATH": PATHExecutableLocator.augmentedPATH(pathEnvironment: ProcessInfo.processInfo.environment["PATH"] ?? ""),
+        ]),
         gitExecutable: URL? = nil
     ) {
         self.runner = runner
@@ -71,9 +86,14 @@ public struct ShareGit: Sendable {
     /// Uses a private index (`GIT_INDEX_FILE`), seeded from a copy of the
     /// real one so `git add -A` can reuse its stat cache instead of rehashing
     /// every file. The real index, `HEAD` and the working tree are never
-    /// written. `files` maps repository paths to the bytes to add on top —
-    /// the share package.
-    public func createSnapshot(at worktree: URL, files: [String: Data], message: String) async throws -> ShareSnapshot {
+    /// written. `files` is called once `HEAD` and the dirty state are known —
+    /// the share manifest records both — and returns repository paths and the
+    /// bytes to add on top: the share package.
+    public func createSnapshot(
+        at worktree: URL,
+        message: String,
+        files: @Sendable (_ headCommit: String, _ hasUncommittedChanges: Bool) throws -> [String: Data]
+    ) async throws -> ShareSnapshot {
         guard !FileManager.default.fileExists(atPath: worktree.appendingPathComponent(Self.packageDirectory).path) else {
             throw ShareGitError.packageDirectoryExists
         }
@@ -101,8 +121,9 @@ public struct ShareGit: Sendable {
         }
         let worktreeTree = try await output(["write-tree"], at: worktree, environment: environment)
         let headTree = try await output(["rev-parse", "HEAD^{tree}"], at: worktree)
+        let isDirty = worktreeTree != headTree
 
-        for (path, data) in files.sorted(by: { $0.key < $1.key }) {
+        for (path, data) in try files(head, isDirty).sorted(by: { $0.key < $1.key }) {
             let file = scratch.appendingPathComponent(UUID().uuidString)
             try data.write(to: file)
             let blob = try await output(["hash-object", "-w", file.path], at: worktree)
@@ -110,7 +131,7 @@ public struct ShareGit: Sendable {
         }
         let tree = try await output(["write-tree"], at: worktree, environment: environment)
         let sha = try await output(["commit-tree", tree, "-p", head, "-m", message], at: worktree)
-        return ShareSnapshot(sha: sha, headCommit: head, hasUncommittedChanges: worktreeTree != headTree)
+        return ShareSnapshot(sha: sha, headCommit: head, hasUncommittedChanges: isDirty)
     }
 
     /// Force, because re-sharing a session overwrites its one ref.
@@ -207,6 +228,13 @@ public struct ShareGit: Sendable {
 
     public func currentBranch(at repo: URL) async -> String? {
         try? await output(["symbolic-ref", "--quiet", "--short", "HEAD"], at: repo)
+    }
+
+    /// Files that differ from `HEAD` — modified, deleted or untracked (not
+    /// ignored) — for the Share sheet to say what travels.
+    public func uncommittedFileCount(at repo: URL) async -> Int {
+        guard let status = try? await output(["status", "--porcelain=v1", "--untracked-files=all"], at: repo) else { return 0 }
+        return status.split(separator: "\n").count
     }
 
     /// Whether `.gitattributes` routes any path through Git LFS.

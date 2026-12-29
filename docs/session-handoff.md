@@ -33,7 +33,7 @@ AppStore.handoffSession(sessionID:to:)
   ├─ HandoffService.plan(for:to:)            ── read-only, no side effects
   │    ├─ resolve source transcript          (session.nativeTranscriptPath)
   │    ├─ verify embedded session id         (refuse a foreign transcript)
-  │    ├─ reader.readNative                  → [CanonicalEntry]
+  │    ├─ reader.readForResume               → [CanonicalEntry] (from the last compaction)
   │    ├─ append handoffMarker
   │    └─ ToolCallPairing.pair               → synthesised / dropped counts
   │
@@ -141,6 +141,10 @@ public protocol TranscriptReading: Sendable {
     func transcriptURL(sessionID: String, workingDirectory: URL) throws -> URL?
     func embeddedSessionID(at url: URL) throws -> String?
     func readNative(at url: URL) throws -> [CanonicalEntry]
+    /// What the agent itself resumes from: the last compaction's summary (as a
+    /// user turn) and what followed. Defaults to `readNative`. Handoff and
+    /// session sharing use this; see `docs/session-sharing.md` → Compaction.
+    func readForResume(at url: URL) throws -> [CanonicalEntry]
     /// Optional. See "Agents that mint their own id" below.
     func discoverSession(workingDirectory: URL, since: Date) throws -> (sessionID: String, url: URL)?
 }

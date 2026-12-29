@@ -1,6 +1,7 @@
 import Foundation
 import SessionKit
 import CompanionKit
+import TranscriptUI
 
 /// The prototype's fixture fleet: a reachable Mac with sessions spanning every
 /// status and waiting reason, and an unreachable one with cached sessions.

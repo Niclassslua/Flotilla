@@ -318,13 +318,17 @@ public struct Project: Identifiable, Codable, Hashable, Sendable {
     public var rootPath: URL
     public var icon: ProjectIcon?
     public var accentColor: String?
+    /// The user shares sessions in this project, so a new pull request
+    /// prompts them to. Off by default; manual sharing works either way.
+    public var isCollaborative: Bool
 
-    public init(id: UUID = UUID(), name: String, rootPath: URL, icon: ProjectIcon? = nil, accentColor: String? = nil) {
+    public init(id: UUID = UUID(), name: String, rootPath: URL, icon: ProjectIcon? = nil, accentColor: String? = nil, isCollaborative: Bool = false) {
         self.id = id
         self.name = name
         self.rootPath = rootPath
         self.icon = icon
         self.accentColor = accentColor
+        self.isCollaborative = isCollaborative
     }
 }
 
@@ -395,6 +399,48 @@ public struct IssueLink: Codable, Hashable, Sendable {
     }
 }
 
+/// This session's published share — the sender's side of session sharing.
+/// `nil` while unshared.
+public struct SessionShare: Codable, Hashable, Sendable {
+    /// 8 lowercase hex characters, minted at first share and kept across
+    /// re-shares so the ref and PR comment stay the same.
+    public var shareID: String
+    /// `refs/flotilla/shares/<login>/<slug>-<shareID>` on `origin`.
+    public var refName: String
+    public var lastSnapshotSHA: String
+    /// When the share was last (re)published.
+    public var sharedAt: Date
+    public var pullRequest: Int?
+    public var commentID: Int?
+
+    public init(shareID: String, refName: String, lastSnapshotSHA: String, sharedAt: Date, pullRequest: Int? = nil, commentID: Int? = nil) {
+        self.shareID = shareID
+        self.refName = refName
+        self.lastSnapshotSHA = lastSnapshotSHA
+        self.sharedAt = sharedAt
+        self.pullRequest = pullRequest
+        self.commentID = commentID
+    }
+}
+
+/// Where a taken-over session came from — the recipient's side. A copy: no
+/// link back to the sender's session is kept or synced.
+public struct ShareOrigin: Codable, Hashable, Sendable {
+    public var senderLogin: String
+    public var refName: String
+    public var snapshotSHA: String
+    public var sharedAt: Date
+    public var sourceAgent: AgentKind
+
+    public init(senderLogin: String, refName: String, snapshotSHA: String, sharedAt: Date, sourceAgent: AgentKind) {
+        self.senderLogin = senderLogin
+        self.refName = refName
+        self.snapshotSHA = snapshotSHA
+        self.sharedAt = sharedAt
+        self.sourceAgent = sourceAgent
+    }
+}
+
 public struct Session: Identifiable, Codable, Hashable, Sendable {
     public let id: UUID
     public var title: String
@@ -441,6 +487,12 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
     public var pendingHandoff: PendingHandoff?
     /// The GitHub issue this session was started from, if any.
     public var linkedIssue: IssueLink?
+    /// Set while this session is shared to its repository's `origin`.
+    public var share: SessionShare?
+    /// Set when this session was taken over from someone else's share.
+    public var sharedFrom: ShareOrigin?
+    /// The pull request whose "share this session?" prompt was declined.
+    public var sharePromptDismissedPR: Int?
     /// Raw PTY byte stream retained across launches and replayed into
     /// SwiftTerm. Capped by the app before persistence.
     public var terminalScrollback: Data
@@ -478,6 +530,9 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
         nativeTranscriptPath: URL? = nil,
         pendingHandoff: PendingHandoff? = nil,
         linkedIssue: IssueLink? = nil,
+        share: SessionShare? = nil,
+        sharedFrom: ShareOrigin? = nil,
+        sharePromptDismissedPR: Int? = nil,
         terminalScrollback: Data = Data(),
         createdAt: Date = Date(),
         lastActiveAt: Date = Date(),
@@ -503,6 +558,9 @@ public struct Session: Identifiable, Codable, Hashable, Sendable {
         self.nativeTranscriptPath = nativeTranscriptPath
         self.pendingHandoff = pendingHandoff
         self.linkedIssue = linkedIssue
+        self.share = share
+        self.sharedFrom = sharedFrom
+        self.sharePromptDismissedPR = sharePromptDismissedPR
         self.terminalScrollback = terminalScrollback
         self.createdAt = createdAt
         self.lastActiveAt = lastActiveAt

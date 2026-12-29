@@ -618,6 +618,18 @@ struct DetailColumn: View {
                     store.lastOperationError = nil
                 }
             }
+            if let session = store.selectedSession, let pullRequest = store.sharePromptPullRequest(for: session) {
+                FlotillaBanner(
+                    "PR #\(pullRequest) is open. Share this session so reviewers can see how it came together?",
+                    style: .info,
+                    actionTitle: "Share…",
+                    action: { navigator.presentedSheet = .shareSession(session.id) },
+                    dismissAction: { store.dismissSharePrompt(sessionID: session.id, pullRequest: pullRequest) }
+                )
+                .padding(.horizontal, FlotillaSpacing.medium)
+                .padding(.vertical, FlotillaSpacing.small)
+                .accessibilityIdentifier("SessionSharePrompt")
+            }
         }
     }
 }

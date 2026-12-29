@@ -26,6 +26,39 @@ public protocol GhServiceProtocol: Sendable {
     func openIssues(search: String, limit: Int, at repoPath: URL) async throws -> [GhIssue]
     /// One issue including its body.
     func issue(number: Int, at repoPath: URL) async throws -> GhIssue
+
+    // MARK: Session sharing
+
+    /// The signed-in user's login (`gh api user`).
+    func currentLogin(at repoPath: URL) async throws -> String
+    /// Whether the repository is public, private or internal.
+    func repositoryVisibility(at repoPath: URL) async throws -> RepositoryVisibility
+    /// The number of `branch`'s pull request, open or not; `nil` when it has none.
+    func pullRequestNumber(forBranch branch: String, at repoPath: URL) async throws -> Int?
+    /// The repository's open pull requests, newest first.
+    func openPullRequests(limit: Int, at repoPath: URL) async throws -> [GhPullRequestSummary]
+    /// Creates the comment, or edits `commentID` in place when it still
+    /// exists. Returns the comment's id either way.
+    func upsertComment(onPullRequest number: Int, body: String, commentID: Int?, at repoPath: URL) async throws -> Int
+    /// Deleting a comment that is already gone succeeds.
+    func deleteComment(id: Int, at repoPath: URL) async throws
+}
+
+public struct GhPullRequestSummary: Identifiable, Equatable, Sendable, Decodable {
+    public var number: Int
+    public var title: String
+    public var headRefName: String
+    public var id: Int { number }
+
+    public init(number: Int, title: String, headRefName: String) {
+        self.number = number
+        self.title = title
+        self.headRefName = headRefName
+    }
+}
+
+public enum RepositoryVisibility: String, Sendable, Equatable {
+    case `public`, `private`, `internal`
 }
 
 /// Real `gh` integration. Invoked by absolute path rather than relying on
@@ -213,5 +246,78 @@ public struct GhService: GhServiceProtocol {
             throw GitServiceError.ghCommandFailed(exitCode: result.exitCode, stderr: result.stderr)
         }
         return result.stdout
+    }
+
+    // MARK: Session sharing
+
+    public func currentLogin(at repoPath: URL) async throws -> String {
+        try await output(["api", "user", "-q", ".login"], at: repoPath)
+    }
+
+    public func repositoryVisibility(at repoPath: URL) async throws -> RepositoryVisibility {
+        let value = try await output(["repo", "view", "--json", "visibility", "-q", ".visibility"], at: repoPath)
+        return RepositoryVisibility(rawValue: value.lowercased()) ?? .private
+    }
+
+    public func pullRequestNumber(forBranch branch: String, at repoPath: URL) async throws -> Int? {
+        let result = try await runner.run(["pr", "view", branch, "--json", "number", "-q", ".number"], executable: ghExecutable, workingDirectory: repoPath)
+        if result.exitCode == 0 {
+            return Int(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        guard result.stderr.localizedCaseInsensitiveContains("no pull requests found") else {
+            throw GitServiceError.ghCommandFailed(exitCode: result.exitCode, stderr: result.stderr)
+        }
+        return nil
+    }
+
+    public func openPullRequests(limit: Int, at repoPath: URL) async throws -> [GhPullRequestSummary] {
+        let json = try await output(["pr", "list", "--state", "open", "--limit", String(limit), "--json", "number,title,headRefName"], at: repoPath)
+        return try JSONDecoder().decode([GhPullRequestSummary].self, from: Data(json.utf8))
+    }
+
+    /// `{owner}/{repo}` is filled in by `gh api` itself from the repository
+    /// it runs in. A PATCH on a comment someone deleted returns 404, which
+    /// falls through to creating a fresh one.
+    public func upsertComment(onPullRequest number: Int, body: String, commentID: Int?, at repoPath: URL) async throws -> Int {
+        if let commentID {
+            let result = try await runner.run(
+                ["api", "-X", "PATCH", "repos/{owner}/{repo}/issues/comments/\(commentID)", "-f", "body=\(body)", "-q", ".id"],
+                executable: ghExecutable,
+                workingDirectory: repoPath
+            )
+            if result.exitCode == 0, let id = Int(result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)) {
+                return id
+            }
+            guard result.stderr.contains("404") || result.stdout.contains("Not Found") else {
+                throw GitServiceError.ghCommandFailed(exitCode: result.exitCode, stderr: result.stderr)
+            }
+        }
+        let created = try await output(
+            ["api", "-X", "POST", "repos/{owner}/{repo}/issues/\(number)/comments", "-f", "body=\(body)", "-q", ".id"],
+            at: repoPath
+        )
+        guard let id = Int(created) else {
+            throw GitServiceError.ghCommandFailed(exitCode: 0, stderr: "gh returned no comment id: \(created)")
+        }
+        return id
+    }
+
+    public func deleteComment(id: Int, at repoPath: URL) async throws {
+        let result = try await runner.run(
+            ["api", "-X", "DELETE", "repos/{owner}/{repo}/issues/comments/\(id)"],
+            executable: ghExecutable,
+            workingDirectory: repoPath
+        )
+        guard result.exitCode == 0 || result.stderr.contains("404") || result.stdout.contains("Not Found") else {
+            throw GitServiceError.ghCommandFailed(exitCode: result.exitCode, stderr: result.stderr)
+        }
+    }
+
+    private func output(_ arguments: [String], at repoPath: URL) async throws -> String {
+        let result = try await runner.run(arguments, executable: ghExecutable, workingDirectory: repoPath)
+        guard result.exitCode == 0 else {
+            throw GitServiceError.ghCommandFailed(exitCode: result.exitCode, stderr: result.stderr)
+        }
+        return result.stdout.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }

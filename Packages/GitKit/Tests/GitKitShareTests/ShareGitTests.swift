@@ -96,11 +96,7 @@ final class ShareGitTests: XCTestCase {
         let (sender, _) = try await makeDirtySender()
         let before = try await checkoutState(sender)
 
-        let snapshot = try await share.createSnapshot(
-            at: sender,
-            files: [".flotilla-share/manifest.json": Data("{}".utf8)],
-            message: "Flotilla share test"
-        )
+        let snapshot = try await share.createSnapshot(at: sender, message: "Flotilla share test") { _, _ in [".flotilla-share/manifest.json": Data("{}".utf8)] }
 
         let after = try await checkoutState(sender)
         XCTAssertEqual(after, before, "sharing must not touch HEAD, index, stash or working tree")
@@ -118,13 +114,13 @@ final class ShareGitTests: XCTestCase {
         let (sender, _) = try await makeDirtySender()
         try await git(["add", "-A"], at: sender)
         try await git(["commit", "--quiet", "-m", "everything"], at: sender)
-        let snapshot = try await share.createSnapshot(at: sender, files: [".flotilla-share/m": Data("x".utf8)], message: "m")
+        let snapshot = try await share.createSnapshot(at: sender, message: "m") { _, _ in [".flotilla-share/m": Data("x".utf8)] }
         XCTAssertFalse(snapshot.hasUncommittedChanges)
     }
 
     func testRecipientGetsTheSendersExactStateOnANewBranch() async throws {
         let (sender, origin) = try await makeDirtySender()
-        let snapshot = try await share.createSnapshot(at: sender, files: [".flotilla-share/manifest.json": Data(#"{"format":"flotilla-share/1"}"#.utf8)], message: "m")
+        let snapshot = try await share.createSnapshot(at: sender, message: "m") { _, _ in [".flotilla-share/manifest.json": Data(#"{"format":"flotilla-share/1"}"#.utf8)] }
         let ref = "refs/flotilla/shares/sender/fix-8f3a91c2"
         try await share.push(snapshot.sha, to: ref, remote: "origin", at: sender)
 
@@ -163,10 +159,10 @@ final class ShareGitTests: XCTestCase {
     func testReshareOverwritesAndUnshareRemovesAndPrunes() async throws {
         let (sender, origin) = try await makeDirtySender()
         let ref = "refs/flotilla/shares/sender/x-1"
-        let first = try await share.createSnapshot(at: sender, files: [".flotilla-share/m": Data("1".utf8)], message: "1")
+        let first = try await share.createSnapshot(at: sender, message: "1") { _, _ in [".flotilla-share/m": Data("1".utf8)] }
         try await share.push(first.sha, to: ref, remote: "origin", at: sender)
         try write("more\n", "more.txt", in: sender)
-        let second = try await share.createSnapshot(at: sender, files: [".flotilla-share/m": Data("2".utf8)], message: "2")
+        let second = try await share.createSnapshot(at: sender, message: "2") { _, _ in [".flotilla-share/m": Data("2".utf8)] }
         try await share.push(second.sha, to: ref, remote: "origin", at: sender)
         let value6 = try await git(["rev-parse", ref], at: origin)
         XCTAssertEqual(value6, second.sha)
@@ -186,7 +182,7 @@ final class ShareGitTests: XCTestCase {
 
     func testBareCacheReadsSharesStraightFromAURL() async throws {
         let (sender, origin) = try await makeDirtySender()
-        let snapshot = try await share.createSnapshot(at: sender, files: [".flotilla-share/m": Data("hello".utf8)], message: "m")
+        let snapshot = try await share.createSnapshot(at: sender, message: "m") { _, _ in [".flotilla-share/m": Data("hello".utf8)] }
         try await share.push(snapshot.sha, to: "refs/flotilla/shares/s/one-1", remote: "origin", at: sender)
 
         let cache = root.appendingPathComponent("cache.git")
@@ -205,7 +201,7 @@ final class ShareGitTests: XCTestCase {
         let (sender, _) = try await makeDirtySender()
         try write("x", ".flotilla-share/stray", in: sender)
         do {
-            _ = try await share.createSnapshot(at: sender, files: [:], message: "m")
+            _ = try await share.createSnapshot(at: sender, message: "m") { _, _ in [:] }
             XCTFail("expected refusal")
         } catch let error as ShareGitError {
             XCTAssertEqual(error, .packageDirectoryExists)

@@ -1,26 +1,26 @@
 import Foundation
 
 /// A question an agent put to the user, normalized across providers.
-struct TranscriptQuestion: Identifiable, Sendable, Equatable {
-    struct Option: Sendable, Equatable {
-        var label: String
-        var description: String?
-        var isRecommended: Bool
+public struct TranscriptQuestion: Identifiable, Sendable, Equatable {
+    public struct Option: Sendable, Equatable {
+        public var label: String
+        public var description: String?
+        public var isRecommended: Bool
     }
 
-    let id: String
-    var header: String?
-    var prompt: String
-    var options: [Option]
+    public let id: String
+    public var header: String?
+    public var prompt: String
+    public var options: [Option]
     /// The chosen labels, or the text the user typed instead.
-    var answers: [String] = []
-    var note: String?
+    public var answers: [String] = []
+    public var note: String?
 
-    func option(forAnswer answer: String) -> Option? {
+    public func option(forAnswer answer: String) -> Option? {
         options.first { $0.label == answer }
     }
 
-    var otherOptions: [Option] {
+    public var otherOptions: [Option] {
         options.filter { !answers.contains($0.label) }
     }
 }

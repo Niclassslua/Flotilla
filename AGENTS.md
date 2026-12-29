@@ -84,7 +84,7 @@ Flotilla/
 ├── docs/                          # Long-form references (provider hooks, UI vocabulary)
 ├── FlotillaUnitTests/             # Unit and local integration tests, grouped by subsystem
 ├── FlotillaUITests/               # UI tests
-├── Packages/                      # 11 local Swift packages
+├── Packages/                      # 12 local Swift packages
 ├── project.yml                    # XcodeGen specification
 ├── Makefile                       # Build automation
 ├── .impeccable.md                 # Brand/design guidelines
@@ -100,6 +100,7 @@ Flotilla/
 | `docs/providers/` | Per-provider reference: every hook, screen string, dialog, storage path and model query Flotilla relies on, with the CLI version it was verified against, captured fixtures (`FlotillaUnitTests/ProviderFixtures`), and an update checklist. Read the provider's page before touching its integration or after it ships a new release |
 | `docs/commit-attribution.md` | Attribution modes, marker protocol, local persistence, rewrite matching, and limitations |
 | `docs/session-handoff.md` | Moving a live session between agents: the codec layer, the transaction, every agent's transcript format, and how to add a fifth agent |
+| `docs/session-sharing.md` | Sharing a session with a teammate through the repository's `origin`: share refs, the `flotilla-share/1` package, redaction, take-over, and how it was verified |
 | `docs/companion.md` | iPhone companion: architecture, pairing handshake, protocol, error surfaces, and the assumptions made building it |
 | `docs/testing.md` | Testing policy: behavioral contracts, assertion quality, isolation, and choosing the right test layer |
 | `docs/test-suite-audit.md` | Dated test-value findings, cleanup priorities, and complete inventory link |
@@ -233,9 +234,10 @@ HooksKit       → SessionKit, ProcessKit
 TranscriptKit  → SessionKit
 CompanionKit   → SessionKit, TranscriptKit
 FlotillaCore   → FlotillaCoreFFI, SessionKit, TranscriptKit
+TranscriptUI   → SessionKit, CompanionKit, DesignSystem, Textual (external)
 
 Flotilla (app)          → all packages
-FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKit, Textual (external)
+FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKit, TranscriptUI, Textual (external)
 ```
 
 ### Package Reference
@@ -253,6 +255,7 @@ FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKi
 | **CompanionKit** | iPhone companion wire protocol: Codable models and messages, pairing link, Ed25519/X25519/ChaChaPoly handshake and sealed channel, Network.framework server/client, interface classification. macOS + iOS | None |
 | **FlotillaCore** | Swift wrapper around the Rust core (`core/`, see `docs/rust-core.md`): generated UniFFI bindings, `CoreEventStream`, mapping into `SessionKit` types. macOS only — never link it into the companion | Rust core (built by `make core`) |
 | **TranscriptKit** | CanonicalEntry, TranscriptReading/TranscriptWriting codecs, ToolCallPairing, TranscriptCodecRegistry — reads and writes agents' native transcripts so a session can move between agents | None |
+| **TranscriptUI** | Transcript layout model, in-transcript search and message rows shared by the companion and the Mac's shared-session viewer | Textual |
 
 ### Package Structure Convention
 
@@ -303,6 +306,24 @@ cannot offer an impossible move.
 **See `docs/session-handoff.md`** for the codec layer, the transaction, every
 agent's transcript format, how to verify a codec against a real CLI, and the
 invariants that will bite you when changing this area.
+
+## Session Sharing
+
+A session can be shared with a teammate through the repository's own `origin`
+— no Flotilla server. Share Session… snapshots the worktree (commits not yet
+pushed, uncommitted and untracked files, `.gitignore` respected) plus a
+redacted transcript into one commit on `refs/flotilla/shares/<login>/…`,
+without touching the sender's branch, index or files. The recipient lists
+shares with Import Shared Session…, reads one in a read-only window, or takes
+it over: a new worktree and branch with the sender's uncommitted changes, and
+the conversation transcoded into the agent of their choice (Cursor excluded).
+A take-over is a copy. An optional PR comment names the ref, never the
+transcript.
+
+`SessionShareService` (sender) and `SharedSessionImporter` (recipient) sit on
+`ShareGit` (GitKit) and the TranscriptKit codecs. **See
+`docs/session-sharing.md`** for the package format, the git plumbing, the
+redaction rules and the live verification recipe.
 
 ## Key Domain Models
 

@@ -299,7 +299,7 @@ struct FlotillaShell: View {
     private func isOverlayStyleSheet(_ sheet: WorkspaceSheet) -> Bool {
         switch sheet {
         case .createSession, .commandPalette: true
-        case .shortcuts, .restore, .deleteSession, .onboarding: false
+        case .shortcuts, .restore, .deleteSession, .onboarding, .shareSession, .sharedSessions: false
         }
     }
 
@@ -502,6 +502,15 @@ struct FlotillaShell: View {
             } else {
                 Color.clear.onAppear { navigator.presentedSheet = nil }
             }
+        case .shareSession(let sessionID):
+            ShareSessionSheet(sessionID: sessionID, store: store) { navigator.presentedSheet = nil }
+        case .sharedSessions(let projectID):
+            SharedSessionsSheet(
+                projectID: projectID,
+                store: store,
+                onOpenSession: { openSession($0) },
+                onDismiss: { navigator.presentedSheet = nil }
+            )
         case .onboarding:
             OnboardingPresenter(
                 store: store,
@@ -601,6 +610,13 @@ struct FlotillaShell: View {
             openSettings()
         case .showShortcuts:
             navigator.presentedSheet = .shortcuts
+        case .shareSession:
+            if let sessionID = store.selectedSessionID { navigator.presentedSheet = .shareSession(sessionID) }
+        case .importSharedSession:
+            let projectID = navigator.selectedProjectID ?? store.selectedSession?.projectID
+            navigator.presentedSheet = .sharedSessions(projectID: projectID)
+        case .openSharedSession:
+            navigator.presentedSheet = .sharedSessions(projectID: nil)
         }
     }
 }

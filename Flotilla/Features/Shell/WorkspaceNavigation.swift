@@ -36,6 +36,9 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
     case restoreSessions
     case showSettings
     case showShortcuts
+    case shareSession
+    case importSharedSession
+    case openSharedSession
 
     var id: Self { self }
 
@@ -44,7 +47,8 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
     /// `WorkspaceCommandTests.testNoTwoCommandsShareADestination`.
     var destination: WorkspaceDestination? {
         switch self {
-        case .newSession, .newSessionFromIssue, .restoreSessions, .showSettings, .showShortcuts: nil
+        case .newSession, .newSessionFromIssue, .restoreSessions, .showSettings, .showShortcuts,
+             .shareSession, .importSharedSession, .openSharedSession: nil
         case .showHome: .home
         case .showSessions: .sessions(.focus)
         case .showGrid: .sessions(.grid)
@@ -75,6 +79,9 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .restoreSessions: "Restore stopped sessions"
         case .showSettings: "Open Settings"
         case .showShortcuts: "Keyboard shortcuts"
+        case .shareSession: "Share session…"
+        case .importSharedSession: "Import shared session…"
+        case .openSharedSession: "Open shared session…"
         }
     }
 
@@ -95,6 +102,9 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .restoreSessions: "Restart finished or crashed sessions"
         case .showSettings: "Configure agents, sessions, and worktrees"
         case .showShortcuts: "Reference for navigation and session commands"
+        case .shareSession: "Publish the selected session to its repository for a teammate"
+        case .importSharedSession: "Read or take over a session a teammate shared"
+        case .openSharedSession: "Read a shared session from any repository"
         }
     }
 
@@ -115,6 +125,9 @@ enum WorkspaceCommand: String, CaseIterable, Identifiable {
         case .restoreSessions: "arrow.clockwise"
         case .showSettings: "gearshape"
         case .showShortcuts: "keyboard"
+        case .shareSession: "square.and.arrow.up"
+        case .importSharedSession: "square.and.arrow.down"
+        case .openSharedSession: "text.bubble"
         }
     }
 }

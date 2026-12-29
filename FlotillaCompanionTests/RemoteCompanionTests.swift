@@ -3,6 +3,7 @@ import Network
 import SessionKit
 import CompanionKit
 @testable import FlotillaCompanion
+import TranscriptUI
 
 /// A Mac stand-in: a real `CompanionServer` on loopback that answers requests
 /// and can push fleet snapshots.

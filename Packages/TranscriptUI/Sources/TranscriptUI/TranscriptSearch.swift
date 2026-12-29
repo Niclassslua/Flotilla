@@ -1,21 +1,69 @@
 import Foundation
+import SwiftUI
+import DesignSystem
 
 /// One hit while searching the currently rendered transcript.
-struct TranscriptSearchMatch: Identifiable, Equatable {
-    let id: String
+public struct TranscriptSearchMatch: Identifiable, Equatable, Sendable {
+    public let id: String
     /// The `TranscriptItem` to scroll to — a tool match's item is its group.
-    let itemID: String
+    public let itemID: String
     /// Set when the match is inside a tool group or a question's collapsed
-    /// options: the `expandedGroups` key that reveals it.
-    let groupID: String?
-    let excerpt: String
+    /// options: the key that reveals it.
+    public let groupID: String?
+    /// The tool call within that group, to scroll to once it's expanded.
+    public var callID: String?
+    public let excerpt: String
+}
+
+/// Marks a search term in rendered text: every occurrence, more strongly in
+/// the item the search is currently on.
+public struct TranscriptHighlight: Hashable, Sendable {
+    public let query: String
+    public let isCurrent: Bool
+
+    /// `nil` for a blank query, so callers can pass the search field as it is.
+    public init?(query: String, isCurrent: Bool = false) {
+        let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !needle.isEmpty else { return nil }
+        self.query = needle
+        self.isCurrent = isCurrent
+    }
+
+    public func matches(_ text: String) -> Bool {
+        text.range(of: query, options: .caseInsensitive) != nil
+    }
+
+    public func attributed(_ text: String) -> AttributedString {
+        applied(to: AttributedString(text))
+    }
+
+    public func applied(to text: AttributedString) -> AttributedString {
+        var output = text
+        var searchStart = output.startIndex
+        while searchStart < output.endIndex,
+              let range = output[searchStart...].range(of: query, options: .caseInsensitive) {
+            // Inline-code styling is merged over the run later and would
+            // replace the highlight's background, so the code intent gives
+            // way to a plain monospaced font here.
+            for run in output[range].runs {
+                if let intent = run.inlinePresentationIntent, intent.contains(.code) {
+                    output[run.range].inlinePresentationIntent = intent.subtracting(.code)
+                    output[run.range].font = .system(.callout, design: .monospaced)
+                }
+            }
+            output[range].backgroundColor = isCurrent ? FlotillaColors.warning : FlotillaColors.warning.opacity(0.35)
+            if isCurrent { output[range].foregroundColor = .black }
+            searchStart = range.upperBound
+        }
+        return output
+    }
 }
 
 /// Searches only what's already loaded: user/assistant text, system notes,
 /// failed-turn messages, question cards, and tool call input/output. Never fetches older
 /// history.
-enum TranscriptSearch {
-    static func matches(in items: [TranscriptItem], query: String) -> [TranscriptSearchMatch] {
+public enum TranscriptSearch {
+    public static func matches(in items: [TranscriptItem], query: String) -> [TranscriptSearchMatch] {
         let needle = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !needle.isEmpty else { return [] }
 
@@ -33,14 +81,14 @@ enum TranscriptSearch {
             case .toolGroup(let groupID, let calls):
                 for call in calls {
                     if let excerpt = excerpt(in: call.tool, matching: needle) {
-                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#tool", itemID: groupID, groupID: groupID, excerpt: excerpt))
+                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#tool", itemID: groupID, groupID: groupID, callID: call.id, excerpt: excerpt))
                     }
                     for key in call.input.keys.sorted() {
                         guard let value = call.input[key], let excerpt = excerpt(in: value, matching: needle) else { continue }
-                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#input#\(key)", itemID: groupID, groupID: groupID, excerpt: excerpt))
+                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#input#\(key)", itemID: groupID, groupID: groupID, callID: call.id, excerpt: excerpt))
                     }
                     if let output = call.output, let excerpt = excerpt(in: output, matching: needle) {
-                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#output", itemID: groupID, groupID: groupID, excerpt: excerpt))
+                        results.append(TranscriptSearchMatch(id: "\(groupID)#\(call.id)#output", itemID: groupID, groupID: groupID, callID: call.id, excerpt: excerpt))
                     }
                 }
             case .questions(let id, let call, let questions):

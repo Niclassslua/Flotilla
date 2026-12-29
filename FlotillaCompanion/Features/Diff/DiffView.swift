@@ -1,6 +1,7 @@
 import SwiftUI
 import DesignSystem
 import CompanionKit
+import TranscriptUI
 
 /// Shows a value fetched from the Mac: a spinner, an error with Retry, or the
 /// content.

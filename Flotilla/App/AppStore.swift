@@ -61,6 +61,8 @@ final class AppStore {
     /// Legality is decided by the Rust core (docs/rust-core.md).
     private let statusMachine = SessionStatusMachine.rustCore
     private let handoffService: HandoffService
+    let shareService: SessionShareService
+    let sharedSessionImporter: SharedSessionImporter
     /// Sessions whose handoff destination has not yet proved it can run.
     @ObservationIgnored
     private var handoffProbation: Set<UUID> = []
@@ -110,6 +112,12 @@ final class AppStore {
         self.corePilot = corePilot
         let processStarter: any SessionProcessStarting = corePilot ?? NoOpSessionProcessStarter()
         self.handoffService = handoffService ?? HandoffService(processManager: processStarter)
+        let shareGit = ShareGit()
+        self.shareService = SessionShareService(shareGit: shareGit, ghService: ghService)
+        self.sharedSessionImporter = SharedSessionImporter(
+            shareGit: shareGit,
+            cacheDirectory: supportDirectory.appendingPathComponent("SharedSessions", isDirectory: true)
+        )
         self.repository = repository
         self.kanbanStore = KanbanStore(repository: repository)
         self.gitService = gitService
@@ -638,6 +646,148 @@ final class AppStore {
         Task { [weak self] in
             try? await Task.sleep(for: window)
             await self?.settleHandoff(sessionID: sessionID, startedAt: handoff.startedAt)
+        }
+    }
+
+    // MARK: - Session sharing
+
+    /// Why Share is unavailable for `session`, or `nil` to offer it.
+    func shareUnavailableReason(for session: Session) -> String? {
+        shareService.unavailableReason(for: session)
+    }
+
+    /// Reads, slices and redacts the session for the Share sheet. Nothing
+    /// leaves the Mac until `publishShare`.
+    func prepareShare(sessionID: UUID) async throws -> SessionShareService.Draft {
+        guard let session = sessions.first(where: { $0.id == sessionID }) else {
+            throw SessionShareService.ShareError.emptyConversation
+        }
+        return try await shareService.prepare(session)
+    }
+
+    /// Pushes the share and records it on the session. Returns a non-fatal
+    /// warning when the share went out but its PR comment did not.
+    @discardableResult
+    func publishShare(_ draft: SessionShareService.Draft, linking pullRequest: Int?) async throws -> String? {
+        let (share, commentError) = try await shareService.publish(draft, linking: pullRequest)
+        if let index = sessions.firstIndex(where: { $0.id == draft.session.id }) {
+            sessions[index].share = share
+            // Choosing "Don't link" answers the prompt for this PR too.
+            if pullRequest == nil, let offered = draft.pullRequest { sessions[index].sharePromptDismissedPR = offered }
+            try persistShareChange(sessions[index])
+        }
+        return commentError.map { "Shared, but the pull request comment failed: \($0.localizedDescription)" }
+    }
+
+    /// The pull request to offer sharing this session on, if any.
+    func sharePromptPullRequest(for session: Session) -> Int? {
+        guard shareUnavailableReason(for: session) == nil else { return nil }
+        return SessionShareService.pullRequestToOffer(
+            session: session,
+            isCollaborative: projects.first { $0.id == session.projectID }?.isCollaborative ?? false,
+            pullRequest: ciStatusStore.status(for: session.id)?.pullRequest
+        )
+    }
+
+    func dismissSharePrompt(sessionID: UUID, pullRequest: Int) {
+        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        sessions[index].sharePromptDismissedPR = pullRequest
+        do {
+            try persistShareChange(sessions[index])
+        } catch {
+            lastOperationError = "Couldn't save: \(error.localizedDescription)"
+        }
+    }
+
+    func setProjectCollaborative(id: UUID, _ isCollaborative: Bool) {
+        guard let index = projects.firstIndex(where: { $0.id == id }) else { return }
+        projects[index].isCollaborative = isCollaborative
+        if let corePilot {
+            corePilot.saveProject(projects[index], in: self)
+            return
+        }
+        do {
+            try repository.save(projects[index])
+        } catch {
+            lastOperationError = "Couldn't save the project: \(error.localizedDescription)"
+        }
+    }
+
+    func unshareSession(sessionID: UUID) async throws {
+        guard let index = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        try await shareService.unshare(sessions[index])
+        guard let current = sessions.firstIndex(where: { $0.id == sessionID }) else { return }
+        sessions[current].share = nil
+        try persistShareChange(sessions[current])
+    }
+
+    /// Creates a new session from someone else's share: new worktree on a new
+    /// branch with their uncommitted changes, their conversation transcoded
+    /// into `target`, resumed without re-sending the goal. A copy — nothing
+    /// links back to the sender's session (spec Q9, Q18).
+    @discardableResult
+    func importSharedSession(
+        _ listing: SharedSessionImporter.Listing,
+        projectID: UUID,
+        target: AgentKind,
+        branch: String
+    ) async throws -> UUID {
+        guard repository.acceptsMutations else {
+            throw SharedSessionImporter.ImportError.unreadable("Persistent session storage is unavailable.")
+        }
+        guard let project = projects.first(where: { $0.id == projectID }), let manifest = listing.manifest else {
+            throw SharedSessionImporter.ImportError.unreadable("The project for this share is no longer open.")
+        }
+        let takeOver = try await sharedSessionImporter.takeOver(
+            listing,
+            projectRoot: project.rootPath,
+            target: target,
+            branch: branch,
+            worktreeBaseDirectory: worktreeBaseDirectoryProvider()
+        )
+        let session = Session(
+            title: manifest.session.title,
+            goal: manifest.session.goal,
+            agent: target,
+            projectID: project.id,
+            workingDirectory: takeOver.worktree.worktreePath,
+            worktree: takeOver.worktree,
+            agentSessionID: takeOver.handle.nativeSessionID,
+            nativeTranscriptPath: takeOver.handle.transcriptURL,
+            linkedIssue: manifest.session.linkedIssueNumber.flatMap { number in
+                guard let title = manifest.session.linkedIssueTitle,
+                      let url = manifest.session.linkedIssueURL.flatMap(URL.init(string:)) else { return nil }
+                return IssueLink(number: number, title: title, url: url)
+            },
+            sharedFrom: ShareOrigin(
+                senderLogin: manifest.sender.githubLogin,
+                refName: listing.share.remoteRef,
+                snapshotSHA: listing.share.sha,
+                sharedAt: manifest.sharedAt,
+                sourceAgent: manifest.session.agent
+            )
+        )
+        do {
+            try persistShareChange(session)
+            try await (corePilot as (any SessionProcessStarting)? ?? NoOpSessionProcessStarter())
+                .startSession(session, deliverGoal: false)
+        } catch {
+            _ = await corePilot?.terminate(sessionID: session.id, includingDetached: true)
+            try? repository.delete(sessionID: session.id)
+            await sharedSessionImporter.discard(takeOver)
+            throw error
+        }
+        _ = reload()
+        selectedSessionID = session.id
+        return session.id
+    }
+
+    /// Sessions are written through the core when it runs them.
+    private func persistShareChange(_ session: Session) throws {
+        if let corePilot {
+            corePilot.saveSession(session, in: self)
+        } else {
+            try repository.save(session)
         }
     }
 

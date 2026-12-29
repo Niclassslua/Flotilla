@@ -2,6 +2,7 @@ import Foundation
 import Observation
 import SessionKit
 import CompanionKit
+import TranscriptUI
 
 /// Simulated Macs for the UI prototype. Intents behave plausibly — a prompt
 /// starts a turn that streams at the provider's granularity, an answer

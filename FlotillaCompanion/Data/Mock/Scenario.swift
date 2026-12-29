@@ -1,6 +1,7 @@
 import Foundation
 import SessionKit
 import CompanionKit
+import TranscriptUI
 
 /// A scripted situation from `Ideas/mobile-companion/prototype.md`. Run from
 /// the debug menu or at launch with `-scenario <rawValue>`.

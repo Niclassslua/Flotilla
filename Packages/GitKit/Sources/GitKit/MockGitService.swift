@@ -277,6 +277,52 @@ public final class MockGhService: GhServiceProtocol, @unchecked Sendable {
         }
         return issue
     }
+
+    // MARK: Session sharing
+
+    public var loginToReturn = "octocat"
+    public var openPullRequestsToReturn: [GhPullRequestSummary] = []
+
+    public func openPullRequests(limit: Int, at repoPath: URL) async throws -> [GhPullRequestSummary] {
+        openPullRequestsToReturn
+    }
+
+    public var visibilityToReturn: RepositoryVisibility = .private
+    public var pullRequestByBranch: [String: Int] = [:]
+    public var shareErrorToThrow: Error?
+    /// Comment id → body, as the fake PR holds them.
+    @Locked public private(set) var comments: [Int: String] = [:]
+    @Locked public private(set) var deletedCommentIDs: [Int] = []
+    private var nextCommentID = 1000
+
+    public func currentLogin(at repoPath: URL) async throws -> String {
+        if let shareErrorToThrow { throw shareErrorToThrow }
+        return loginToReturn
+    }
+
+    public func repositoryVisibility(at repoPath: URL) async throws -> RepositoryVisibility {
+        visibilityToReturn
+    }
+
+    public func pullRequestNumber(forBranch branch: String, at repoPath: URL) async throws -> Int? {
+        pullRequestByBranch[branch]
+    }
+
+    public func upsertComment(onPullRequest number: Int, body: String, commentID: Int?, at repoPath: URL) async throws -> Int {
+        if let shareErrorToThrow { throw shareErrorToThrow }
+        if let commentID, comments[commentID] != nil {
+            comments[commentID] = body
+            return commentID
+        }
+        nextCommentID += 1
+        comments[nextCommentID] = body
+        return nextCommentID
+    }
+
+    public func deleteComment(id: Int, at repoPath: URL) async throws {
+        comments[id] = nil
+        deletedCommentIDs.append(id)
+    }
 }
 
 /// Serializes a recorded-call array. The mocks' async methods run on the

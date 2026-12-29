@@ -182,6 +182,20 @@ public struct ClaudeTranscriptCodec: TranscriptLineReading, TranscriptWriting {
             // garbled history, so they are left behind with the agent.
             if record["isSidechain"] as? Bool == true { continue }
 
+            // A prompt typed while the agent is mid-turn is recorded only as
+            // an attachment, with no `user` record of its own.
+            if let prompt = Self.humanQueuedPrompt(in: record) {
+                entries.append(contentsOf: Self.entries(
+                    from: ["role": "user", "content": prompt],
+                    type: "user",
+                    isMeta: false,
+                    isTurnCompanion: false,
+                    cwd: record["cwd"] as? String,
+                    timestamp: Self.parseTimestamp(record["timestamp"] as? String)
+                ))
+                continue
+            }
+
             guard let type = record["type"] as? String,
                   type == "user" || type == "assistant",
                   let message = record["message"] as? [String: Any] else { continue }
@@ -229,6 +243,18 @@ public struct ClaudeTranscriptCodec: TranscriptLineReading, TranscriptWriting {
     // MARK: - Record decoding
 
     private static let syntheticNoOpModel = "<synthetic>"
+
+    /// The content of a `queued_command` attachment a person typed: a string,
+    /// or blocks when it carries pasted images. Queued task notifications and
+    /// messages from other agents share the record type and are not prompts.
+    private static func humanQueuedPrompt(in record: [String: Any]) -> Any? {
+        guard record["type"] as? String == "attachment",
+              let attachment = record["attachment"] as? [String: Any],
+              attachment["type"] as? String == "queued_command",
+              attachment["commandMode"] as? String == "prompt",
+              (attachment["origin"] as? [String: Any])?["kind"] as? String == "human" else { return nil }
+        return attachment["prompt"]
+    }
 
     private static func entries(
         from message: [String: Any],
