@@ -86,12 +86,14 @@ final class WorkspaceNavigatorHistoryTests: XCTestCase {
     func testNilSelectedSessionIDLeavesDeletedSession() {
         let navigator = makeNavigator()
         let session = UUID()
+        navigator.presentation = .grid
         navigator.selection = .session(session)
         XCTAssertEqual(navigator.selectedSessionID, session)
 
         navigator.selectedSessionID = nil
 
         XCTAssertEqual(navigator.selection, .allSessions)
+        XCTAssertEqual(navigator.presentation, .focus, "Losing the open session must not activate the grid")
         XCTAssertNil(navigator.selectedSessionID)
         XCTAssertNil(navigator.focusedSessionID)
     }
@@ -161,9 +163,11 @@ final class WorkspaceNavigatorHistoryTests: XCTestCase {
         let deadSession = UUID()
         let deadProject = UUID()
 
+        navigator.presentation = .grid
         navigator.selection = .session(deadSession)
         navigator.pruneNavigation(sessions: [], projects: [])
         XCTAssertEqual(navigator.selection, .allSessions)
+        XCTAssertEqual(navigator.presentation, .focus)
 
         navigator.selection = .project(deadProject)
         navigator.pruneNavigation(sessions: [], projects: [])

@@ -85,12 +85,19 @@ final class WorkspaceNavigator {
                     selection = .session(newValue)
                 }
             } else {
-                focusedSessionID = nil
-                if case .session = selection {
-                    selection = .allSessions
-                }
+                leaveClosedSession()
             }
         }
+    }
+
+    /// The open session is gone. Falls back to Focus, never to a remembered
+    /// (or default) Grid: nobody asked for the grid here, and while it is up a
+    /// sidebar click toggles a tile instead of opening the session.
+    private func leaveClosedSession() {
+        focusedSessionID = nil
+        guard case .session = selection else { return }
+        presentation = .focus
+        selection = .allSessions
     }
 
     var selectedProjectID: UUID? {
@@ -172,8 +179,7 @@ final class WorkspaceNavigator {
         isNavigatingHistory = true
         switch selection {
         case .session:
-            focusedSessionID = nil
-            selection = .allSessions
+            leaveClosedSession()
         case .project, .projectTool:
             selection = .overview
         case .overview, .allSessions, .smartList:
