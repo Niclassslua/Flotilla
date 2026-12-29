@@ -51,6 +51,22 @@ fn opens_and_upgrades_s0_database_fixtures_and_refuses_unknown_migration() {
     assert_eq!(store_b.load_kanban_boards().unwrap().len(), 1);
     assert_eq!(store_b.load_review_comments(s1.id.clone()).unwrap().len(), 2);
     assert_eq!(store_b.load_reviewed_files(s1.id.clone()).unwrap().len(), 1);
+    // v19/v20 columns round-trip on the upgraded file.
+    let mut shared = s1.clone();
+    shared.share = Some(CoreSessionShareRecord {
+        share_id: "ab12cd34".into(), ref_name: "refs/flotilla/shares/a/x-ab12cd34".into(),
+        last_snapshot_sha: "f00".into(), shared_at_unix_ms: 1_700_000_000_000, pull_request: Some(3), comment_id: None,
+    });
+    shared.share_prompt_dismissed_pr = Some(9);
+    store_b.save_session(shared.clone()).unwrap();
+    let mut project = loaded_b.projects[0].clone();
+    assert!(!project.is_collaborative);
+    project.is_collaborative = true;
+    store_b.save_project(project.clone()).unwrap();
+    let reloaded = store_b.load_all().unwrap();
+    let again = reloaded.sessions.iter().find(|s| s.id == shared.id).unwrap();
+    assert_eq!((&again.share, again.share_prompt_dismissed_pr), (&shared.share, Some(9)));
+    assert!(reloaded.projects.iter().find(|p| p.id == project.id).unwrap().is_collaborative);
     let _ = fs::remove_dir_all(&dir_b);
 
     // C. unknown-migration.sqlite is refused unchanged (no corruption wipe!)
@@ -81,6 +97,9 @@ fn b13_save_preserves_scrollback_and_update_scrollback_allows_trim() {
     let store = CoreSessionStore::open_memory().unwrap();
     let id = Uuid::new_v4().to_string();
     let mut sess = CoreSessionRecord {
+        share: None,
+        shared_from: None,
+        share_prompt_dismissed_pr: None,
         id: id.clone(),
         title: "Scrollback".into(),
         goal: "Goal".into(),

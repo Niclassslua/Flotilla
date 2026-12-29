@@ -823,6 +823,9 @@ mod tests {
 
     fn session(id: &str, project: Option<&str>) -> CoreSessionRecord {
         CoreSessionRecord {
+            share: None,
+            shared_from: None,
+            share_prompt_dismissed_pr: None,
             id: id.into(),
             title: "Fix \"retry\" logic".into(),
             goal: "Make retries back off.".into(),

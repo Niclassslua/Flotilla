@@ -921,3 +921,6 @@ mod tests {
         assert_eq!(file_url_path("file:///a/b c.png"), None);
     }
 }
+
+#[cfg(test)]
+mod resume_tests;

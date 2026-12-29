@@ -4,6 +4,7 @@
 pub mod attribution;
 pub mod commands;
 pub mod parsers;
+pub mod share;
 #[cfg(test)]
 mod tests;
 pub mod worktree;

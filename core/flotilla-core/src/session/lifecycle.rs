@@ -671,6 +671,9 @@ impl SessionEngine {
         };
 
         let record = CoreSessionRecord {
+            share: None,
+            shared_from: None,
+            share_prompt_dismissed_pr: None,
             id: id.clone(),
             title: input.title,
             goal: input.goal,

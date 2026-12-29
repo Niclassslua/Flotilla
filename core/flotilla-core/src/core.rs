@@ -905,6 +905,7 @@ mod tests {
         assert!(initial.sessions.is_empty());
 
         let project = CoreProjectRecord {
+            is_collaborative: false,
             id: "p1".into(),
             name: "Flotilla".into(),
             root_path: "/tmp/flotilla".into(),

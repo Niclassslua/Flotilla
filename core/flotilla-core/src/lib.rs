@@ -12,6 +12,7 @@ pub mod project;
 pub mod runtime;
 pub mod session;
 pub mod settings;
+pub mod share;
 pub mod store;
 pub mod transcript;
 mod swift_compat;

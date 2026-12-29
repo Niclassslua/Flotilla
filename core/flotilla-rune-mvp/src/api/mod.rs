@@ -496,6 +496,7 @@ fn import_project(path: &str, projects: &[CoreProjectRecord]) -> Result<CoreProj
         .into_string()
         .map_err(|_| "The folder path is not valid UTF-8.")?;
     Ok(CoreProjectRecord {
+        is_collaborative: false,
         id: uuid::Uuid::new_v4().to_string(),
         name,
         root_path,

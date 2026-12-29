@@ -48,6 +48,7 @@ pub fn load(bytes: &[u8]) -> Result<FixtureFleet, String> {
         .projects
         .into_iter()
         .map(|project| CoreProjectRecord {
+            is_collaborative: false,
             root_path: format!("/flotilla-fixtures/{}", project.id),
             id: project.id,
             name: project.name,
@@ -89,6 +90,9 @@ pub fn load(bytes: &[u8]) -> Result<FixtureFleet, String> {
             };
             let changed_at = timestamp(&session.status_changed_at)?;
             Ok(CoreSessionRecord {
+                share: None,
+                shared_from: None,
+                share_prompt_dismissed_pr: None,
                 id: session.id,
                 title: session.title,
                 goal: session.goal,

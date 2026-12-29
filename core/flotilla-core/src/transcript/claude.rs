@@ -64,6 +64,13 @@ impl ClaudeCodec {
         Ok(self.read(&crate::swift_compat::non_empty_lines(&contents)))
     }
 
+    /// The records Claude itself loads after its last `/compact`: summary,
+    /// then the preserved pre-boundary span, then everything after.
+    pub fn read_for_resume(&self, path: String) -> Result<Vec<CanonicalEntry>> {
+        let contents = read_string(Path::new(&path))?;
+        Ok(self.read(&resumable_lines(&crate::swift_compat::non_empty_lines(&contents))))
+    }
+
     pub fn read_records(&self, lines: Vec<String>) -> Vec<CanonicalEntry> {
         self.read(&lines.iter().map(String::as_str).collect::<Vec<_>>())
     }
@@ -477,4 +484,47 @@ mod tests {
         assert!(matches!(&read[2], CanonicalEntry::ToolUse { input, .. } if serde_json::from_slice::<Value>(input).unwrap() == json!({"command": "ls"})));
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+/// A compaction writes a `system`/`compact_boundary` record whose
+/// `compactMetadata.preservedSegment` names the summary (`anchorUuid`, right
+/// after the boundary) and `headUuid`…`tailUuid`, recent turns kept verbatim
+/// *before* the boundary (measured on 2.1.x, 2026-11-07). No boundary → every
+/// line; a boundary without a usable segment → the lines after it.
+pub(crate) fn resumable_lines<'a>(lines: &[&'a str]) -> Vec<&'a str> {
+    let record_uuid = |line: &str, uuid: &str| {
+        line.contains(uuid) && decode_object(line).is_some_and(|o| as_str(o.get("uuid")) == Some(uuid))
+    };
+    let Some(boundary) = lines.iter().rposition(|l| {
+        l.contains("\"compact_boundary\"")
+            && decode_object(l).is_some_and(|o| as_str(o.get("subtype")) == Some("compact_boundary"))
+    }) else {
+        return lines.to_vec();
+    };
+    let mut after = lines[boundary + 1..].to_vec();
+    let record = decode_object(lines[boundary]);
+    let segment = record.as_ref().and_then(|o| as_obj(o.get("compactMetadata"))).and_then(|m| as_obj(m.get("preservedSegment")));
+    let (Some(head), Some(tail)) = (
+        segment.and_then(|s| as_str(s.get("headUuid"))),
+        segment.and_then(|s| as_str(s.get("tailUuid"))),
+    ) else {
+        return after;
+    };
+    let before = &lines[..boundary];
+    let (Some(h), Some(t)) = (before.iter().position(|l| record_uuid(l, head)), before.iter().position(|l| record_uuid(l, tail))) else {
+        return after;
+    };
+    if h > t {
+        return after;
+    }
+    let mut out = Vec::new();
+    // Summary first: it describes what came before the preserved turns.
+    if let Some(anchor) = segment.and_then(|s| as_str(s.get("anchorUuid"))) {
+        if let Some(i) = after.iter().position(|l| record_uuid(l, anchor)) {
+            out.push(after.remove(i));
+        }
+    }
+    out.extend_from_slice(&before[h..=t]);
+    out.extend(after);
+    out
 }

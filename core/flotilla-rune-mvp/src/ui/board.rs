@@ -865,6 +865,9 @@ mod tests {
         last_active_at: i64,
     ) -> CoreSessionRecord {
         CoreSessionRecord {
+            share: None,
+            shared_from: None,
+            share_prompt_dismissed_pr: None,
             id: id.into(),
             title: format!("Session {id}"),
             goal: "Goal".into(),

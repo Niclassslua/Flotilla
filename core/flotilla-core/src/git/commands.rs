@@ -677,6 +677,12 @@ impl Git {
         Ok(())
     }
 
+    /// Pushes and fetches can outlast the 60 s a local `status` needs.
+    pub(crate) fn with_timeout(mut self, timeout_ms: u64) -> Self {
+        self.timeout_ms = timeout_ms;
+        self
+    }
+
     pub(crate) fn run_checked(&self, args: &[&str], repo_path: &str) -> Result<CommandOutput, GitError> {
         self.run_checked_vec(args.iter().map(|s| s.to_string()).collect(), repo_path, None)
     }
@@ -694,7 +700,7 @@ impl Git {
         self.run_raw_vec(args.iter().map(|s| s.to_string()).collect(), repo_path, stdin, extra_env)
     }
 
-    fn run_raw_vec(&self, args: Vec<String>, repo_path: &str, stdin: Option<Vec<u8>>, extra_env: HashMap<String, String>) -> Result<CommandOutput, GitError> {
+    pub(crate) fn run_raw_vec(&self, args: Vec<String>, repo_path: &str, stdin: Option<Vec<u8>>, extra_env: HashMap<String, String>) -> Result<CommandOutput, GitError> {
         let mut env = self.environment_overrides.clone();
         env.extend(extra_env);
         env.insert("GIT_TERMINAL_PROMPT".into(), "0".into());

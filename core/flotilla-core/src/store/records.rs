@@ -115,6 +115,7 @@ pub struct CoreProjectRecord {
     pub root_path: String,
     pub icon: Option<CoreProjectIcon>,
     pub accent_color: Option<String>,
+    pub is_collaborative: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -144,6 +145,29 @@ pub struct CoreIssueLinkRecord {
     pub url: String,
 }
 
+/// A session the user shared (`SessionKit.SessionShare`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct CoreSessionShareRecord {
+    pub share_id: String,
+    pub ref_name: String,
+    pub last_snapshot_sha: String,
+    pub shared_at_unix_ms: i64,
+    pub pull_request: Option<i64>,
+    pub comment_id: Option<i64>,
+}
+
+/// Where a taken-over session came from (`SessionKit.ShareOrigin`).
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct CoreShareOriginRecord {
+    pub sender_login: String,
+    pub ref_name: String,
+    pub snapshot_sha: String,
+    pub shared_at_unix_ms: i64,
+    pub source_agent: AgentKind,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
 pub struct CoreSessionRecord {
@@ -166,6 +190,9 @@ pub struct CoreSessionRecord {
     pub native_transcript_path: Option<String>,
     pub pending_handoff: Option<CorePendingHandoffRecord>,
     pub linked_issue: Option<CoreIssueLinkRecord>,
+    pub share: Option<CoreSessionShareRecord>,
+    pub shared_from: Option<CoreShareOriginRecord>,
+    pub share_prompt_dismissed_pr: Option<i64>,
     pub terminal_scrollback: Vec<u8>,
     pub created_at_unix_ms: i64,
     pub last_active_at_unix_ms: i64,
@@ -280,13 +307,14 @@ fn project_from_row(r: &Row<'_>) -> Result<CoreProjectRecord, StoreError> {
     let icon_value: Option<String> = r.get(4)?;
     let icon_data: Option<Vec<u8>> = r.get(5)?;
     let accent_color: Option<String> = r.get(6)?;
+    let is_collaborative: bool = r.get::<_, Option<bool>>(7)?.unwrap_or(false);
     let icon = match icon_type.as_deref() {
         Some("symbol") => icon_value.map(|name| CoreProjectIcon::Symbol { name }),
         Some("emoji") => icon_value.map(|value| CoreProjectIcon::Emoji { value }),
         Some("custom") => icon_data.map(|data| CoreProjectIcon::Custom { data }),
         _ => None,
     };
-    Ok(CoreProjectRecord { id, name, root_path, icon, accent_color })
+    Ok(CoreProjectRecord { id, name, root_path, icon, accent_color, is_collaborative })
 }
 
 const SESSION_COLUMNS: &str = "id, title, goal, agent, projectID, workingDirectory, \
@@ -294,7 +322,7 @@ const SESSION_COLUMNS: &str = "id, title, goal, agent, projectID, workingDirecto
     terminalScrollback, model, effort, kanbanColumnID, workflowStage, agentSessionID, waitingReason, \
     nativeTranscriptPath, handoffSourceAgent, handoffSourceTranscriptPath, handoffStartedAt, \
     handoffSourceSessionID, handoffSourceModel, handoffSourceEffort, startingMode, statusChangedAt, \
-    linkedIssueNumber, linkedIssueTitle, linkedIssueURL";
+    linkedIssueNumber, linkedIssueTitle, linkedIssueURL, shareJSON, sharedFromJSON, sharePromptDismissedPR";
 
 fn decode_session_row(r: &Row<'_>) -> Result<Option<CoreSessionRecord>, StoreError> {
     let id: String = r.get(0)?;
@@ -331,6 +359,10 @@ fn decode_session_row(r: &Row<'_>) -> Result<Option<CoreSessionRecord>, StoreErr
     let issue_num: Option<i64> = r.get(28)?;
     let issue_title: Option<String> = r.get(29)?;
     let issue_url: Option<String> = r.get(30)?;
+    // Unreadable JSON decodes as "not shared" rather than failing the session.
+    let share = r.get::<_, Option<String>>(31)?.as_deref().and_then(decode_share);
+    let shared_from = r.get::<_, Option<String>>(32)?.as_deref().and_then(decode_share_origin);
+    let share_prompt_dismissed_pr: Option<i64> = r.get(33)?;
 
     let placeholder = |reason: String| -> CoreSessionRecord {
         CoreSessionRecord {
@@ -358,6 +390,9 @@ fn decode_session_row(r: &Row<'_>) -> Result<Option<CoreSessionRecord>, StoreErr
             native_transcript_path: None,
             pending_handoff: None,
             linked_issue: None,
+            share: share.clone(),
+            shared_from: shared_from.clone(),
+            share_prompt_dismissed_pr,
             terminal_scrollback: Vec::new(),
             created_at_unix_ms: created_ms,
             last_active_at_unix_ms: last_active_ms,
@@ -437,6 +472,9 @@ fn decode_session_row(r: &Row<'_>) -> Result<Option<CoreSessionRecord>, StoreErr
         native_transcript_path: native_transcript,
         pending_handoff,
         linked_issue,
+        share,
+        shared_from,
+        share_prompt_dismissed_pr,
         terminal_scrollback: scrollback,
         created_at_unix_ms: created_ms,
         last_active_at_unix_ms: last_active_ms,
@@ -446,7 +484,7 @@ fn decode_session_row(r: &Row<'_>) -> Result<Option<CoreSessionRecord>, StoreErr
 }
 
 pub fn load_all_rows(conn: &Connection) -> Result<StoreLoadAllResult, StoreError> {
-    let mut p_stmt = conn.prepare("SELECT id, name, rootPath, iconType, iconValue, iconData, accentColor FROM project")?;
+    let mut p_stmt = conn.prepare("SELECT id, name, rootPath, iconType, iconValue, iconData, accentColor, isCollaborative FROM project")?;
     let mut projects = Vec::new();
     let mut p_rows = p_stmt.query([])?;
     while let Some(r) = p_rows.next()? {
@@ -473,12 +511,13 @@ pub fn upsert_project(conn: &mut Connection, project: &CoreProjectRecord) -> Res
     };
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     tx.execute(
-        "INSERT INTO project (id, name, rootPath, iconType, iconValue, iconData, accentColor)
-         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+        "INSERT INTO project (id, name, rootPath, iconType, iconValue, iconData, accentColor, isCollaborative)
+         VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)
          ON CONFLICT(id) DO UPDATE SET
             name=excluded.name, rootPath=excluded.rootPath, iconType=excluded.iconType,
-            iconValue=excluded.iconValue, iconData=excluded.iconData, accentColor=excluded.accentColor",
-        params![project.id, project.name, project.root_path, icon_type, icon_value, icon_data, project.accent_color],
+            iconValue=excluded.iconValue, iconData=excluded.iconData, accentColor=excluded.accentColor,
+            isCollaborative=excluded.isCollaborative",
+        params![project.id, project.name, project.root_path, icon_type, icon_value, icon_data, project.accent_color, project.is_collaborative],
     )?;
     tx.commit()?;
     Ok(())
@@ -493,7 +532,7 @@ pub fn upsert_sessions(conn: &mut Connection, sessions: &[CoreSessionRecord]) ->
     let tx = conn.transaction_with_behavior(TransactionBehavior::Immediate)?;
     let mut stmt = tx.prepare(&format!(
         "INSERT INTO session ({SESSION_COLUMNS}) VALUES (
-            ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30,?31
+            ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16,?17,?18,?19,?20,?21,?22,?23,?24,?25,?26,?27,?28,?29,?30,?31,?32,?33,?34
          )
          ON CONFLICT(id) DO UPDATE SET
             title=excluded.title, goal=excluded.goal, agent=excluded.agent, projectID=excluded.projectID,
@@ -508,7 +547,8 @@ pub fn upsert_sessions(conn: &mut Connection, sessions: &[CoreSessionRecord]) ->
             handoffSourceModel=excluded.handoffSourceModel, handoffSourceEffort=excluded.handoffSourceEffort,
             startingMode=excluded.startingMode, statusChangedAt=excluded.statusChangedAt,
             linkedIssueNumber=excluded.linkedIssueNumber, linkedIssueTitle=excluded.linkedIssueTitle,
-            linkedIssueURL=excluded.linkedIssueURL"
+            linkedIssueURL=excluded.linkedIssueURL, shareJSON=excluded.shareJSON,
+            sharedFromJSON=excluded.sharedFromJSON, sharePromptDismissedPR=excluded.sharePromptDismissedPR"
     ))?;
     for s in writable {
         let status_s = s.status.map(status_str).unwrap_or("");
@@ -537,7 +577,9 @@ pub fn upsert_sessions(conn: &mut Connection, sessions: &[CoreSessionRecord]) ->
             s.terminal_scrollback, s.model, s.effort.map(effort_str), s.kanban_column_id,
             s.workflow_stage, s.agent_session_id, s.waiting_reason.map(waiting_reason_str),
             s.native_transcript_path, ho_agent, ho_tp, ho_started, ho_sid, ho_model, ho_effort,
-            mode_s, s.status_changed_at_unix_ms.map(unix_ms_to_sqlite), in_num, in_title, in_url
+            mode_s, s.status_changed_at_unix_ms.map(unix_ms_to_sqlite), in_num, in_title, in_url,
+            s.share.as_ref().map(encode_share), s.shared_from.as_ref().map(encode_share_origin),
+            s.share_prompt_dismissed_pr
         ])?;
     }
     drop(stmt);
@@ -775,4 +817,79 @@ pub fn load_attributed_commit_links(conn: &Connection, repo_key: &str) -> Result
         });
     }
     Ok(out)
+}
+
+// MARK: - Share JSON (Swift `JSONEncoder` defaults: `Date` as seconds since 2001)
+
+const APPLE_EPOCH_UNIX_MS: i64 = 978_307_200_000;
+
+fn apple_date(unix_ms: i64) -> f64 {
+    (unix_ms - APPLE_EPOCH_UNIX_MS) as f64 / 1000.0
+}
+
+fn unix_ms(apple: Option<f64>) -> Option<i64> {
+    Some((apple? * 1000.0).round() as i64 + APPLE_EPOCH_UNIX_MS)
+}
+
+pub(crate) fn encode_share(s: &CoreSessionShareRecord) -> String {
+    let mut v = serde_json::json!({
+        "shareID": s.share_id, "refName": s.ref_name, "lastSnapshotSHA": s.last_snapshot_sha,
+        "sharedAt": apple_date(s.shared_at_unix_ms),
+    });
+    if let Some(p) = s.pull_request { v["pullRequest"] = p.into(); }
+    if let Some(c) = s.comment_id { v["commentID"] = c.into(); }
+    v.to_string()
+}
+
+pub(crate) fn decode_share(json: &str) -> Option<CoreSessionShareRecord> {
+    let v: Value = serde_json::from_str(json).ok()?;
+    Some(CoreSessionShareRecord {
+        share_id: v.get("shareID")?.as_str()?.into(),
+        ref_name: v.get("refName")?.as_str()?.into(),
+        last_snapshot_sha: v.get("lastSnapshotSHA")?.as_str()?.into(),
+        shared_at_unix_ms: unix_ms(v.get("sharedAt")?.as_f64())?,
+        pull_request: v.get("pullRequest").and_then(Value::as_i64),
+        comment_id: v.get("commentID").and_then(Value::as_i64),
+    })
+}
+
+pub(crate) fn encode_share_origin(o: &CoreShareOriginRecord) -> String {
+    serde_json::json!({
+        "senderLogin": o.sender_login, "refName": o.ref_name, "snapshotSHA": o.snapshot_sha,
+        "sharedAt": apple_date(o.shared_at_unix_ms), "sourceAgent": agent_str(o.source_agent),
+    })
+    .to_string()
+}
+
+pub(crate) fn decode_share_origin(json: &str) -> Option<CoreShareOriginRecord> {
+    let v: Value = serde_json::from_str(json).ok()?;
+    Some(CoreShareOriginRecord {
+        sender_login: v.get("senderLogin")?.as_str()?.into(),
+        ref_name: v.get("refName")?.as_str()?.into(),
+        snapshot_sha: v.get("snapshotSHA")?.as_str()?.into(),
+        shared_at_unix_ms: unix_ms(v.get("sharedAt")?.as_f64())?,
+        source_agent: parse_agent(v.get("sourceAgent")?.as_str()?)?,
+    })
+}
+
+#[cfg(test)]
+mod share_json_tests {
+    use super::*;
+
+    #[test]
+    fn decodes_what_swift_wrote() {
+        // `JSONEncoder().encode(SessionShare(...))` from a Multiplayer build.
+        let swift = r#"{"shareID":"ab12cd34","refName":"refs\/flotilla\/shares\/alice\/x-ab12cd34","lastSnapshotSHA":"f00","sharedAt":784200000.5,"pullRequest":7}"#;
+        let share = decode_share(swift).unwrap();
+        assert_eq!(share.ref_name, "refs/flotilla/shares/alice/x-ab12cd34");
+        assert_eq!(share.shared_at_unix_ms, 978_307_200_000 + 784_200_000_500);
+        assert_eq!((share.pull_request, share.comment_id), (Some(7), None));
+        assert_eq!(decode_share(&encode_share(&share)), Some(share));
+        let origin = CoreShareOriginRecord {
+            sender_login: "bob".into(), ref_name: "r".into(), snapshot_sha: "s".into(),
+            shared_at_unix_ms: 1_700_000_000_000, source_agent: AgentKind::CodexCli,
+        };
+        assert_eq!(decode_share_origin(&encode_share_origin(&origin)), Some(origin));
+        assert_eq!(decode_share("{garbage"), None);
+    }
 }

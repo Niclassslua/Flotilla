@@ -14,7 +14,7 @@ pub use records::{
     CoreAttributedCommitLinkRecord, CoreAttributedCommitRecord, CoreAttributionSessionRecord,
     CoreIssueLinkRecord, CoreKanbanBoardRecord, CoreKanbanColumnRecord, CorePendingHandoffRecord,
     CoreProjectIcon, CoreProjectRecord, CoreReviewCommentRecord, CoreReviewedFileRecord,
-    CoreSessionRecord, CoreWorktreeRecord, StoreLoadAllResult,
+    CoreSessionRecord, CoreSessionShareRecord, CoreShareOriginRecord, CoreWorktreeRecord, StoreLoadAllResult,
 };
 use rusqlite::{params, types::ValueRef, Connection, ErrorCode, OptionalExtension, Row, TransactionBehavior};
 use std::path::Path;

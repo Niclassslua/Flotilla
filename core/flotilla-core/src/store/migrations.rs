@@ -23,6 +23,8 @@ const KNOWN_SESSION_MIGRATIONS: &[&str] = &[
     "v16_addProjectIcon",
     "v17_addProjectAccentColor",
     "v18_sessionLinkedIssue",
+    "v19_sessionSharing",
+    "v20_collaborativeProjects",
 ];
 
 const KNOWN_PERMISSION_MIGRATIONS: &[&str] = &["v1_createPermissionRequest"];
@@ -239,6 +241,14 @@ pub fn migrate_session_db_up_to(conn: &mut Connection, stop_after: Option<&str>)
                 "ALTER TABLE session ADD COLUMN linkedIssueNumber INTEGER;
                  ALTER TABLE session ADD COLUMN linkedIssueTitle TEXT;
                  ALTER TABLE session ADD COLUMN linkedIssueURL TEXT;"
+            )?,
+            "v19_sessionSharing" => tx.execute_batch(
+                "ALTER TABLE session ADD COLUMN shareJSON TEXT;
+                 ALTER TABLE session ADD COLUMN sharedFromJSON TEXT;"
+            )?,
+            "v20_collaborativeProjects" => tx.execute_batch(
+                "ALTER TABLE project ADD COLUMN isCollaborative BOOLEAN NOT NULL DEFAULT 0;
+                 ALTER TABLE session ADD COLUMN sharePromptDismissedPR INTEGER;"
             )?,
             _ => unreachable!(),
         }

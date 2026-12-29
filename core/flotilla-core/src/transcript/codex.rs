@@ -64,6 +64,62 @@ impl CodexCodec {
         Ok(self.read(&non_empty_lines(&contents)))
     }
 
+    /// What Codex resumes from: the retained context of the last
+    /// compaction, then everything after it.
+    pub fn read_for_resume(&self, path: String) -> Result<Vec<CanonicalEntry>> {
+        let contents = read_string(Path::new(&path))?;
+        let lines = non_empty_lines(&contents);
+        let found = lines.iter().rposition(|l| {
+            l.contains("\"compacted\"") && decode_object(l).is_some_and(|o| as_str(o.get("type")) == Some("compacted"))
+        });
+        let Some((index, record)) = found.and_then(|i| Some((i, decode_object(lines[i])?))) else {
+            return Ok(self.read(&lines));
+        };
+        let Some(payload) = as_obj(record.get("payload")) else { return Ok(self.read(&lines)) };
+        let timestamp = parse_timestamp(as_str(record.get("timestamp")), SystemTime::now());
+        let mut entries = self.retained_entries(payload, timestamp);
+        entries.extend(self.read(&lines[index + 1..]));
+        Ok(entries)
+    }
+
+    /// What survives a compaction in plain text (Codex 0.164, 2026-11-07):
+    /// the summary item is encrypted, but `retained_context` keeps user and
+    /// assistant messages with an `order`. Older rollouts carry a plain
+    /// `message` summary instead. Developer items are harness instructions.
+    fn retained_entries(&self, payload: &Map<String, Value>, timestamp: SystemTime) -> Vec<CanonicalEntry> {
+        let mut entries = vec![];
+        if let Some(message) = as_str(payload.get("message")).filter(|m| !is_blank(m)) {
+            entries.push(CanonicalEntry::UserMessage { text: message.into(), timestamp });
+        }
+        if let Some(retained) = as_obj(payload.get("retained_context")) {
+            let mut ordered = vec![];
+            for (key, is_user) in [("user_messages", true), ("assistant_messages", false)] {
+                for message in as_obj_array(retained.get(key)).unwrap_or_default() {
+                    let Some(text) = as_str(message.get("text")).filter(|t| !is_blank(t)) else { continue };
+                    let order = message.get("order").and_then(Value::as_i64).unwrap_or(i64::MAX);
+                    let text = text.to_string();
+                    ordered.push((order, if is_user {
+                        CanonicalEntry::UserMessage { text, timestamp }
+                    } else {
+                        CanonicalEntry::AssistantMessage { text, timestamp }
+                    }));
+                }
+            }
+            // Stable: user messages first on equal order.
+            ordered.sort_by_key(|(order, _)| *order);
+            entries.extend(ordered.into_iter().map(|(_, e)| e));
+        } else if let Some(history) = as_obj_array(payload.get("replacement_history")) {
+            for item in history {
+                if as_str(item.get("type")) == Some("message")
+                    && matches!(as_str(item.get("role")), Some("user" | "assistant"))
+                {
+                    self.response_item(item, timestamp, &mut entries);
+                }
+            }
+        }
+        entries
+    }
+
     pub fn read_records(&self, lines: Vec<String>) -> Vec<CanonicalEntry> {
         self.read(&lines.iter().map(String::as_str).collect::<Vec<_>>())
     }

@@ -1677,6 +1677,9 @@ mod tests {
         status: Option<SessionStatus>,
     ) -> CoreSessionRecord {
         CoreSessionRecord {
+            share: None,
+            shared_from: None,
+            share_prompt_dismissed_pr: None,
             id: id.into(),
             title: title.into(),
             goal: "Goal".into(),
@@ -1808,6 +1811,7 @@ mod tests {
     fn workspace_picker_opens_a_menu_with_the_current_choice_checked() {
         let (mut state, dir) = test_state();
         let project = CoreProjectRecord {
+            is_collaborative: false,
             id: "p1".into(),
             name: "Flotilla".into(),
             root_path: dir.to_string_lossy().into_owned(),
