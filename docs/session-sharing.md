@@ -7,7 +7,11 @@ not yet pushed, uncommitted and untracked files — and the conversation
 resumed in the agent of their choice.
 
 There is no Flotilla server. The repository's `origin` is the transport, `gh`
-supplies the GitHub login and an optional pull request comment. Design
+supplies the GitHub login and an optional pull request comment.
+
+The logic lives in the Rust core (`core/flotilla-core/src/share/`), so the Mac
+and Linux apps write and read the same shares: a Mac share opens on Linux and
+the other way round. The Mac calls it through UniFFI; Linux links it directly. Design
 decisions and their reasoning: `Ideas/multiplayer/specs.md` (local) and the
 research under `Ideas/multiplayer/research/`.
 
@@ -37,19 +41,20 @@ the banner can lag by up to its settled interval. It never shares by itself.
 ```text
 sender                                             recipient
 ──────                                             ─────────
-HandoffService.resolveSource  (which transcript)
-reader.readForResume          (since last compaction)
-SecretRedactor                (secrets → [REDACTED:rule], paths → <worktree>/<home>)
-ShareTranscriptCodec + ShareManifest
-ShareGit.createSnapshot       (private index, parent = HEAD)
-ShareGit.push --force ──── origin: refs/flotilla/shares/… ────┐
-GhService.upsertComment (PR)                                  │
-                                       ShareGit.fetchShares ◄─┘  (+refs/flotilla/shares/*:refs/flotilla/remote-shares/*)
-                                       ShareGit.file(manifest/transcript)
-                         View:         TranscriptLayout → TranscriptUI rows
-                         Take over:    ShareGit.checkOutSnapshot (worktree add + reset --mixed HEAD~1)
-                                       resolvingWorktreeToken → handoff marker → ToolCallPairing
-                                       writer.sanitize → writer.writeNative → AppStore session, resumed
+ShareService.prepare
+  Transcripts.read_for_share  (which transcript, since last compaction)
+  SecretRedactor              (secrets → [REDACTED:rule], paths → <worktree>/<home>)
+ShareService.publish
+  encode_transcript + ShareManifest
+  Git::create_share_snapshot  (private index, parent = HEAD)
+  Git::push_share --force ─── origin: refs/flotilla/shares/… ───┐
+  gh::upsert_comment (PR)                                       │
+                                     Git::fetch_shares ◄────────┘  (+refs/flotilla/shares/*:refs/flotilla/remote-shares/*)
+                                     Git::share_file(manifest/transcript)
+                         View:       Mac TranscriptUI rows / Linux ui/share.rs viewer
+                         Take over:  Git::check_out_share (worktree add + reset --mixed HEAD~1)
+                                     resolve <worktree> → handoff marker → handoff writers
+                                     → app saves the session and resumes it
 ```
 
 `SessionShareService` (sender) and `SharedSessionImporter` (recipient) live in
@@ -89,7 +94,7 @@ ignored; a `format` with a different major version is listed greyed out
 
 ## Snapshot without touching the sender
 
-`ShareGit.createSnapshot` builds the commit with a private index:
+`Git::create_share_snapshot` builds the commit with a private index:
 
 ```sh
 GIT_INDEX_FILE=$tmp/index                 # seeded from a copy of the real index (stat cache)
@@ -101,7 +106,7 @@ git commit-tree <tree> -p HEAD -m "Flotilla share <id>: <title>"
 ```
 
 The real index, `HEAD`, branch, stash and files are never written — asserted
-byte-for-byte by `ShareGitTests` and the live test. Pushing the snapshot also
+byte-for-byte by the `git::share` tests and the live test. Pushing the snapshot also
 pushes its ancestry, so commits the sender never pushed travel with it.
 A worktree that already contains `.flotilla-share/` is refused.
 
@@ -113,7 +118,7 @@ any written agent state.
 
 ## Redaction
 
-`SecretRedactor` (TranscriptKit) runs over every string in the transcript —
+`SecretRedactor` (`share/redact.rs`) runs over every string in the transcript —
 messages, tool inputs (as JSON text), tool output, notes — and the manifest's
 goal. Matches become `[REDACTED:<rule>]` and the share goes ahead; the Share
 sheet lists them (masked context only).
@@ -139,8 +144,8 @@ variable passes. Images are not scanned.
 
 ## Compaction (`readForResume`)
 
-Sharing and handoff read `TranscriptReading.readForResume` instead of
-`readNative`, so the destination inherits what the source agent itself would
+Sharing and handoff read `read_for_resume` (Swift: `readForResume`) instead
+of the full transcript, so the destination inherits what the source agent itself would
 resume from, not the context it already had to shed. The companion keeps
 reading everything.
 
@@ -208,22 +213,20 @@ none.
 A push runs the user's hooks. A Git LFS `pre-push` hook (often installed
 globally via a hooks template) calls `git-lfs`, which a Finder-launched app's
 `PATH` lacks; every push then failed with "git-lfs was not found on your
-path". `ShareGit` and `GitService` now run git with
-`PATHExecutableLocator.augmentedPATH`, as agent launches already did. This was
-found by `SessionSharingTests` and also fixed `GitServiceRealRepoTests`'
+path". The core's git runner augments `PATH` the same way agent launches
+do. This was found by `SessionSharingTests` and also fixed `GitServiceRealRepoTests`'
 push tests on machines with such a hook.
 
 ## Verification
 
 | Layer | What | Run |
 |---|---|---|
-| `TranscriptKitTests` (package) | compaction slicing for both agents, package round-trip, every redaction rule incl. false positives, JSON validity, path tokens | `cd Packages/TranscriptKit && swift test` |
-| `GitKitShareTests` (package) | sender untouched byte-for-byte, recipient gets exact state, re-share/unshare/prune, bare cache, rollback | `cd Packages/GitKit && swift test` |
+| `flotilla-core` (Rust) | package round-trip, every redaction rule incl. false positives, compaction slicing for both agents, sender untouched byte-for-byte, recipient gets exact state, rollback, store JSON, list → read → take over on temp repos | `cd core && cargo test -p flotilla-core` |
+| Interop fixtures | `fixtures/share/` was written by the Swift implementation; the Rust output must match it byte for byte | same (`share::interop_tests`) |
+| Linux headless | Open Shared Session by URL on a bare origin, list, view, search | `Scripts/test-rune-headless.py` (`test_shared_sessions`) |
 | `SessionSharingTests` (app) | full pipeline with real git + Claude codec + scripted `gh`: no secret or sender path on the remote, take-over into Codex, comment edited in place, persistence, failed take-over cleanup | `make test` |
 | `SessionSharingLiveTests` (opt-in) | real GitHub repo, real `gh`, real Claude session shared, read, taken over into Claude **and** Codex and resumed for real, comment verified via API, unshare → 404 | see below |
 | `SharingScreenshotTests` (opt-in) | documentation captures of every sheet and window from the real store | see below |
-
-`make test-packages` (and CI) runs both package suites.
 
 Live run (pushes to the repo, opens and closes a PR, a few cents of model calls):
 
@@ -256,11 +259,10 @@ comment returned 404.
 
 | Area | Files |
 |---|---|
-| Format, redaction | `Packages/TranscriptKit/Sources/TranscriptKit/Sharing/` |
-| Compaction | `ClaudeTranscriptCodec.resumableLines`, `CodexTranscriptCodec.retainedEntries` |
-| Git | `Packages/GitKit/Sources/GitKit/ShareGit.swift`; `GhService` sharing methods |
-| Services | `Flotilla/Services/Sharing/SessionShareService.swift`, `SharedSessionImporter.swift` |
-| Store | `AppStore` — `prepareShare`, `publishShare`, `unshareSession`, `importSharedSession` |
-| UI | `Flotilla/Features/Sharing/` — Share sheet, import list + take-over sheet, viewer window |
-| Shared rendering | `Packages/TranscriptUI` (also used by the companion) |
-| Model | `Session.share` / `Session.sharedFrom`, migrations `v19_sessionSharing`, `v20_collaborativeProjects` |
+| Format, redaction | `core/flotilla-core/src/share/package.rs`, `share/redact.rs` |
+| Service | `core/flotilla-core/src/share/service.rs` — prepare, publish, unshare, list, read, take over |
+| Compaction | `read_for_resume` in `core/flotilla-core/src/transcript/claude.rs` and `codex.rs` |
+| Git, GitHub | `core/flotilla-core/src/git/share.rs`; sharing calls in `ci/gh.rs` |
+| Model | `CoreSessionRecord.share` / `shared_from` / `share_prompt_dismissed_pr`, `CoreProjectRecord.is_collaborative`; migrations `v19_sessionSharing`, `v20_collaborativeProjects` in `store/migrations.rs` |
+| Mac | `Packages/FlotillaCore/Sources/FlotillaCore/ShareBridge.swift`; `Flotilla/Services/Sharing/` wraps the core service; `AppStore` — `prepareShare`, `publishShare`, `unshareSession`, `importSharedSession`; UI in `Flotilla/Features/Sharing/`, rendering in `Packages/TranscriptUI` |
+| Linux | `core/flotilla-rune-mvp/src/ui/share.rs` — Share sheet, Shared Sessions list, Take Over, read-only viewer, badges, PR prompt; `Request::SaveShare` / `SetCollaborative` / `StartShared` in `api/mod.rs` |

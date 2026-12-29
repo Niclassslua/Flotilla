@@ -249,7 +249,7 @@ FlotillaCompanion (iOS) → SessionKit, TranscriptKit, DesignSystem, CompanionKi
 | **GitKit** | GitServiceProtocol, GitService (real), MockGitService, WorktreePlanner, diff parsing | ProcessKit |
 | **DesignSystem** | FlotillaColors, spacing/radius tokens, FlotillaPanel modifier, `StatusPresentation`, `ProviderLogo` and the provider logo assets. macOS + iOS | None |
 | **SettingsKit** | AppSettings (Codable), SettingsStoring, UserDefaultsSettingsStore | None |
-| **PersistenceKit** | GRDBSessionRepository (SQLite), versioned migrations (v1–v18) | GRDB.swift 6.29+ |
+| **PersistenceKit** | GRDBSessionRepository (SQLite), versioned migrations (v1–v20) | GRDB.swift 6.29+ |
 | **TerminalKit** | TerminalController, SwiftUI/AppKit bridge to SwiftTerm | SwiftTerm 1.2+ |
 | **HooksKit** | SessionStatusObserver, WaitingNotificationGate, TerminalOutputDigest | None |
 | **CompanionKit** | iPhone companion wire protocol: Codable models and messages, pairing link, Ed25519/X25519/ChaChaPoly handshake and sealed channel, Network.framework server/client, interface classification. macOS + iOS | None |

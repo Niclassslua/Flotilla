@@ -36,6 +36,9 @@ platform integration. Native Windows support is still future work.
   Newer schemas are rejected. Only SQLite corruption errors trigger moving a
   database aside. See the [migration implementation](../core/flotilla-core/src/store/migrations.rs)
   and [lifecycle integration tests](../core/flotilla-core/tests/session_exit.rs).
+- Session sharing (share package, redaction, share refs, `gh` comments,
+  take-over) lives in `share/` and is used by both apps, so shares are
+  interchangeable. See [session sharing](session-sharing.md).
 - Linux uses its own profile and tmux socket. Use isolated data directories and
   sockets for local verification. On macOS, use the Ephemeral scheme for
   manual testing alongside the installed app.
