@@ -21,8 +21,7 @@ final class SessionSharingTests: XCTestCase {
     private var home: URL!
     private var origin: URL!
     private var sender: URL!
-    private var gh: MockGhService!
-    private var registry: TranscriptCodecRegistry!
+    private var gh: FakeGh!
 
     private let secret = "ghp_" + String(repeating: "Z", count: 36)
     private let branch = "flotilla/fix-margins-1a2b3c4d"
@@ -50,15 +49,7 @@ final class SessionSharingTests: XCTestCase {
         try "fn margins() { /* wip */ }\n".write(to: sender.appendingPathComponent("layout.swift"), atomically: true, encoding: .utf8)
         try "notes\n".write(to: sender.appendingPathComponent("NOTES.md"), atomically: true, encoding: .utf8)
 
-        gh = MockGhService()
-        gh.loginToReturn = "Alice"
-        gh.pullRequestByBranch = [branch: 7]
-        let claude = ClaudeTranscriptCodec(homeDirectory: home)
-        let codex = CodexTranscriptCodec(homeDirectory: home)
-        registry = TranscriptCodecRegistry(
-            readers: [claude, codex],
-            writers: [claude, codex, CursorTranscriptCodec(homeDirectory: home)]
-        )
+        gh = try FakeGh(directory: root.appendingPathComponent("gh", isDirectory: true), login: "Alice", pullRequests: [branch: 7])
     }
 
     override func tearDown() async throws {
@@ -67,7 +58,7 @@ final class SessionSharingTests: XCTestCase {
 
     @discardableResult
     private func git(_ arguments: [String], at directory: URL) async throws -> String {
-        // Same PATH as `ShareGit`: the user's global hooks (Git LFS) must find their tools.
+        // Same PATH as the core's share git: the user's global hooks (Git LFS) must find their tools.
         let result = try await ProcessCommandRunner().run(
             ["git", "-c", "init.defaultBranch=main"] + arguments,
             executable: URL(fileURLWithPath: "/usr/bin/env"),
@@ -105,12 +96,16 @@ final class SessionSharingTests: XCTestCase {
         )
     }
 
-    private func makeShareService() -> SessionShareService {
-        SessionShareService(registry: registry, shareGit: ShareGit(), ghService: gh, environment: { [:] }, homePath: home.path)
-    }
+    private lazy var shareService = SessionShareService(
+        supportDirectory: root.appendingPathComponent("support", isDirectory: true),
+        ghExecutable: gh.executable,
+        environment: ["HOME": home.path]
+    )
+
+    private func makeShareService() -> SessionShareService { shareService }
 
     private func makeImporter() -> SharedSessionImporter {
-        SharedSessionImporter(registry: registry, shareGit: ShareGit(), cacheDirectory: root.appendingPathComponent("cache"))
+        SharedSessionImporter(core: shareService.coreService)
     }
 
     private func cloneRecipient() async throws -> URL {
@@ -157,6 +152,7 @@ final class SessionSharingTests: XCTestCase {
         XCTAssertEqual(manifest.sender.githubLogin, "Alice")
         XCTAssertTrue(manifest.code.hasUncommittedChanges)
         XCTAssertEqual(manifest.transcript.redactions, ["github-token": 1])
+        XCTAssertEqual(manifest.session.swiftAgent, .claudeCode)
         XCTAssertFalse(manifest.session.goal.contains(secret), "goal is redacted too")
         let rawTranscript = try await git(["show", "\(listing.share.sha):.flotilla-share/transcript.jsonl"], at: recipient)
         XCTAssertFalse(rawTranscript.contains(secret))
@@ -243,7 +239,11 @@ final class SessionSharingTests: XCTestCase {
         let importer = makeImporter()
         let listings = try await importer.listShares(atRemoteURL: origin.path)
         XCTAssertEqual(listings.map { $0.manifest?.session.title }, ["Fix margins"])
-        let cache = importer.cacheRepository(for: origin.path)
+        let caches = try FileManager.default.contentsOfDirectory(
+            at: root.appendingPathComponent("support/SharedSessions", isDirectory: true), includingPropertiesForKeys: nil
+        )
+        XCTAssertEqual(caches.count, 1)
+        let cache = try XCTUnwrap(caches.first)
         let branches = try await git(["for-each-ref", "refs/heads"], at: cache)
         XCTAssertEqual(branches, "")
         let entries = try await importer.transcript(of: listings[0])
@@ -332,12 +332,6 @@ final class SessionSharingTests: XCTestCase {
         XCTAssertFalse(run.inlinePresentationIntent?.contains(.code) ?? false)
     }
 
-    func testPullRequestChoicesPutTheSuggestedOneFirst() {
-        let open = [7, 6, 5].map { GhPullRequestSummary(number: $0, title: "t", headRefName: "b") }
-        XCTAssertEqual(SessionShareService.orderedChoices(open, first: 5).map(\.number), [5, 7, 6])
-        XCTAssertEqual(SessionShareService.orderedChoices(open, first: nil).map(\.number), [7, 6, 5])
-    }
-
     func testRemoteShorthandAndSameRemoteMatching() {
         XCTAssertEqual(SharedSessionImporter.normalizedRemote(" acme/app "), "https://github.com/acme/app.git")
         XCTAssertEqual(SharedSessionImporter.normalizedRemote("git@github.com:acme/app.git"), "git@github.com:acme/app.git")
@@ -371,3 +365,52 @@ final class SessionSharingTests: XCTestCase {
         XCTFail("expected an error", file: file, line: line)
     } catch {}
 }
+
+/// A scripted `gh` for the core, which runs the executable it is given.
+/// Comments live as files so tests can read what reached "GitHub".
+struct FakeGh {
+    let executable: URL
+    let commentsDirectory: URL
+
+    /// - Parameter openPullRequests: what `gh pr list` returns, as JSON.
+    init(directory: URL, login: String, pullRequests: [String: Int], openPullRequests: String = "[]") throws {
+        commentsDirectory = directory.appendingPathComponent("comments", isDirectory: true)
+        try FileManager.default.createDirectory(at: commentsDirectory, withIntermediateDirectories: true)
+        executable = directory.appendingPathComponent("gh")
+        let prCases = pullRequests.map { "    \"\($0.key)\") echo \($0.value) ;;" }.joined(separator: "\n")
+        let script = """
+        #!/bin/bash
+        C='\(commentsDirectory.path)'
+        body() { for a in "$@"; do case "$a" in body=*) printf '%s' "${a#body=}";; esac; done; }
+        case "$1 $2" in
+          "api user") echo '\(login)' ;;
+          "repo view") echo PRIVATE ;;
+          "pr list") echo '\(openPullRequests)' ;;
+          "pr view")
+            case "$3" in
+        \(prCases)
+            *) echo "no pull requests found for branch" >&2; exit 1 ;;
+            esac ;;
+          "api -X")
+            path="$4"; id="${path##*/}"
+            case "$3" in
+              POST) n=$(( $(ls "$C" | wc -l) + 100 )); while [ -e "$C/$n" ]; do n=$((n+1)); done
+                    body "$@" > "$C/$n"; echo "$n" ;;
+              PATCH) [ -e "$C/$id" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; body "$@" > "$C/$id"; echo "$id" ;;
+              DELETE) [ -e "$C/$id" ] || { echo "HTTP 404: Not Found" >&2; exit 1; }; rm "$C/$id" ;;
+            esac ;;
+          *) echo "unexpected gh $*" >&2; exit 1 ;;
+        esac
+        """
+        try script.write(to: executable, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: executable.path)
+    }
+
+    var comments: [Int: String] {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: commentsDirectory.path)) ?? []
+        return Dictionary(uniqueKeysWithValues: names.compactMap { name in
+            Int(name).map { ($0, (try? String(contentsOf: commentsDirectory.appendingPathComponent(name), encoding: .utf8)) ?? "") }
+        })
+    }
+}
+

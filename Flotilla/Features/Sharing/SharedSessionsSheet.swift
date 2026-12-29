@@ -197,7 +197,7 @@ struct SharedSessionsSheet: View {
         do {
             if let projectID, let project = store.projects.first(where: { $0.id == projectID }) {
                 listings = try await store.sharedSessionImporter.listShares(inProject: project.rootPath)
-                if repositoryName == nil, let origin = await ShareGit().remoteURL(SessionShareService.remote, at: project.rootPath) {
+                if repositoryName == nil, let origin = await store.shareService.originURL(at: project.rootPath) {
                     repositoryName = SessionShareService.repositoryName(origin)
                 }
                 if currentLogin == nil, let gh = store.ghService { currentLogin = try? await gh.currentLogin(at: project.rootPath) }
@@ -219,9 +219,8 @@ struct SharedSessionsSheet: View {
     /// Spec §7.1: a URL that is an open project's origin goes through that
     /// project, so Take Over is offered too.
     private func openProject(withOrigin url: String) async -> UUID? {
-        let shareGit = ShareGit()
         for project in store.projects {
-            if let origin = await shareGit.remoteURL(SessionShareService.remote, at: project.rootPath),
+            if let origin = await store.shareService.originURL(at: project.rootPath),
                Self.sameRemote(origin, url) {
                 return project.id
             }
@@ -259,7 +258,7 @@ private struct SharedSessionRow: View {
     var body: some View {
         HStack(alignment: .top, spacing: FlotillaSpacing.medium) {
             if let manifest = listing.manifest {
-                ProviderLogo.fixedSize(for: manifest.session.agent, size: 20)
+                ProviderLogo.fixedSize(for: manifest.session.swiftAgent, size: 20)
                     .padding(.top, 1)
                 VStack(alignment: .leading, spacing: 5) {
                     HStack(spacing: FlotillaSpacing.small) {
@@ -390,7 +389,7 @@ struct TakeOverSheet: View {
                     SharingSectionLabel("Continue with")
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: FlotillaSpacing.small)], spacing: FlotillaSpacing.small) {
                         ForEach(targets) { target in
-                            agentCard(target, original: manifest.session.agent)
+                            agentCard(target, original: manifest.session.swiftAgent)
                         }
                     }
                     .accessibilityElement(children: .contain)
@@ -457,7 +456,7 @@ struct TakeOverSheet: View {
         .animation(.snappy(duration: 0.18), value: agent)
         .task {
             guard let manifest = listing.manifest else { return }
-            agent = targets.contains(manifest.session.agent) ? manifest.session.agent : (targets.first ?? .claudeCode)
+            agent = targets.contains(manifest.session.swiftAgent) ? manifest.session.swiftAgent : (targets.first ?? .claudeCode)
             let login = (try? await store.ghService?.currentLogin(at: project.rootPath)) ?? NSUserName()
             branch = await store.sharedSessionImporter.defaultBranchName(for: manifest, recipientLogin: login, in: project.rootPath)
         }

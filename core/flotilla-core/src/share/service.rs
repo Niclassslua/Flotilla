@@ -113,6 +113,7 @@ pub struct ShareTakeOver {
 #[cfg_attr(feature = "ffi", derive(uniffi::Object))]
 pub struct ShareService {
     git: Git,
+    gh: String,
     config: SessionRuntimeConfig,
     cache_dir: String,
     login: Mutex<Option<String>>,
@@ -123,11 +124,13 @@ impl ShareService {
     /// `environment` must carry `HOME`; sensitive-looking values in it are
     /// masked wherever they appear in a shared transcript.
     #[cfg_attr(feature = "ffi", uniffi::constructor)]
-    pub fn new(support_dir: String, environment: HashMap<String, String>, git_executable: Option<String>) -> Arc<Self> {
+    /// `gh_executable` defaults to `gh` on the augmented `PATH`.
+    pub fn new(support_dir: String, environment: HashMap<String, String>, git_executable: Option<String>, gh_executable: Option<String>) -> Arc<Self> {
         let mut config = SessionRuntimeConfig::memory_default(Path::new(&support_dir));
         config.base_environment = environment;
         Arc::new(Self {
             git: Git::new(git_executable, HashMap::new()),
+            gh: gh_executable.filter(|g| !g.is_empty()).unwrap_or_else(|| "gh".into()),
             config,
             cache_dir: Path::new(&support_dir).join("SharedSessions").to_string_lossy().into_owned(),
             login: Mutex::new(None),
@@ -177,9 +180,9 @@ impl ShareService {
         for path in self.git.modified_submodules(repo) {
             warnings.push(format!("Changes inside submodule {path} are not included."));
         }
-        let branch_pr = if head_branch == "HEAD" { None } else { gh::pull_request_number(repo, &head_branch).ok().flatten() };
+        let branch_pr = if head_branch == "HEAD" { None } else { gh::pull_request_number(&self.gh, repo, &head_branch).ok().flatten() };
         let suggested = session.share.as_ref().and_then(|s| s.pull_request).or(branch_pr);
-        let open = gh::open_pull_requests(repo, PULL_REQUEST_CHOICE_LIMIT).unwrap_or_default();
+        let open = gh::open_pull_requests(&self.gh, repo, PULL_REQUEST_CHOICE_LIMIT).unwrap_or_default();
 
         Ok(ShareDraft {
             ref_name: session.share.as_ref().map(|s| s.ref_name.clone()).unwrap_or_else(|| ref_name(&login, &session.title, &share_id)),
@@ -194,7 +197,7 @@ impl ShareService {
             uncommitted_file_count: self.git.uncommitted_file_count(repo),
             pull_request_choices: ordered_choices(open, suggested),
             pull_request: suggested,
-            visibility: gh::repository_visibility(repo).ok(),
+            visibility: gh::repository_visibility(&self.gh, repo).ok(),
             warnings,
             head_branch,
             session,
@@ -256,12 +259,12 @@ impl ShareService {
         let comment = (|| {
             // Editing in place can't move a comment to another PR.
             if let Some(existing) = share.comment_id.filter(|_| previous.and_then(|s| s.pull_request) != linking) {
-                gh::delete_comment(repo, existing)?;
+                gh::delete_comment(&self.gh, repo, existing)?;
                 share.comment_id = None;
             }
             if let Some(pr) = linking {
                 let body = comment_body(&draft.ref_name, &draft.login, session.agent, user_turns, shared_at);
-                share.comment_id = Some(gh::upsert_comment(repo, pr, &body, share.comment_id)?);
+                share.comment_id = Some(gh::upsert_comment(&self.gh, repo, pr, &body, share.comment_id)?);
             }
             Ok::<_, String>(())
         })();
@@ -275,7 +278,7 @@ impl ShareService {
         let repo = session.working_directory.as_str();
         self.git.delete_remote_share(&share.ref_name, REMOTE, repo).map_err(fail)?;
         if let Some(id) = share.comment_id {
-            gh::delete_comment(repo, id).map_err(fail)?;
+            gh::delete_comment(&self.gh, repo, id).map_err(fail)?;
         }
         Ok(())
     }
@@ -317,6 +320,11 @@ impl ShareService {
             .map_err(fail)?
             .ok_or_else(|| fail("The share has no transcript."))?;
         Ok(package::decode_transcript(&data))
+    }
+
+    /// `origin`'s URL, or `None` when the repository has none.
+    pub fn origin_url(&self, repo: String) -> Option<String> {
+        self.git.named_remote_url(REMOTE, &repo)
     }
 
     /// The signed-in GitHub login, cached for the service's lifetime.
@@ -405,7 +413,7 @@ impl ShareService {
         if let Some(l) = cached.as_ref() {
             return Ok(l.clone());
         }
-        let l = gh::current_login(repo).map_err(|_| fail("Sharing needs the GitHub CLI (gh), signed in, to name the share after your GitHub login."))?;
+        let l = gh::current_login(&self.gh, repo).map_err(|_| fail("Sharing needs the GitHub CLI (gh), signed in, to name the share after your GitHub login."))?;
         *cached = Some(l.clone());
         Ok(l)
     }
@@ -469,6 +477,11 @@ fn ref_name(login: &str, title: &str, share_id: &str) -> String {
 }
 
 /// `git@github.com:a/b.git` and `https://github.com/a/b` → `a/b`.
+#[cfg_attr(feature = "ffi", uniffi::export)]
+pub fn share_repository_name(remote_url: String) -> String {
+    repository_name(&remote_url)
+}
+
 fn repository_name(remote_url: &str) -> String {
     let v = remote_url.trim();
     let v = v.strip_suffix(".git").unwrap_or(v);
@@ -514,6 +527,9 @@ mod tests {
         assert_eq!(normalized_remote(" a/b "), "https://github.com/a/b.git");
         assert_eq!(normalized_remote("/tmp/x/y.git"), "/tmp/x/y.git");
         assert_eq!(mint_share_id().len(), 8);
+        let open = || [7, 6, 5].map(|number| GhPullRequestSummary { number, title: "t".into(), head_ref_name: "b".into() }).to_vec();
+        assert_eq!(ordered_choices(open(), Some(5)).iter().map(|p| p.number).collect::<Vec<_>>(), [5, 7, 6]);
+        assert_eq!(ordered_choices(open(), None).iter().map(|p| p.number).collect::<Vec<_>>(), [7, 6, 5]);
         assert_eq!(
             comment_body("refs/flotilla/shares/a/x-1", "a", AgentKind::ClaudeCode, 1, 1_700_000_000_000),
             "<!-- flotilla:share ref=refs/flotilla/shares/a/x-1 -->\n🛟 **Flotilla session shared** by @a · Claude Code · 1 prompt · updated 2023-11-14T22:13:20Z UTC\n\n`refs/flotilla/shares/a/x-1`\n\nOpen in Flotilla → *Import Shared Session…* to read it or take it over."
@@ -570,7 +586,7 @@ mod tests {
         git.push_share(&snap.sha, "refs/flotilla/shares/alice/t-ab12cd34", "origin", alice.to_str().unwrap()).unwrap();
         sh(&root, &["clone", "-q", remote.to_str().unwrap(), bob.to_str().unwrap()]);
 
-        let service = ShareService::new(root.join("support").to_string_lossy().into_owned(), env, None);
+        let service = ShareService::new(root.join("support").to_string_lossy().into_owned(), env, None, None);
         let b = bob.to_string_lossy().into_owned();
         let listings = service.list_in_project(b.clone()).unwrap();
         assert_eq!(listings.len(), 1);

@@ -477,43 +477,43 @@ pub struct GhPullRequestSummary {
     pub head_ref_name: String,
 }
 
-fn gh_text(repo: &str, args: &[&str]) -> Result<String, String> {
-    gh(repo, args).map(|s| s.trim().to_string()).map_err(|p| p.to_string())
+fn gh_text(exe: &str, repo: &str, args: &[&str]) -> Result<String, String> {
+    run(repo, exe, args).and_then(output).map(|s| s.trim().to_string()).map_err(|p| p.to_string())
 }
 
 fn gone(o: &CommandOutput) -> bool {
     o.stderr.contains("404") || o.stdout.contains("Not Found")
 }
 
-pub fn current_login(repo: &str) -> Result<String, String> {
-    gh_text(repo, &["api", "user", "-q", ".login"]).and_then(|l| if l.is_empty() { Err("gh returned no login".into()) } else { Ok(l) })
+pub fn current_login(exe: &str, repo: &str) -> Result<String, String> {
+    gh_text(exe, repo, &["api", "user", "-q", ".login"]).and_then(|l| if l.is_empty() { Err("gh returned no login".into()) } else { Ok(l) })
 }
 
 /// `public`, `private` or `internal`.
-pub fn repository_visibility(repo: &str) -> Result<String, String> {
-    gh_text(repo, &["repo", "view", "--json", "visibility", "-q", ".visibility"]).map(|v| v.to_lowercase())
+pub fn repository_visibility(exe: &str, repo: &str) -> Result<String, String> {
+    gh_text(exe, repo, &["repo", "view", "--json", "visibility", "-q", ".visibility"]).map(|v| v.to_lowercase())
 }
 
 /// `branch`'s pull request, open or not; `None` when it has none.
-pub fn pull_request_number(repo: &str, branch: &str) -> Result<Option<i64>, String> {
-    let o = run(repo, "gh", &["pr", "view", branch, "--json", "number", "-q", ".number"]).map_err(|p| p.to_string())?;
+pub fn pull_request_number(exe: &str, repo: &str, branch: &str) -> Result<Option<i64>, String> {
+    let o = run(repo, exe, &["pr", "view", branch, "--json", "number", "-q", ".number"]).map_err(|p| p.to_string())?;
     if o.exit_code == 0 {
         return Ok(o.stdout.trim().parse().ok());
     }
     if o.stderr.to_lowercase().contains("no pull requests found") { Ok(None) } else { Err(classify(&o.stderr).to_string()) }
 }
 
-pub fn open_pull_requests(repo: &str, limit: u32) -> Result<Vec<GhPullRequestSummary>, String> {
-    let json = gh_text(repo, &["pr", "list", "--state", "open", "--limit", &limit.to_string(), "--json", "number,title,headRefName"])?;
+pub fn open_pull_requests(exe: &str, repo: &str, limit: u32) -> Result<Vec<GhPullRequestSummary>, String> {
+    let json = gh_text(exe, repo, &["pr", "list", "--state", "open", "--limit", &limit.to_string(), "--json", "number,title,headRefName"])?;
     serde_json::from_str(&json).map_err(|e| e.to_string())
 }
 
 /// Edits `comment_id` in place when it still exists, else creates a comment.
-pub fn upsert_comment(repo: &str, pull_request: i64, body: &str, comment_id: Option<i64>) -> Result<i64, String> {
+pub fn upsert_comment(exe: &str, repo: &str, pull_request: i64, body: &str, comment_id: Option<i64>) -> Result<i64, String> {
     let body_arg = format!("body={body}");
     if let Some(id) = comment_id {
         let path = format!("repos/{{owner}}/{{repo}}/issues/comments/{id}");
-        let o = run(repo, "gh", &["api", "-X", "PATCH", &path, "-f", &body_arg, "-q", ".id"]).map_err(|p| p.to_string())?;
+        let o = run(repo, exe, &["api", "-X", "PATCH", &path, "-f", &body_arg, "-q", ".id"]).map_err(|p| p.to_string())?;
         if o.exit_code == 0 {
             if let Ok(id) = o.stdout.trim().parse() {
                 return Ok(id);
@@ -523,14 +523,14 @@ pub fn upsert_comment(repo: &str, pull_request: i64, body: &str, comment_id: Opt
         }
     }
     let path = format!("repos/{{owner}}/{{repo}}/issues/{pull_request}/comments");
-    let created = gh_text(repo, &["api", "-X", "POST", &path, "-f", &body_arg, "-q", ".id"])?;
+    let created = gh_text(exe, repo, &["api", "-X", "POST", &path, "-f", &body_arg, "-q", ".id"])?;
     created.parse().map_err(|_| format!("gh returned no comment id: {created}"))
 }
 
 /// A comment that is already gone counts as deleted.
-pub fn delete_comment(repo: &str, id: i64) -> Result<(), String> {
+pub fn delete_comment(exe: &str, repo: &str, id: i64) -> Result<(), String> {
     let path = format!("repos/{{owner}}/{{repo}}/issues/comments/{id}");
-    let o = run(repo, "gh", &["api", "-X", "DELETE", &path]).map_err(|p| p.to_string())?;
+    let o = run(repo, exe, &["api", "-X", "DELETE", &path]).map_err(|p| p.to_string())?;
     if o.exit_code == 0 || gone(&o) { Ok(()) } else { Err(classify(&o.stderr).to_string()) }
 }
 

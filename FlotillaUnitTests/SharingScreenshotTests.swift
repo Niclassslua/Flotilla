@@ -153,23 +153,18 @@ final class SharingScreenshotTests: XCTestCase {
         )
         try repository.save(session)
 
-        let gh = MockGhService()
-        gh.loginToReturn = "alice"
-        gh.openPullRequestsToReturn = [
-            GhPullRequestSummary(number: 131, title: "Bump dependencies", headRefName: "deps"),
-            GhPullRequestSummary(number: 128, title: "Fix terminal margins when the window grows", headRefName: "flotilla/fix-terminal-margins-8f3a1c2d"),
-        ]
-        gh.pullRequestByBranch = ["flotilla/fix-terminal-margins-8f3a1c2d": 128]
+        let fakeGh = try FakeGh(
+            directory: root.appendingPathComponent("gh", isDirectory: true),
+            login: "alice",
+            pullRequests: ["flotilla/fix-terminal-margins-8f3a1c2d": 128],
+            openPullRequests: #"[{"number":131,"title":"Bump dependencies","headRefName":"deps"},{"number":128,"title":"Fix terminal margins when the window grows","headRefName":"flotilla/fix-terminal-margins-8f3a1c2d"}]"#
+        )
         let store = AppStore(
             repository: repository,
             gitService: MockGitService(),
-            ghService: gh,
-            processManager: SessionProcessManager(
-                locator: AppLayerExecutableLocator(executable: URL(fileURLWithPath: "/usr/bin/env")),
-                processFactory: RecordingProcessFactory(),
-                tmuxServerProbe: AppLayerTmuxServerProbe(usable: false)
-            ),
-            worktreeBaseDirectoryProvider: { self.root.appendingPathComponent("worktrees", isDirectory: true) }
+            ghService: GhService(ghExecutable: fakeGh.executable),
+            worktreeBaseDirectoryProvider: { self.root.appendingPathComponent("worktrees", isDirectory: true) },
+            supportDirectory: root.appendingPathComponent("support", isDirectory: true)
         )
 
         // 1. Share sheet: prompts, code, masked secret, ref, audience, PR comment.

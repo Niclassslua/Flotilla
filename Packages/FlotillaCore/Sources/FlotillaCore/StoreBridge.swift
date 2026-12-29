@@ -51,7 +51,8 @@ public enum CoreStoreBridge {
             name: project.name,
             rootPath: project.rootPath.path,
             icon: icon,
-            accentColor: project.accentColor
+            accentColor: project.accentColor,
+            isCollaborative: project.isCollaborative
         )
     }
 
@@ -68,7 +69,8 @@ public enum CoreStoreBridge {
             name: record.name,
             rootPath: URL(fileURLWithPath: record.rootPath),
             icon: icon,
-            accentColor: record.accentColor
+            accentColor: record.accentColor,
+            isCollaborative: record.isCollaborative
         )
     }
 
@@ -150,6 +152,9 @@ public enum CoreStoreBridge {
                     url: $0.url.absoluteString
                 )
             },
+            share: session.share.map(toRecord),
+            sharedFrom: session.sharedFrom.map(toRecord),
+            sharePromptDismissedPr: session.sharePromptDismissedPR.map(Int64.init),
             terminalScrollback: session.terminalScrollback,
             createdAtUnixMs: millis(from: session.createdAt),
             lastActiveAtUnixMs: millis(from: session.lastActiveAt),
@@ -252,11 +257,44 @@ public enum CoreStoreBridge {
                 guard let url = URL(string: $0.url) else { return nil }
                 return IssueLink(number: Int($0.number), title: $0.title, url: url)
             },
+            share: record.share.map(toDomain),
+            sharedFrom: record.sharedFrom.map(toDomain),
+            sharePromptDismissedPR: record.sharePromptDismissedPr.map(Int.init),
             terminalScrollback: record.terminalScrollback,
             createdAt: date(fromMillis: record.createdAtUnixMs),
             lastActiveAt: date(fromMillis: record.lastActiveAtUnixMs),
             isUnreadable: record.isUnreadable,
             unreadableReason: record.unreadableReason
+        )
+    }
+
+    public static func toRecord(_ share: SessionShare) -> CoreSessionShareRecord {
+        CoreSessionShareRecord(
+            shareId: share.shareID, refName: share.refName, lastSnapshotSha: share.lastSnapshotSHA,
+            sharedAtUnixMs: millis(from: share.sharedAt),
+            pullRequest: share.pullRequest.map(Int64.init), commentId: share.commentID.map(Int64.init)
+        )
+    }
+
+    public static func toDomain(_ record: CoreSessionShareRecord) -> SessionShare {
+        SessionShare(
+            shareID: record.shareId, refName: record.refName, lastSnapshotSHA: record.lastSnapshotSha,
+            sharedAt: date(fromMillis: record.sharedAtUnixMs),
+            pullRequest: record.pullRequest.map(Int.init), commentID: record.commentId.map(Int.init)
+        )
+    }
+
+    public static func toRecord(_ origin: ShareOrigin) -> CoreShareOriginRecord {
+        CoreShareOriginRecord(
+            senderLogin: origin.senderLogin, refName: origin.refName, snapshotSha: origin.snapshotSHA,
+            sharedAtUnixMs: millis(from: origin.sharedAt), sourceAgent: origin.sourceAgent.ffi
+        )
+    }
+
+    public static func toDomain(_ record: CoreShareOriginRecord) -> ShareOrigin {
+        ShareOrigin(
+            senderLogin: record.senderLogin, refName: record.refName, snapshotSHA: record.snapshotSha,
+            sharedAt: date(fromMillis: record.sharedAtUnixMs), sourceAgent: record.sourceAgent.swift
         )
     }
 

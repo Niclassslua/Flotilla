@@ -112,12 +112,9 @@ final class AppStore {
         self.corePilot = corePilot
         let processStarter: any SessionProcessStarting = corePilot ?? NoOpSessionProcessStarter()
         self.handoffService = handoffService ?? HandoffService(processManager: processStarter)
-        let shareGit = ShareGit()
-        self.shareService = SessionShareService(shareGit: shareGit, ghService: ghService)
-        self.sharedSessionImporter = SharedSessionImporter(
-            shareGit: shareGit,
-            cacheDirectory: supportDirectory.appendingPathComponent("SharedSessions", isDirectory: true)
-        )
+        let shareService = SessionShareService(supportDirectory: supportDirectory, ghExecutable: (ghService as? GhService)?.ghExecutable)
+        self.shareService = shareService
+        self.sharedSessionImporter = SharedSessionImporter(core: shareService.coreService)
         self.repository = repository
         self.kanbanStore = KanbanStore(repository: repository)
         self.gitService = gitService
@@ -660,7 +657,7 @@ final class AppStore {
     /// leaves the Mac until `publishShare`.
     func prepareShare(sessionID: UUID) async throws -> SessionShareService.Draft {
         guard let session = sessions.first(where: { $0.id == sessionID }) else {
-            throw SessionShareService.ShareError.emptyConversation
+            throw SessionShareService.failure("This session no longer exists.")
         }
         return try await shareService.prepare(session)
     }
@@ -676,7 +673,7 @@ final class AppStore {
             if pullRequest == nil, let offered = draft.pullRequest { sessions[index].sharePromptDismissedPR = offered }
             try persistShareChange(sessions[index])
         }
-        return commentError.map { "Shared, but the pull request comment failed: \($0.localizedDescription)" }
+        return commentError.map { "Shared, but the pull request comment failed: \($0)" }
     }
 
     /// The pull request to offer sharing this session on, if any.
@@ -733,10 +730,10 @@ final class AppStore {
         branch: String
     ) async throws -> UUID {
         guard repository.acceptsMutations else {
-            throw SharedSessionImporter.ImportError.unreadable("Persistent session storage is unavailable.")
+            throw SessionShareService.failure("Persistent session storage is unavailable.")
         }
         guard let project = projects.first(where: { $0.id == projectID }), let manifest = listing.manifest else {
-            throw SharedSessionImporter.ImportError.unreadable("The project for this share is no longer open.")
+            throw SessionShareService.failure("The project for this share is no longer open.")
         }
         let takeOver = try await sharedSessionImporter.takeOver(
             listing,
@@ -756,16 +753,10 @@ final class AppStore {
             nativeTranscriptPath: takeOver.handle.transcriptURL,
             linkedIssue: manifest.session.linkedIssueNumber.flatMap { number in
                 guard let title = manifest.session.linkedIssueTitle,
-                      let url = manifest.session.linkedIssueURL.flatMap(URL.init(string:)) else { return nil }
-                return IssueLink(number: number, title: title, url: url)
+                      let url = manifest.session.linkedIssueUrl.flatMap(URL.init(string:)) else { return nil }
+                return IssueLink(number: Int(number), title: title, url: url)
             },
-            sharedFrom: ShareOrigin(
-                senderLogin: manifest.sender.githubLogin,
-                refName: listing.share.remoteRef,
-                snapshotSHA: listing.share.sha,
-                sharedAt: manifest.sharedAt,
-                sourceAgent: manifest.session.agent
-            )
+            sharedFrom: takeOver.origin
         )
         do {
             try persistShareChange(session)

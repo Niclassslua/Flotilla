@@ -68,7 +68,7 @@ public enum RepositoryVisibility: String, Sendable, Equatable {
 /// launched from Finder may not inherit a shell's augmented `PATH`.
 public struct GhService: GhServiceProtocol {
     private let runner: CommandRunning
-    private let ghExecutable: URL
+    public let ghExecutable: URL
 
     public init(ghExecutable: URL, runner: CommandRunning = ProcessCommandRunner(environmentOverrides: ["GIT_TERMINAL_PROMPT": "0"])) {
         self.ghExecutable = ghExecutable

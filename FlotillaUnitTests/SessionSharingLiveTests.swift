@@ -124,8 +124,7 @@ final class SessionSharingLiveTests: XCTestCase {
         )
 
         // 3. Share it, with the PR comment.
-        let shareGit = ShareGit()
-        let service = SessionShareService(shareGit: shareGit, ghService: gh)
+        let service = SessionShareService(supportDirectory: root.appendingPathComponent("support", isDirectory: true), ghExecutable: gh.ghExecutable)
         let draft = try await service.prepare(session)
         log("share draft: ref \(draft.refName), prompts \(draft.userTurns), masked \(draft.hits.map(\.rule)), PR #\(draft.pullRequest.map(String.init) ?? "none"), visibility \(draft.visibility.map(\.rawValue) ?? "?")")
         XCTAssertTrue(draft.hits.contains { $0.rule == "github-token" })
@@ -151,7 +150,7 @@ final class SessionSharingLiveTests: XCTestCase {
         // 4. Recipient: a separate clone, list, read.
         let recipient = root.appendingPathComponent("recipient", isDirectory: true)
         try await git(["clone", "--quiet", remote, recipient.path], at: root)
-        let importer = SharedSessionImporter(shareGit: shareGit, cacheDirectory: root.appendingPathComponent("cache"))
+        let importer = SharedSessionImporter(core: service.coreService)
         let listings = try await importer.listShares(inProject: recipient)
         let listing = try XCTUnwrap(listings.first { $0.share.remoteRef == draft.refName })
         log("recipient: listed \(listings.count) share(s); ours by @\(listing.manifest?.sender.githubLogin ?? "?") \(listing.manifest?.code.hasUncommittedChanges == true ? "with uncommitted changes" : "")")

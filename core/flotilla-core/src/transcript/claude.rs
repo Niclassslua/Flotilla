@@ -162,6 +162,22 @@ impl ClaudeCodec {
             if as_bool(record.get("isSidechain")) == Some(true) {
                 continue;
             }
+            // A prompt typed while the agent is mid-turn is recorded only as
+            // an attachment, with no `user` record of its own.
+            if let Some(prompt) = human_queued_prompt(&record) {
+                let mut message = Map::new();
+                message.insert("role".into(), "user".into());
+                message.insert("content".into(), prompt.clone());
+                let context = Context {
+                    is_user: true,
+                    is_meta: false,
+                    is_turn_companion: false,
+                    cwd: as_str(record.get("cwd")),
+                    timestamp: parse_timestamp(as_str(record.get("timestamp")), now),
+                };
+                self.message_entries(&message, &context, &mut entries);
+                continue;
+            }
             let Some(kind) = as_str(record.get("type")).filter(|t| *t == "user" || *t == "assistant") else { continue };
             let Some(message) = as_obj(record.get("message")) else { continue };
             // The client-side answer to the `--resume` nudge, not a real turn.
@@ -484,6 +500,15 @@ mod tests {
         assert!(matches!(&read[2], CanonicalEntry::ToolUse { input, .. } if serde_json::from_slice::<Value>(input).unwrap() == json!({"command": "ls"})));
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+fn human_queued_prompt(record: &Map<String, Value>) -> Option<&Value> {
+    let attachment = as_obj(record.get("attachment")).filter(|_| as_str(record.get("type")) == Some("attachment"))?;
+    (as_str(attachment.get("type")) == Some("queued_command")
+        && as_str(attachment.get("commandMode")) == Some("prompt")
+        && as_obj(attachment.get("origin")).and_then(|o| as_str(o.get("kind"))) == Some("human"))
+    .then(|| attachment.get("prompt"))
+    .flatten()
 }
 
 /// A compaction writes a `system`/`compact_boundary` record whose

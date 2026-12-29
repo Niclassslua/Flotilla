@@ -132,12 +132,12 @@ struct SharedSessionViewer: View {
     private var contextBar: some View {
         HStack(spacing: FlotillaSpacing.medium) {
             if let manifest = listing?.manifest {
-                ProviderLogo.fixedSize(for: manifest.session.agent, size: 16)
+                ProviderLogo.fixedSize(for: manifest.session.swiftAgent, size: 16)
                 HStack(spacing: 5) {
                     SharingAvatar(login: manifest.sender.githubLogin, size: 16)
                     Text("@\(manifest.sender.githubLogin)")
                         .foregroundStyle(FlotillaColors.textPrimary)
-                    Text("· \(manifest.session.agent.displayName) · \(manifest.sharedAt.formatted(date: .abbreviated, time: .shortened))")
+                    Text("· \(manifest.session.swiftAgent.displayName) · \(manifest.sharedAt.formatted(date: .abbreviated, time: .shortened))")
                         .foregroundStyle(FlotillaColors.textSecondary)
                 }
                 .font(FlotillaTypography.caption.weight(.medium))
@@ -527,7 +527,7 @@ private struct SharedToolCallCard: View {
 enum SharedToolText {
     /// `<worktree>/Sources/A.swift` reads as the repo-relative path it is.
     static func display(_ text: String) -> String {
-        text.replacingOccurrences(of: SharePackage.worktreeToken + "/", with: "")
+        text.replacingOccurrences(of: "<worktree>/", with: "")
     }
 
     /// An edit as context, removed and added lines: the lines the old and
