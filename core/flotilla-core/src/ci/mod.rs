@@ -1,6 +1,6 @@
 //! CI results, their presentation, and per-worktree polling policy.
 
-mod gh;
+pub mod gh;
 pub use gh::{check_log_excerpt, ci_status, local_tip};
 
 use crate::domain::SessionStatus;

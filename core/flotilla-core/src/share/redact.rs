@@ -5,7 +5,7 @@
 //! Pattern-based, so a net with holes: a secret with no recognisable shape
 //! and no matching environment variable passes. Images are not scanned.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::HashMap;
 use std::sync::LazyLock;
 
 use regex::Regex;
@@ -141,8 +141,8 @@ pub fn resolve_worktree_token(entries: Vec<CanonicalEntry>, worktree_path: &str)
     entries.into_iter().map(|e| map_strings(e, &mut |t| t.replace(WORKTREE_TOKEN, &path))).collect()
 }
 
-pub fn counts(hits: &[RedactionHit]) -> BTreeMap<String, i64> {
-    hits.iter().fold(BTreeMap::new(), |mut m, h| {
+pub fn counts(hits: &[RedactionHit]) -> HashMap<String, i64> {
+    hits.iter().fold(HashMap::new(), |mut m, h| {
         *m.entry(h.rule.clone()).or_default() += 1;
         m
     })

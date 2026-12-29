@@ -151,13 +151,60 @@ impl<'a> HandoffTranscripts<'a> {
         })
     }
 
+    /// What a share carries: the conversation as the agent would resume it
+    /// (sliced at the last compaction), and whether slicing dropped anything.
+    pub(crate) fn read_for_share(&self, session: &CoreSessionRecord) -> Result<(Vec<CanonicalEntry>, bool), String> {
+        if !can_read(session.agent) {
+            return Err(format!("{} sessions can't be shared yet.", session.agent.display_name()));
+        }
+        let directory = &session.working_directory;
+        let path = session
+            .native_transcript_path
+            .clone()
+            .or_else(|| {
+                let id = session.agent_session_id.as_deref()?;
+                validate_id(id).ok()?;
+                self.path(session.agent, id, directory)
+            })
+            .ok_or("The agent has not reported its conversation yet.")?;
+        let err = |e: super::TranscriptError| e.to_string();
+        let (resumable, native) = match session.agent {
+            AgentKind::ClaudeCode => {
+                let c = self.claude();
+                (c.read_for_resume(path.clone()).map_err(err)?, c.read_native(path).map_err(err)?.len())
+            }
+            AgentKind::CodexCli => {
+                let c = self.codex();
+                (c.read_for_resume(path.clone()).map_err(err)?, c.read_native(path).map_err(err)?.len())
+            }
+            AgentKind::Antigravity => {
+                let e = self.antigravity().read_native(path).map_err(err)?;
+                let n = e.len();
+                (e, n)
+            }
+            AgentKind::CursorAgent => {
+                let e = self.cursor().read_native(path).map_err(err)?;
+                let n = e.len();
+                (e, n)
+            }
+            AgentKind::OpenCode | AgentKind::Pi => unreachable!("gated by can_read"),
+        };
+        let sliced = resumable.len() != native;
+        Ok((resumable, sliced))
+    }
+
     pub(crate) fn write(&self, plan: HandoffPlan, id: String) -> Result<ResumeHandle, String> {
-        let HandoffPlan {
-            target,
-            directory,
-            entries,
-            ..
-        } = plan;
+        self.write_entries(plan.target, plan.directory, plan.entries, id)
+    }
+
+    /// Writes already-paired `entries` as `target`'s native conversation `id`.
+    pub(crate) fn write_entries(
+        &self,
+        target: AgentKind,
+        directory: String,
+        entries: Vec<CanonicalEntry>,
+        id: String,
+    ) -> Result<ResumeHandle, String> {
         match target {
             AgentKind::ClaudeCode => {
                 let codec = self.claude();

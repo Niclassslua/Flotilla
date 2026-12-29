@@ -466,6 +466,74 @@ fn excerpt(text: &str) -> String {
     text.trim().into()
 }
 
+// MARK: - Session sharing
+
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "camelCase")]
+#[cfg_attr(feature = "ffi", derive(uniffi::Record))]
+pub struct GhPullRequestSummary {
+    pub number: i64,
+    pub title: String,
+    pub head_ref_name: String,
+}
+
+fn gh_text(repo: &str, args: &[&str]) -> Result<String, String> {
+    gh(repo, args).map(|s| s.trim().to_string()).map_err(|p| p.to_string())
+}
+
+fn gone(o: &CommandOutput) -> bool {
+    o.stderr.contains("404") || o.stdout.contains("Not Found")
+}
+
+pub fn current_login(repo: &str) -> Result<String, String> {
+    gh_text(repo, &["api", "user", "-q", ".login"]).and_then(|l| if l.is_empty() { Err("gh returned no login".into()) } else { Ok(l) })
+}
+
+/// `public`, `private` or `internal`.
+pub fn repository_visibility(repo: &str) -> Result<String, String> {
+    gh_text(repo, &["repo", "view", "--json", "visibility", "-q", ".visibility"]).map(|v| v.to_lowercase())
+}
+
+/// `branch`'s pull request, open or not; `None` when it has none.
+pub fn pull_request_number(repo: &str, branch: &str) -> Result<Option<i64>, String> {
+    let o = run(repo, "gh", &["pr", "view", branch, "--json", "number", "-q", ".number"]).map_err(|p| p.to_string())?;
+    if o.exit_code == 0 {
+        return Ok(o.stdout.trim().parse().ok());
+    }
+    if o.stderr.to_lowercase().contains("no pull requests found") { Ok(None) } else { Err(classify(&o.stderr).to_string()) }
+}
+
+pub fn open_pull_requests(repo: &str, limit: u32) -> Result<Vec<GhPullRequestSummary>, String> {
+    let json = gh_text(repo, &["pr", "list", "--state", "open", "--limit", &limit.to_string(), "--json", "number,title,headRefName"])?;
+    serde_json::from_str(&json).map_err(|e| e.to_string())
+}
+
+/// Edits `comment_id` in place when it still exists, else creates a comment.
+pub fn upsert_comment(repo: &str, pull_request: i64, body: &str, comment_id: Option<i64>) -> Result<i64, String> {
+    let body_arg = format!("body={body}");
+    if let Some(id) = comment_id {
+        let path = format!("repos/{{owner}}/{{repo}}/issues/comments/{id}");
+        let o = run(repo, "gh", &["api", "-X", "PATCH", &path, "-f", &body_arg, "-q", ".id"]).map_err(|p| p.to_string())?;
+        if o.exit_code == 0 {
+            if let Ok(id) = o.stdout.trim().parse() {
+                return Ok(id);
+            }
+        } else if !gone(&o) {
+            return Err(classify(&o.stderr).to_string());
+        }
+    }
+    let path = format!("repos/{{owner}}/{{repo}}/issues/{pull_request}/comments");
+    let created = gh_text(repo, &["api", "-X", "POST", &path, "-f", &body_arg, "-q", ".id"])?;
+    created.parse().map_err(|_| format!("gh returned no comment id: {created}"))
+}
+
+/// A comment that is already gone counts as deleted.
+pub fn delete_comment(repo: &str, id: i64) -> Result<(), String> {
+    let path = format!("repos/{{owner}}/{{repo}}/issues/comments/{id}");
+    let o = run(repo, "gh", &["api", "-X", "DELETE", &path]).map_err(|p| p.to_string())?;
+    if o.exit_code == 0 || gone(&o) { Ok(()) } else { Err(classify(&o.stderr).to_string()) }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -4,7 +4,7 @@
 //! Wire format of record: `docs/session-sharing.md`; must stay readable by
 //! and from the Swift app's `SharePackage.swift`.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::time::SystemTime;
 
 use serde::{Deserialize, Serialize};
@@ -75,7 +75,7 @@ pub struct ShareTranscriptInfo {
     pub user_turns: i64,
     pub sliced_at_compaction: bool,
     /// Rule id → number of values masked.
-    pub redactions: BTreeMap<String, i64>,
+    pub redactions: HashMap<String, i64>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -103,7 +103,7 @@ impl ShareManifest {
     /// Pretty, sorted keys, slashes unescaped — what the Swift encoder writes,
     /// modulo its `" : "` separator, which no reader cares about.
     pub fn encode(&self) -> Vec<u8> {
-        // Through `Value` so keys come out sorted (serde_json's map is a BTreeMap).
+        // Through `Value` so keys come out sorted (serde_json's map is a HashMap).
         let value = serde_json::to_value(self).expect("manifest serializes");
         serde_json::to_vec_pretty(&value).expect("manifest serializes")
     }
@@ -294,7 +294,7 @@ mod tests {
             code: ShareCode { head_commit: "c".into(), head_branch: "main".into(), has_uncommitted_changes: true, pull_request: None },
             transcript: ShareTranscriptInfo {
                 format: TRANSCRIPT_FORMAT.into(), entry_count: 2, user_turns: 1, sliced_at_compaction: false,
-                redactions: BTreeMap::from([("jwt".into(), 1)]),
+                redactions: HashMap::from([("jwt".into(), 1)]),
             },
         };
         let text = String::from_utf8(m.encode()).unwrap();
