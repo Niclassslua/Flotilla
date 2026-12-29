@@ -1,7 +1,8 @@
 # Flotilla Companion — Remote Control
 
 The iOS companion (`FlotillaCompanion`) is a remote control for a running
-Flotilla on the Mac: the Mac keeps the real terminal and stays authoritative;
+Flotilla on a Mac or a Linux computer (see [Linux host](#linux-host)): the
+computer keeps the real terminal and stays authoritative;
 the phone observes sessions, prompts and stops them, creates, restarts, hands
 off and deletes them, reads diffs, commits and files, and answers the
 approval, question and plan dialogs of all four agents.
@@ -339,6 +340,27 @@ Decisions made without asking, recorded so they can be revisited.
 22. **Sample data stays.** The prototype's mock is the demo: the
     `FlotillaCompanion Demo` scheme, `make run-companion-demo`, or `-demo`.
     `-scenario <name>` implies it.
+
+## Linux host
+
+Flotilla for Linux hosts the same link from Rust (`core/flotilla-companion`),
+so the iPhone app needs no change: same protocol version, handshake, port and
+pairing link. The rest of this document applies, with these differences:
+
+- `src/model.rs` mirrors CompanionKit's Codable types by hand. A protocol
+  change has to be made in both places. `tests/fixtures/companionkit.txt` is
+  JSON printed by CompanionKit's own encoder, and the crate's tests compare
+  against it.
+- State lives in `Companion/` in the app's data directory, including the on/off
+  switch (`enabled.json`). The link is off by default.
+- Bonjour is announced by the app itself, under its own host name
+  (`<name>-<id>.local`), so no system service has to be configured. A firewall
+  has to allow TCP 48620 and UDP 5353.
+- Handy is looked up at `$XDG_DATA_HOME/Handy/transcription-v1.sock`
+  (`FLOTILLA_HANDY_SOCKET` overrides it). No Linux build of Handy with that
+  socket has been tried yet.
+- Debug builds started with `FLOTILLA_COMPANION_PAIRING_FILE=<path>` turn the
+  link on and write a pairing link to that file.
 
 ## Known issues
 

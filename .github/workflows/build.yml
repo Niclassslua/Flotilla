@@ -157,7 +157,7 @@ jobs:
         run: cargo test --locked -p flotilla-core
       - name: Test Rune MVP
         working-directory: core
-        run: cargo test --locked -p flotilla-rune-mvp
+        run: cargo test --locked -p flotilla-companion -p flotilla-rune-mvp
       - name: Build Rune MVP
         working-directory: core
         run: cargo build --locked -p flotilla-rune-mvp

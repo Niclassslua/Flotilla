@@ -1,5 +1,5 @@
 [workspace]
-members = ["flotilla-core", "flotilla-rune-mvp"]
+members = ["flotilla-core", "flotilla-companion", "flotilla-rune-mvp"]
 # The Mac build and Linux CI only need the core; build the UI with `-p flotilla-rune-mvp`.
 default-members = ["flotilla-core"]
 resolver = "3"

@@ -1002,10 +1002,8 @@ fn setup_options(s: &AppState, sheet: &Sheet) -> El {
         .on_press_tx(choose_project)
     };
     let pair = push_button("onboarding-pair", "Pair…", ButtonSize::Regular, false)
-        .disabled(true)
-        .focusable(false)
-        .opacity(0.5)
-        .help("iPhone Companion isn't available on Linux yet");
+        .disabled(s.service.companion.is_none())
+        .on_press_tx(super::companion::open_sheet);
     col()
         .w(STAGE.0)
         .radius(14.0)

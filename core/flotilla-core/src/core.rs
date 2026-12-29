@@ -309,6 +309,7 @@ impl Core {
             host_bundle_identifier: config.host_bundle_identifier,
             base_environment: env,
             settings,
+            companion_runtimes: Arc::default(),
         };
         Self::with_runtime_config(rt_cfg, sink)
     }

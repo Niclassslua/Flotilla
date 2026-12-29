@@ -15,7 +15,7 @@ Unlike Round 2, most gaps here are missing behaviour, not styling. Workstreams a
 Still out of scope:
 - Liquid Glass, traffic lights, Metal GPU rendering, the system accent colour (the Mac's blue segmented selections).
 - The Dock waiting-count badge.
-- The iPhone Companion (speech client, permission bridge, presence) and the `Permissions` / `iPhone Companion` Settings panes.
+- The `Permissions` Settings pane.
 - Session naming through Apple Foundation Models (on-device, macOS 26).
 - App-bundle, PDF and HEIC icon loading.
 - Settings as a separate window (Rune keeps the in-window sheet).
@@ -156,7 +156,7 @@ Simplifications: attribution comes from the `flotilla-agent` trailer and Flotill
 - [x] **Issues layout:** the Mac puts full-width search above a centred filter and shows load errors across the whole pane, not inside the list column. *Done:* as the Mac's `HSplitView`, the detail pane exists only for a selected issue, so search, the centred filter and a load error span the whole pane.
 - [x] **Grid toolbar:** the Mac uses icons for dim (eye), add-all and clear; Rune uses a `Dim` text button. *Done:* Lucide `eye`, `copy-plus` and `copy-slash` (added to `assets/lucide`).
 - [x] **First-run onboarding:** the full Mac welcome sheet, ported view for view with the Mac's sizes and colours (`ui/onboarding.rs`, `ui/onboarding/tour.rs`, rules in core `onboarding.rs`). All four pages: the auto-playing tour with all five chapters (the iPhone scene included), the agent picker, Under the Hood and the setup list.
-  - Intended differences: the miniature window has Linux controls on the right, the iPhone row's **Pair…** is disabled ("iPhone Companion isn't available on Linux yet"), and install commands follow `/etc/os-release` (apt, dnf, pacman, zypper, else the install page).
+  - Intended differences: the miniature window has Linux controls on the right, and install commands follow `/etc/os-release` (apt, dnf, pacman, zypper, else the install page).
   - Approximations: SF Symbols are Lucide glyphs, the blurred glow is a radial ramp (Rune caps blur), an unselected agent logo is greyed by a tinted copy (Rune has no saturation filter), and Reduce Motion still waits the 1.6 s launch delay.
   - Shows when `onboardingVersion < 1`, never for a profile with projects or sessions, and never under the headless suite unless `FLOTILLA_RUNE_SHOW_ONBOARDING=1`. Skip or Esc sets the version. Launch also saves the agent choice and the notification setting, imports the project picked in the native folder dialog (xdg portal; a typed path when no dialog can open), and opens the launcher in it. Reopen from the palette or Settings ▸ General ▸ Welcome.
   - The agent choice now filters the launcher's agents, Settings' default-agent options and the missing-tools banner, as on the Mac. Enabling Rune's `native-file-dialog` feature also makes Settings' worktree **Choose…** work (it errored before).

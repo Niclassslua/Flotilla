@@ -21,7 +21,7 @@ https://github.com/user-attachments/assets/2c9a99b6-196c-42f7-94f4-9de2aa107d46
 
 **[Join the Flotilla Companion beta on TestFlight](https://testflight.apple.com/join/mDaW89Bn)** for iPhone and iPad (iOS/iPadOS 18+). Install TestFlight, open the link on your device, and tap **Accept**.
 
-To pair, open **Settings → iPhone Companion → Pair iPhone** in Flotilla on your Mac, then scan the QR code in the companion. Keep both devices reachable over LAN or Tailscale.
+To pair, open **Settings → iPhone Companion → Pair iPhone** in Flotilla on your Mac or Linux computer, then scan the QR code in the companion. Keep both devices reachable over LAN or Tailscale.
 
 ## Why Flotilla
 
@@ -87,7 +87,7 @@ Move a running session to a different agent without losing the thread. Flotilla 
 
 ### 📱 Your fleet, in your pocket
 
-The **Flotilla Companion** for iPhone is a remote control for the Flotilla running on your Mac. The Mac keeps the real terminals, and the phone does the rest:
+The **Flotilla Companion** for iPhone is a remote control for the Flotilla running on your Mac or Linux computer. The computer keeps the real terminals, and the phone does the rest:
 
 - **Answer agents from anywhere.** Allow or deny permission requests, answer questions, and approve or revise plans for every agent.
 - **Watch without opening the app.** A Fleet Radar Live Activity in the Dynamic Island and on the Lock Screen shows which sessions are working and which are waiting.

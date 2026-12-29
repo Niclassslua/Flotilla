@@ -11,6 +11,8 @@
 
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use uuid::Uuid;
 
@@ -230,6 +232,9 @@ pub struct SessionRuntimeConfig {
     pub host_bundle_identifier: Option<String>,
     pub base_environment: HashMap<String, String>,
     pub settings: CoreAppSettings,
+    /// While set, launches give the iPhone companion a control endpoint. Shared
+    /// with the companion host, which is switched on and off at runtime.
+    pub companion_runtimes: Arc<AtomicBool>,
 }
 
 impl SessionRuntimeConfig {
@@ -247,6 +252,7 @@ impl SessionRuntimeConfig {
             host_bundle_identifier: Some("com.niclassslua.flotilla".into()),
             base_environment: std::env::vars().collect(),
             settings: CoreAppSettings::default_with_worktree_dir(&wt_dir),
+            companion_runtimes: Arc::default(),
         }
     }
 }
@@ -981,7 +987,7 @@ impl SessionEngine {
             };
         }
 
-        let plan = launch_plan(LaunchRequest {
+        let mut plan = launch_plan(LaunchRequest {
             agent: session.agent,
             goal,
             model: session.model.clone(),
@@ -1006,7 +1012,31 @@ impl SessionEngine {
         let agent_exe = if !plan.configured_path.is_empty() {
             plan.configured_path
         } else {
-            plan.binary_name
+            plan.binary_name.clone()
+        };
+        let agent_exe = if self.config.companion_runtimes.load(Ordering::Relaxed) {
+            match super::companion::prepare(
+                session.agent,
+                session_id,
+                agent_exe,
+                &plan.binary_name,
+                &mut plan.arguments,
+                &mut plan.environment,
+                Path::new(&self.config.support_dir),
+            ) {
+                Ok(executable) => executable,
+                Err(message) => {
+                    return vec![LifecycleEvent::OperationFailed {
+                        operation: "start_session".into(),
+                        session_id: Some(session_id.to_string()),
+                        message: format!("Could not prepare the iPhone companion: {message}"),
+                    }];
+                }
+            }
+        } else {
+            // A descriptor from an earlier launch names an endpoint that is gone.
+            super::companion::cleanup(session_id, Path::new(&self.config.support_dir));
+            agent_exe
         };
 
         let wrap = tmux_wrap(TmuxWrapRequest {
@@ -1740,6 +1770,7 @@ impl SessionEngine {
             };
         if pane_stopped {
             cleanup_session_hook_files(session_id.to_string(), self.config.support_dir.clone());
+            super::companion::cleanup(session_id, Path::new(&self.config.support_dir));
         } else {
             events.push(LifecycleEvent::OperationFailed {
                 operation: "stop_session".into(), session_id: Some(session_id.to_string()),

@@ -569,6 +569,18 @@ pub fn tmux_deliver_goal(
     deliver(&tmux_executable, &config, &session_name, goal, paste, cancel)
 }
 
+/// Writes raw bytes to the agent, as its terminal would for keys a person pressed.
+pub fn tmux_send_bytes(exe: &str, config: &TmuxConfig, session_name: &str, bytes: &[u8]) -> Result<(), TmuxError> {
+    // Chunked, because every byte is its own argument.
+    for chunk in bytes.chunks(2048) {
+        let hex: Vec<String> = chunk.iter().map(|byte| format!("{byte:02x}")).collect();
+        let mut args = vec!["send-keys", "-t", session_name, "-H"];
+        args.extend(hex.iter().map(String::as_str));
+        run_tmux_checked(exe, config, "send-keys", &args, None, &CommandCancelToken::new())?;
+    }
+    Ok(())
+}
+
 /// Submits text as one bracketed paste whatever it contains. In Pi's composer,
 /// typed text can open a completion menu (`@README`), which then takes the Enter.
 pub fn tmux_paste_goal(exe: &str, config: &TmuxConfig, session_name: &str, goal: &str) -> Result<(), TmuxError> {

@@ -3,12 +3,13 @@ use std::{
     path::PathBuf,
     sync::{
         mpsc::{self, Receiver, Sender},
-        Arc,
+        Arc, Weak,
     },
     thread,
     time::Duration,
 };
 
+use flotilla_companion::host::{self as companion, Host};
 use flotilla_core::{
     agents::all_agent_descriptors,
     core::{Command, Core, CoreEvent, Event, EventSink},
@@ -73,6 +74,8 @@ pub enum Request {
     SetCollaborative { project_id: String, value: bool },
     /// Saves a taken-over session and resumes it without re-sending the goal.
     StartShared(CoreSessionRecord),
+    /// Asked for by a paired phone, which waits for the reply.
+    Companion(companion::Action, Sender<Result<Option<String>, String>>),
 }
 
 #[derive(Debug)]
@@ -122,6 +125,8 @@ pub struct SessionService {
     pub updates: Receiver<Update>,
     pub tmux: TmuxConfig,
     pub tmux_executable: String,
+    /// The iPhone link. `None` for fixtures.
+    pub companion: Option<Arc<Host>>,
 }
 
 struct Events(Sender<CoreEvent>);
@@ -187,6 +192,7 @@ impl SessionService {
             updates,
             tmux: config.tmux.unwrap(),
             tmux_executable: config.tmux_executable.unwrap(),
+            companion: None,
         }
     }
 
@@ -208,10 +214,13 @@ impl SessionService {
             .unwrap_or_else(|| "tmux".into());
         let (request_tx, request_rx) = mpsc::channel();
         let (update_tx, update_rx) = mpsc::channel();
+        let companion = companion_host(&config, &tmux, &tmux_executable, request_tx.clone());
+        // Weak, because the host's requests keep the worker's channel open.
+        let link = Arc::downgrade(&companion);
         thread::Builder::new()
             .name("rune-session-worker".into())
             .spawn(move || {
-                if let Err(error) = run(config, request_rx, &update_tx) {
+                if let Err(error) = run(config, request_rx, &update_tx, &link) {
                     let _ = update_tx.send(Update::Fatal(error));
                 }
             })
@@ -221,6 +230,7 @@ impl SessionService {
             updates: update_rx,
             tmux,
             tmux_executable,
+            companion: Some(companion),
         }
     }
 
@@ -231,10 +241,83 @@ impl SessionService {
     }
 }
 
+fn companion_host(
+    config: &SessionRuntimeConfig,
+    tmux: &TmuxConfig,
+    tmux_executable: &str,
+    requests: Sender<Request>,
+) -> Arc<Host> {
+    let home = config.base_environment.get("HOME").cloned().or_else(|| std::env::var("HOME").ok());
+    Host::new(companion::Config {
+        support: config.support_dir.clone().into(),
+        home: home.unwrap_or_default().into(),
+        tmux: tmux.clone(),
+        tmux_executable: tmux_executable.into(),
+        accent: format!("#{:06X}", flotilla_rune_mvp::theme::colors::dark::accent::OCEAN),
+        runtimes: config.companion_runtimes.clone(),
+        perform: Box::new(move |action| {
+            let (reply, done) = mpsc::channel();
+            let gone = || "Flotilla is shutting down.".to_owned();
+            requests.send(Request::Companion(action, reply)).map_err(|_| gone())?;
+            done.recv().map_err(|_| gone())?
+        }),
+    })
+}
+
+/// Carries out a phone's request. A failure goes back to the phone, not into
+/// this window's status line.
+fn perform(
+    action: companion::Action,
+    settings: &CoreAppSettings,
+    agents: &[AgentKind],
+    execute: &mut impl FnMut(Command) -> Result<Vec<Event>, String>,
+) -> Result<(Vec<Event>, Result<Option<String>, String>), String> {
+    let delete = matches!(action, companion::Action::Delete { .. });
+    let mut events = match action {
+        companion::Action::Create(input) => create(input, None, agents, execute)?.1,
+        companion::Action::Handoff { id, agent } => execute(Command::HandoffSession { session_id: id, agent })?,
+        companion::Action::Restart { id } => execute(Command::RestartSession { session_id: id, fresh: false })?,
+        companion::Action::Deliver { id, text } => execute(Command::DeliverMessage { session_id: id, text })?,
+        companion::Action::Delete { id, remove_worktree } => execute(Command::DeleteSession {
+            session_id: id,
+            remove_worktree: Some(remove_worktree),
+            delete_branch: Some(remove_worktree && settings.git.delete_branch_with_worktree),
+        })?,
+    };
+    let created = events.iter().find_map(|event| match event {
+        Event::SessionCreated { session } => Some(session.id.clone()),
+        _ => None,
+    });
+    let deleted = events.iter().any(|event| matches!(event, Event::SessionDeleted { .. }));
+    let error = events.iter().find_map(|event| match event {
+        Event::OperationFailed { message, .. } => Some(message.clone()),
+        Event::RestoreRetryFreshRecommended { .. } => {
+            Some("The saved agent conversation was not found. Restart it fresh on the computer.".into())
+        }
+        _ => None,
+    });
+    // A session that was created or deleted counts, whatever failed after it.
+    let result = match error {
+        Some(error) if created.is_none() && !(delete && deleted) => Err(error),
+        _ => Ok(created),
+    };
+    if result.is_err() {
+        events.retain(|event| !matches!(event, Event::OperationFailed { .. } | Event::RestoreRetryFreshRecommended { .. }));
+    }
+    Ok((events, result))
+}
+
+/// Installed and switched on, which is what a phone may start.
+fn companion_agents(agents: &[AgentKind], settings: &CoreAppSettings) -> Vec<AgentKind> {
+    let enabled = flotilla_core::onboarding::enabled_agents(&settings.session_defaults);
+    agents.iter().copied().filter(|agent| enabled.contains(agent)).collect()
+}
+
 fn run(
     config: SessionRuntimeConfig,
     requests: Receiver<Request>,
     updates: &Sender<Update>,
+    companion: &Weak<Host>,
 ) -> Result<(), String> {
     std::fs::create_dir_all(&config.support_dir)
         .map_err(|error| format!("Cannot create {}: {error}", config.support_dir))?;
@@ -274,6 +357,7 @@ fn run(
     };
     let mut agents = available_agents(&config.settings);
     let initial_settings = config.settings.clone();
+    let mut current_settings = initial_settings.clone();
     let (events_tx, events_rx) = mpsc::channel();
     let core = Core::with_runtime_config(config, Arc::new(Events(events_tx)))
         .map_err(|error| format!("Cannot open session storage: {error}"))?;
@@ -297,6 +381,15 @@ fn run(
     let startup = execute(Command::RestoreExistingPanes)?;
     apply_live(&mut live, &startup);
     let fleet = core.fleet_snapshot().map_err(|error| error.to_string())?;
+    if let Some(host) = companion.upgrade() {
+        host.update(|world| {
+            world.sessions = fleet.sessions.clone();
+            world.projects = fleet.projects.clone();
+            world.live = live.clone();
+            world.agents = companion_agents(&agents, &current_settings);
+            world.subscription = Some(current_settings.open_code_subscription);
+        });
+    }
     if updates
         .send(Update::Settings {
             values: initial_settings,
@@ -336,6 +429,7 @@ fn run(
     }
     core.send(Command::EnablePolling { home: home.clone() });
     loop {
+        let mut replies = Vec::new();
         let (action, events) = match requests.recv_timeout(Duration::from_millis(100)) {
             Ok(Request::SaveSettings(settings)) => {
                 let events = match save_settings_file(settings_path.clone(), settings.clone()) {
@@ -344,6 +438,7 @@ fn run(
                             settings: settings.clone(),
                         })?;
                         agents = available_agents(&settings);
+                        current_settings = settings.clone();
                         let projects = core
                             .fleet_snapshot()
                             .map_err(|error| error.to_string())?
@@ -458,6 +553,11 @@ fn run(
                 };
                 (Some(Action::SaveProjectIdentity), events)
             }
+            Ok(Request::Companion(action, reply)) => {
+                let (events, result) = perform(action, &current_settings, &agents, &mut execute)?;
+                replies.push((reply, result));
+                (None, events)
+            }
             Ok(request) => {
                 let (action, events) = handle(request, &agents, &mut execute)?;
                 (Some(action), events)
@@ -467,7 +567,7 @@ fn run(
                 (None, events_rx.try_iter().map(|item| item.event).collect())
             }
         };
-        if action.is_none() && events.is_empty() {
+        if action.is_none() && events.is_empty() && replies.is_empty() {
             continue;
         }
         if !matches!(action, Some(Action::Rename)) {
@@ -476,6 +576,27 @@ fn run(
         let sessions = core
             .sessions_snapshot()
             .map_err(|error| error.to_string())?;
+        if let Some(host) = companion.upgrade() {
+            let projects = events
+                .iter()
+                .any(|event| matches!(event, Event::ProjectSaved { .. } | Event::ProjectDeleted { .. }))
+                .then(|| core.fleet_snapshot().map(|fleet| fleet.projects))
+                .transpose()
+                .map_err(|error| error.to_string())?;
+            host.update(|world| {
+                world.sessions = sessions.clone();
+                world.live = live.clone();
+                world.agents = companion_agents(&agents, &current_settings);
+                world.subscription = Some(current_settings.open_code_subscription);
+                if let Some(projects) = projects {
+                    world.projects = projects;
+                }
+            });
+        }
+        // After the update, so the phone's next look already shows the change.
+        for (reply, result) in replies {
+            let _ = reply.send(result);
+        }
         if updates
             .send(Update::Batch {
                 action,
@@ -639,7 +760,8 @@ fn handle(
         ),
         Request::SaveSettings(_) | Request::Rename(_) | Request::ImportProject { .. }
         | Request::ImportWorkspace { .. } | Request::SaveProjectIdentity { .. }
-        | Request::SaveShare { .. } | Request::SetCollaborative { .. } | Request::StartShared(_) => {
+        | Request::SaveShare { .. } | Request::SetCollaborative { .. } | Request::StartShared(_)
+        | Request::Companion(..) => {
             unreachable!("handled by the service worker")
         }
     };
@@ -826,6 +948,33 @@ mod tests {
                 return u;
             }
         }
+    }
+
+    #[test]
+    fn a_phone_creates_and_deletes_sessions_without_touching_the_window() {
+        let sb = Sandbox::new("phone");
+        let codex = sb.root.join("bin/codex");
+        std::fs::write(&codex, "#!/bin/sh\nexec sleep 60\n").unwrap();
+        std::fs::set_permissions(&codex, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let service = SessionService::start_with_config(sb.config(codex.to_str()));
+        assert!(!service.companion.as_ref().unwrap().is_enabled());
+        let ask = |action| {
+            let (reply, done) = mpsc::channel();
+            service.send(Request::Companion(action, reply)).unwrap();
+            done.recv_timeout(Duration::from_secs(20)).unwrap()
+        };
+        let draft = flotilla_core::present::draft::SessionDraft { agent: AgentKind::CodexCli, ..flotilla_core::present::draft::SessionDraft::modal() };
+        let input = draft.launch(sb.root.join("repo").to_str().unwrap(), "").unwrap();
+        let id = ask(companion::Action::Create(input)).unwrap().expect("a new session's id");
+        recv_until(&service.updates, Duration::from_secs(5), |update| {
+            matches!(update, Update::Batch { action: None, sessions, live, .. } if sessions.len() == 1 && live.contains(&id))
+        });
+        assert!(ask(companion::Action::Deliver { id: "missing".into(), text: "hi".into() }).is_err());
+        let Update::Batch { events, .. } = recv_until(&service.updates, Duration::from_secs(5), |update| {
+            matches!(update, Update::Batch { .. })
+        }) else { unreachable!() };
+        assert!(!events.iter().any(|event| matches!(event, Event::OperationFailed { .. })));
+        assert_eq!(ask(companion::Action::Delete { id, remove_worktree: false }), Ok(None));
     }
 
     #[test]

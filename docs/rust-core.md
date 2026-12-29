@@ -10,7 +10,7 @@ platform integration. Native Windows support is still future work.
 | --- | --- |
 | macOS | [FlotillaCore](../Packages/FlotillaCore) wraps the generated UniFFI bindings. [CoreProjectionAdapter](../Packages/FlotillaCore/Sources/FlotillaCore/CoreProjectionAdapter.swift) projects core events into the SwiftUI app. The terminal uses SwiftTerm. |
 | Linux | [Flotilla for Linux](../core/flotilla-rune-mvp/README.md) links the Rust library directly. Rune presents the UI and `alacritty_terminal` interprets terminal output. |
-| iOS | The companion talks to the Mac host over the [companion protocol](companion.md) and builds with the shared Swift packages. |
+| iOS | The companion talks to the Mac app, or to the Linux app through [flotilla-companion](../core/flotilla-companion), over the [companion protocol](companion.md) and builds with the shared Swift packages. |
 
 ## Building and verifying
 

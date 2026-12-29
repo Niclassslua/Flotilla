@@ -17,10 +17,11 @@ enum Tab {
     Git,
     Notifications,
     Agents,
+    Companion,
 }
 
 /// Tab, key id, title, icon, and the macOS system tint of its icon tile.
-const TABS: [(Tab, &str, &str, &str, u32); 7] = [
+const TABS: [(Tab, &str, &str, &str, u32); 8] = [
     (Tab::General, "general", "General", "settings", 0x8E8E93),
     (Tab::Appearance, "appearance", "Appearance", "palette", 0x0A84FF),
     (Tab::Sessions, "sessions", "Sessions", "layout-grid", 0x5E5CE6),
@@ -28,6 +29,7 @@ const TABS: [(Tab, &str, &str, &str, u32); 7] = [
     (Tab::Git, "git", "Git & Worktrees", "git-branch", 0xFF9F0A),
     (Tab::Notifications, "notifications", "Notifications", "bell", 0xFF453A),
     (Tab::Agents, "agents", "Agents", "cpu", 0xBF5AF2),
+    (Tab::Companion, "companion", "iPhone Companion", "smartphone", 0x30D158),
 ];
 
 pub(crate) struct SettingsState {
@@ -196,7 +198,7 @@ fn option(key: impl Into<String>, label: &str, selected: bool, busy: bool) -> El
 }
 
 /// Accent icon and title above a grouped card, like the Mac `SettingsSectionHeader`.
-fn section(s: &AppState, title: &str, glyph: &str, rows: Vec<El>) -> El {
+pub(super) fn section(s: &AppState, title: &str, glyph: &str, rows: Vec<El>) -> El {
     let accent = color(dark::accent::OCEAN);
     let mut card = col()
         .w_full()
@@ -228,7 +230,7 @@ fn section(s: &AppState, title: &str, glyph: &str, rows: Vec<El>) -> El {
 }
 
 /// Label on the left, control on the right.
-fn form_row(label: &str, control: El) -> El {
+pub(super) fn form_row(label: &str, control: El) -> El {
     row()
         .w_full()
         .min_h(36.0)
@@ -242,7 +244,7 @@ fn form_row(label: &str, control: El) -> El {
 }
 
 /// Muted explanatory text inside a card.
-fn note(message: &str) -> El {
+pub(super) fn note(message: &str) -> El {
     caption(message)
         .w_full()
         .px(spacing::MEDIUM)
@@ -340,7 +342,12 @@ pub(super) fn view(s: &AppState) -> El {
                             .child(icon(s, glyph, 13.0).pixels_tint(rune::Color::WHITE)),
                     )
                     .child(text(label))
-                    .on_press(move |s: &mut AppState| s.settings.tab = tab),
+                    .on_press(move |s: &mut AppState| {
+                        s.settings.tab = tab;
+                        if tab == Tab::Companion {
+                            super::companion::shown(s);
+                        }
+                    }),
             );
         }
     }
@@ -398,6 +405,7 @@ fn content(s: &AppState) -> El {
     let busy = s.busy || !s.ready;
     let page = col().gap(spacing::X_LARGE).pr(spacing::SMALL);
     match state.tab {
+        Tab::Companion => super::companion::pane(s, page),
         Tab::General => page
             .child(section(
                 s,

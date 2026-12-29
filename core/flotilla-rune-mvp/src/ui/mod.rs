@@ -1,4 +1,5 @@
 pub(crate) mod board;
+pub(crate) mod companion;
 pub(crate) mod create;
 pub(crate) mod grid;
 mod handoff;
@@ -610,6 +611,17 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
             handoff::view(s)
                 .anchored("session-handoff", rune::Side::Bottom, rune::Align::Start, 6.0)
                 .modal_tx(true, AppState::dismiss_overlay),
+        );
+    }
+    if s.companion.sheet {
+        root = root.child(
+            col()
+                .key("companion-backdrop")
+                .pin(Some(0.0), Some(0.0), Some(0.0), Some(0.0))
+                .fill(color(dark::surfaces::CANVAS).alpha(0.72))
+                .center()
+                .on_press(|_: &mut AppState| {})
+                .child(companion::sheet(s).modal_tx(false, companion::close_sheet)),
         );
     }
     if let Some(req) = &s.popup_menu {

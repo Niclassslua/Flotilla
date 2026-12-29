@@ -140,6 +140,7 @@ struct AppState {
     keep_awake: desktop::KeepAwake,
     window_active: bool,
     onboarding: ui::onboarding::Onboarding,
+    companion: ui::companion::CompanionUi,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -164,6 +165,7 @@ impl AppState {
             keep_awake: desktop::KeepAwake::default(),
             window_active: true,
             onboarding: ui::onboarding::Onboarding::default(),
+            companion: ui::companion::CompanionUi::default(),
             service,
             fixture: false,
             fixture_appearance: None,
@@ -1015,6 +1017,9 @@ impl AppState {
                         Event::SessionStarted { session_id, tmux_session: Some(_) } => {
                             self.exited_sessions.remove(&session_id);
                             self.show_output_sessions.remove(&session_id);
+                            // A phone can restart a session whose old terminal is still open here.
+                            self.terminals.remove(&session_id);
+                            self.terminal_errors.remove(&session_id);
                             did_start = true;
                         },
                         Event::SessionRestored { ref session_id, .. } => {
@@ -1235,10 +1240,14 @@ fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
     changed |= ui::project_knowledge::poll(s);
     changed |= ui::monaco::poll(s, tx);
     changed |= ui::onboarding::poll(s, tx);
+    changed |= ui::companion::poll(s, tx);
     if let Some(rx) = &s.stats_rx {
         match rx.try_recv() {
             Ok(stats) => {
                 changed |= s.diff_stats != stats;
+                if let Some(host) = s.service.companion.as_ref().filter(|_| s.diff_stats != stats) {
+                    host.update(|world| world.diffs = stats.clone());
+                }
                 s.diff_stats = stats;
                 s.stats_rx = None;
             }
@@ -1406,6 +1415,16 @@ fn open_popup_menu(s: &mut AppState, req: rune::PopupMenuRequest, tx: &mut Tx) {
 }
 
 fn on_key(s: &mut AppState, ev: &KeyEvent, tx: &mut Tx) -> bool {
+    if let Some(host) = &s.service.companion {
+        host.note_input();
+    }
+    if s.companion.sheet {
+        if matches!(ev.key, Key::Escape) {
+            ui::companion::close_sheet(s, tx);
+            return true;
+        }
+        return false;
+    }
     // An open menu owns the keyboard: Esc closes only it, arrows and Return go to its items.
     if s.popup_menu.is_some() {
         if matches!(ev.key, Key::Escape) {
@@ -1552,6 +1571,35 @@ mod tests {
         let mut ev = KeyEvent::from(Key::Command(c));
         f(&mut ev.mods);
         ev
+    }
+
+    #[test]
+    fn the_companion_pane_turns_the_link_on_and_escape_ends_pairing() {
+        let (state, _) = test_state();
+        let mut rt = rune::Runtime::new(state, ui::view, (1280.0, 820.0), rune::Env::new(true, 1.0));
+        let press = |rt: &mut rune::Runtime<AppState>, key: &str| {
+            rt.update(|s, tx| {
+                ui::companion::poll(s, tx);
+            });
+            let _ = rt.frame(0.0);
+            let (x, y) = rt.find(key).unwrap_or_else(|| panic!("{key} is visible"));
+            rt.pointer_down(x, y);
+            rt.pointer_up(x, y);
+            let _ = rt.frame(0.0);
+        };
+        rt.update(|s, _| s.settings.show());
+        press(&mut rt, "settings.sidebar.companion");
+        press(&mut rt, "CompanionSettings.Enabled");
+        let host = rt.state.service.companion.clone().unwrap();
+        assert!(host.is_enabled());
+        press(&mut rt, "CompanionSettings.Pair");
+        assert!(host.view().pairing.is_some());
+        assert!(rt.find("companion-qr").is_some());
+        rt.update(|s, tx| assert!(on_key(s, &KeyEvent::from(Key::Escape), tx)));
+        assert!(host.view().pairing.is_none(), "a closed sheet must not leave its code valid");
+        assert!(rt.state.settings.open, "Escape closes only the sheet");
+        press(&mut rt, "CompanionSettings.Enabled");
+        assert!(!host.is_enabled());
     }
 
     #[test]
@@ -2348,7 +2396,12 @@ fn main() {
     .args(args)
     .on_key_capture(on_key)
     .on_popup_menu(open_popup_menu)
-    .on_focus(|s, focused, _| s.window_active = focused)
+    .on_focus(|s, focused, _| {
+        s.window_active = focused;
+        if let Some(host) = &s.service.companion {
+            host.set_active(focused);
+        }
+    })
     .on_ime(on_ime)
     .run();
 }

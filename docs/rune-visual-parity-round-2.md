@@ -15,7 +15,7 @@ Keep Linux window controls, native font rendering, and opaque dark/light surface
 These remain Mac-specific and are **out of scope** for Round 2:
 - macOS traffic lights and Liquid Glass translucency
 - System accent color customization and Apple app bundle / PDF / HEIC icon loading
-- Mac-only desktop Settings panes (`Permissions`, `iPhone Companion`)
+- Mac-only desktop Settings panes (`Permissions`)
 - Fixture-disabled live actions (`New Session` and `Restart Session` in `--fixture` mode can differ in enabled state if deliberately locked in fixtures, though see Focus recovery button styling below)
 
 ---
