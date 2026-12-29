@@ -3,3 +3,6 @@
 pub mod package;
 pub mod redact;
 pub mod service;
+
+#[cfg(test)]
+mod interop_tests;
