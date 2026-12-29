@@ -24,6 +24,8 @@ pub(crate) struct Sharing {
     /// The session being unshared, and the push that removes its ref.
     unsharing: Option<String>,
     unshare_task: Task<()>,
+    /// A taken-over session to open once the fleet update brings it in.
+    opening: Option<String>,
 }
 
 enum Sheet {
@@ -223,8 +225,14 @@ pub(crate) fn poll(s: &mut AppState) -> bool {
     for request in requests {
         s.request(request);
     }
-    if let Some(id) = open {
-        s.select(id);
+    s.sharing.opening = open.or(s.sharing.opening.take());
+    if let Some(id) = s.sharing.opening.take() {
+        if s.sessions.iter().any(|row| row.id == id) {
+            s.select(id);
+            changed = true;
+        } else {
+            s.sharing.opening = Some(id);
+        }
     }
     changed
 }
@@ -433,7 +441,7 @@ fn done_view(s: &AppState, panel: El, draft: &ShareDraft, link: Option<i64>, war
             Some(pr) => format!("Shared and linked on #{pr}."),
             None => "Shared.".into(),
         }))
-        .child(caption("Teammates open it with Import Shared Sessions in their copy of this repository.").wrap())
+        .child(caption("Teammates open it from Shared Sessions in their copy of this repository.").wrap())
         .children(warning.map(|w| caption(w.to_owned()).color(color(dark::status::WAITING)).wrap()));
     if let Some(project) = project {
         let (id, value) = (project.id.clone(), !project.is_collaborative);
