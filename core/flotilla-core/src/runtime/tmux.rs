@@ -2,12 +2,13 @@
 
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
-use std::process::{Child, Command, Stdio};
+use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use uuid::Uuid;
 
 use super::command::{run_command, CommandCancelToken, CommandError, CommandOutput, CommandSpec};
+use super::spawn::{spawn_child, Child};
 
 pub const DEAD_PANE_BANNER: &str =
     "[Agent exited with #{?pane_dead_signal,signal #{pane_dead_signal},status #{pane_dead_status}}]";
@@ -739,19 +740,14 @@ impl TmuxSupervisor {
         if let Some(ref c) = conf {
             cmd.args(["-f", c]);
         }
-        cmd.arg("-D")
-            .current_dir("/")
-            .stdin(Stdio::null())
-            .stdout(Stdio::null())
-            .stderr(Stdio::null());
+        cmd.arg("-D").current_dir("/");
         if let Some(ref tmp) = self.config.tmux_tmp_dir {
             cmd.env("TMUX_TMPDIR", tmp);
         }
         for (k, _) in std::env::vars() {
             if is_blocked_env_key(&k) { cmd.env_remove(&k); }
         }
-        super::command::clear_inherited_signal_mask(&mut cmd);
-        let Ok(mut child) = cmd.spawn() else { return false; };
+        let Ok(mut child) = spawn_child(&mut cmd, false, false, false) else { return false; };
         let deadline = Instant::now() + Duration::from_secs(2);
         while Instant::now() < deadline {
             if !matches!(child.try_wait(), Ok(None)) { return false; }

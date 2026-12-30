@@ -4,12 +4,13 @@
 use std::collections::HashMap;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::{Command, Stdio};
+use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 use super::path::augmented_path;
+use super::spawn::spawn_child;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[cfg_attr(feature = "ffi", derive(uniffi::Record))]
@@ -125,10 +126,7 @@ pub fn run_command(
 
     let mut cmd = Command::new(&spec.executable);
     cmd.args(&spec.arguments)
-        .current_dir(&cwd)
-        .stdin(if spec.stdin.is_some() { Stdio::piped() } else { Stdio::null() })
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped());
+        .current_dir(&cwd);
 
     if !spec.environment_overrides.contains_key("PATH") {
         let inherited = std::env::var("PATH").unwrap_or_default();
@@ -141,12 +139,7 @@ pub fn run_command(
         cmd.env(k, v);
     }
 
-    #[cfg(unix)]
-    std::os::unix::process::CommandExt::process_group(&mut cmd, 0);
-    clear_inherited_signal_mask(&mut cmd);
-
-    let mut child = cmd
-        .spawn()
+    let mut child = spawn_child(&mut cmd, true, spec.stdin.is_some(), true)
         .map_err(|e| CommandError::SpawnFailed { message: e.to_string() })?;
     let pgid = child.id() as i32;
     let waiter = Arc::new(PipeWaiter::default());
@@ -272,20 +265,6 @@ fn kill_group(pgid: i32) {
     let _ = pgid;
 }
 
-/// GCD worker threads block signals and children inherit the mask. A tmux
-/// server started that way never reaps dead panes and ignores SIGTERM.
-pub(crate) fn clear_inherited_signal_mask(cmd: &mut Command) {
-    #[cfg(unix)]
-    unsafe {
-        std::os::unix::process::CommandExt::pre_exec(cmd, || {
-            let mut set: libc::sigset_t = std::mem::zeroed();
-            libc::sigemptyset(&mut set);
-            libc::pthread_sigmask(libc::SIG_SETMASK, &set, std::ptr::null_mut());
-            Ok(())
-        });
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -332,11 +311,66 @@ mod tests {
             unsafe {
                 let mut all: libc::sigset_t = std::mem::zeroed();
                 libc::sigfillset(&mut all);
-                libc::pthread_sigmask(libc::SIG_SETMASK, &all, std::ptr::null_mut());
+                assert_eq!(libc::pthread_sigmask(libc::SIG_SETMASK, &all, std::ptr::null_mut()), 0);
             }
-            run_command(spec("/bin/sh", vec!["-c", "kill -TERM $$; sleep 2; echo survived"]), None).unwrap()
+            let out = run_command(spec("/bin/sh", vec!["-c", "echo ready; kill -TERM $$; echo survived"]), None).unwrap();
+            unsafe {
+                let mut after: libc::sigset_t = std::mem::zeroed();
+                assert_eq!(libc::pthread_sigmask(libc::SIG_SETMASK, std::ptr::null(), &mut after), 0);
+                assert_eq!(libc::sigismember(&after, libc::SIGTERM), 1, "parent signal mask changed");
+            }
+            out
         }).join().unwrap();
-        assert!(!output.stdout.contains("survived"), "child inherited a blocked SIGTERM");
+        assert_eq!(output.stdout, "ready\n", "child did not start or survived SIGTERM");
+        assert_eq!(output.exit_code, -1, "child should have terminated by signal");
+    }
+
+    #[test]
+    #[cfg(unix)]
+    fn resolves_executable_in_child_path_and_cwd_with_environment_changes() {
+        use std::os::unix::fs::PermissionsExt;
+        let root = std::env::temp_dir().join(format!("flotilla-spawn-{}", Uuid::new_v4()));
+        struct Cleanup(PathBuf);
+        impl Drop for Cleanup {
+            fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+        }
+        let _cleanup = Cleanup(root.clone());
+        fs::create_dir_all(root.join("bin")).unwrap();
+        let script = root.join("bin/flotilla-fixture");
+        fs::write(&script, "#!/bin/sh\nprintf '%s\\n' \"$FLOTILLA_FIXTURE\" \"${HOME-unset}\"\npwd -P\n").unwrap();
+        fs::set_permissions(&script, fs::Permissions::from_mode(0o755)).unwrap();
+        let mut s = spec("flotilla-fixture", vec![]);
+        s.working_directory = Some(root.to_string_lossy().into_owned());
+        s.environment_overrides.insert("PATH".into(), "missing:bin".into());
+        s.environment_overrides.insert("FLOTILLA_FIXTURE".into(), "child value".into());
+        s.removed_environment_keys.push("HOME".into());
+        let out = run_command(s.clone(), None).unwrap();
+        assert_eq!(out.exit_code, 0, "{}", out.stderr);
+        assert_eq!(out.stdout, format!("child value\nunset\n{}\n", root.canonicalize().unwrap().display()));
+        // Darwin's posix_spawn + chdir requires an absolute executable path.
+        s.executable = "bin/flotilla-fixture".into();
+        let out = run_command(s, None).unwrap();
+        assert_eq!(out.exit_code, 0, "{}", out.stderr);
+    }
+
+    #[test]
+    #[cfg(target_os = "macos")]
+    fn concurrent_git_launches_do_not_crash_before_exec() {
+        // Exercise the real runner with overlapping launches from worker
+        // threads. Every launch must succeed; no retry masks a crash.
+        let barrier = Arc::new(std::sync::Barrier::new(4));
+        let workers: Vec<_> = (0..4).map(|_| {
+            let barrier = barrier.clone();
+            std::thread::spawn(move || {
+                barrier.wait();
+                for _ in 0..8 {
+                    let out = run_command(spec("git", vec!["--version"]), None).unwrap();
+                    assert_eq!(out.exit_code, 0, "git failed: {}", out.stderr);
+                    assert!(out.stdout.starts_with("git version "), "{}", out.stdout);
+                }
+            })
+        }).collect();
+        for worker in workers { worker.join().unwrap(); }
     }
 
     #[test]

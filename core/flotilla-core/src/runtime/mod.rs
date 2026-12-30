@@ -3,6 +3,7 @@
 
 pub mod command;
 pub mod path;
+mod spawn;
 pub mod terminal_stream;
 pub mod tmux;
 #[cfg(test)]
