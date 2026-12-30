@@ -27,7 +27,7 @@ final class ProjectToolRailUITests: XCTestCase {
         let app = launchedApp()
 
         let railRoot = element(app, .projectToolRail)
-        XCTAssertTrue(railRoot.waitForExistence(timeout: 8), "tool rail must be present at launch")
+        XCTAssertTrue(railRoot.existsOrWait(timeout: 8), "tool rail must be present at launch")
 
         let git = rail(app, "Git")
         let files = rail(app, "Files")
@@ -35,13 +35,13 @@ final class ProjectToolRailUITests: XCTestCase {
         let skills = rail(app, "Skills")
         let rules = rail(app, "Rules")
         for tool in [git, files, issues, skills, rules] {
-            XCTAssertTrue(tool.waitForExistence(timeout: 3))
+            XCTAssertTrue(tool.existsOrWait(timeout: 3))
             XCTAssertFalse(tool.isEnabled, "Home has no project context — tools must be disabled")
         }
 
         // Project header → overview; rail enables, nothing selected.
         let project = element(app, AXID.sidebarProjectRow("Flotilla"))
-        XCTAssertTrue(project.waitForExistence(timeout: 5))
+        XCTAssertTrue(project.existsOrWait(timeout: 5))
         project.click()
         XCTAssertTrue(git.isEnabled)
         XCTAssertFalse(git.isSelected)
@@ -49,8 +49,8 @@ final class ProjectToolRailUITests: XCTestCase {
         git.click()
         XCTAssertTrue(git.isSelected)
         XCTAssertTrue(
-            element(app, "ProjectGit.SubTab-Commits").waitForExistence(timeout: 5)
-            || element(app, "ProjectGit.SubTab-Changes").waitForExistence(timeout: 1),
+            element(app, "ProjectGit.SubTab-Commits").existsOrWait(timeout: 5)
+            || element(app, "ProjectGit.SubTab-Changes").existsOrWait(timeout: 1),
             "rail Git must open the project Git surface"
         )
         // Session list stays global — General sessions remain visible.
@@ -63,14 +63,14 @@ final class ProjectToolRailUITests: XCTestCase {
         files.click()
         XCTAssertTrue(files.isSelected)
         XCTAssertFalse(git.isSelected)
-        XCTAssertTrue(element(app, AXID.fileBrowserRow("README.md")).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, AXID.fileBrowserRow("README.md")).existsOrWait(timeout: 5))
 
         // Session click returns to the terminal; rail keeps project context,
         // but no tool is highlighted.
         let session = element(app, AXID.sessionRow("Refactor sidebar"))
-        XCTAssertTrue(session.waitForExistence(timeout: 3))
+        XCTAssertTrue(session.existsOrWait(timeout: 3))
         session.click()
-        XCTAssertTrue(element(app, .sessionBarGitSidebarToggle).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, .sessionBarGitSidebarToggle).existsOrWait(timeout: 5))
         XCTAssertTrue(git.isEnabled)
         XCTAssertFalse(files.isSelected)
         XCTAssertFalse(git.isSelected)
@@ -83,7 +83,7 @@ final class ProjectToolRailUITests: XCTestCase {
 
         // General session disables the rail again.
         let general = element(app, AXID.sessionRow("General chat"))
-        XCTAssertTrue(general.waitForExistence(timeout: 3))
+        XCTAssertTrue(general.existsOrWait(timeout: 3))
         general.click()
         XCTAssertFalse(git.isEnabled, "General sessions must disable project tools")
     }
@@ -92,15 +92,15 @@ final class ProjectToolRailUITests: XCTestCase {
         let app = launchedApp()
 
         let grid = element(app, .toolbarShowGrid)
-        XCTAssertTrue(grid.waitForExistence(timeout: 5))
+        XCTAssertTrue(grid.existsOrWait(timeout: 5))
         grid.click()
 
         let flotillaGroup = element(app, AXID.sessionsGroup("Flotilla"))
-        XCTAssertTrue(flotillaGroup.waitForExistence(timeout: 5))
+        XCTAssertTrue(flotillaGroup.existsOrWait(timeout: 5))
         flotillaGroup.click()
 
         let git = rail(app, "Git")
-        XCTAssertTrue(git.waitForExistence(timeout: 3))
+        XCTAssertTrue(git.existsOrWait(timeout: 3))
         XCTAssertTrue(git.isEnabled, "a one-project Grid filter enables the rail")
 
         // Focusing a tile must not be required for tools to work, and must
@@ -108,8 +108,8 @@ final class ProjectToolRailUITests: XCTestCase {
         git.click()
         XCTAssertTrue(git.isSelected)
         XCTAssertTrue(
-            element(app, "ProjectGit.SubTab-Commits").waitForExistence(timeout: 5)
-            || element(app, "ProjectGit.SubTab-Changes").waitForExistence(timeout: 1)
+            element(app, "ProjectGit.SubTab-Commits").existsOrWait(timeout: 5)
+            || element(app, "ProjectGit.SubTab-Changes").existsOrWait(timeout: 1)
         )
     }
 }

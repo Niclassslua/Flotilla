@@ -589,8 +589,10 @@ Publishing a GitHub Release archives the app with `make archive`, wraps `Flotill
 (also uploaded as the `Flotilla-DMG` artifact). Notarization is not included
 yet — Gatekeeper will still warn on first open until that is added.
 
-A parallel `ui-tests` job runs `make test-ui` on its own runner (results in
-the `ui-test-results` artifact). The runner boots at 1024x768, narrower than
+The two parallel `ui-test-shards` jobs run disjoint `make test-ui` selections
+on separate Mac runners (results in `ui-test-results-1` and
+`ui-test-results-2`). The `ui-tests` check passes only if both shards succeed.
+Each runner boots at 1024x768, narrower than
 the main window's minimum width, so the job switches the display to 1920x1080
 with `displayplacer` first. XCUITest drags never reach the Home grid's
 `DragGesture`, so widget reordering is tested via the context menu and the

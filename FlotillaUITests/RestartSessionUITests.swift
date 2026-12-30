@@ -21,16 +21,16 @@ final class RestartSessionUITests: XCTestCase {
         app.launch()
 
         let row = element(app, AXID.sessionRow("Fix login bug"))
-        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertTrue(row.existsOrWait(timeout: 8))
         row.click()
 
         let exitScreen = element(app, .agentExitScreen)
-        XCTAssertTrue(exitScreen.waitForExistence(timeout: 3))
+        XCTAssertTrue(exitScreen.existsOrWait(timeout: 3))
 
         element(app, .agentExitShowOutput).click()
         XCTAssertTrue(exitScreen.waitForNonExistence(timeout: 3))
         let stripRestart = element(app, .agentExitStripRestart)
-        XCTAssertTrue(stripRestart.waitForExistence(timeout: 3))
+        XCTAssertTrue(stripRestart.existsOrWait(timeout: 3))
 
         stripRestart.click()
         XCTAssertTrue(stripRestart.waitForNonExistence(timeout: 3))
@@ -45,14 +45,14 @@ final class RestartSessionUITests: XCTestCase {
         app.launch()
 
         let row = element(app, AXID.sessionRow("Fix login bug"))
-        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertTrue(row.existsOrWait(timeout: 8))
         row.click()
 
         let restartButton = element(app, .restartSessionButton)
         if restartButton.waitForExistence(timeout: 3) {
             restartButton.click()
             let workingIndicator = element(app, AXID.sessionRowStatus("Fix login bug"))
-            XCTAssertTrue(workingIndicator.waitForExistence(timeout: 3))
+            XCTAssertTrue(workingIndicator.existsOrWait(timeout: 3))
         }
     }
 
@@ -64,14 +64,14 @@ final class RestartSessionUITests: XCTestCase {
         app.launch()
 
         let row = element(app, AXID.sessionRow("Build pipeline error"))
-        XCTAssertTrue(row.waitForExistence(timeout: 8))
+        XCTAssertTrue(row.existsOrWait(timeout: 8))
         row.click()
 
         let restartButton = element(app, .restartSessionButton)
-        XCTAssertTrue(restartButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(restartButton.existsOrWait(timeout: 3))
         restartButton.click()
 
         let workingIndicator = element(app, AXID.sessionRowStatus("Build pipeline error"))
-        XCTAssertTrue(workingIndicator.waitForExistence(timeout: 5))
+        XCTAssertTrue(workingIndicator.existsOrWait(timeout: 5))
     }
 }

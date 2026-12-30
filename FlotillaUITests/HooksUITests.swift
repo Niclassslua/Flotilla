@@ -21,7 +21,7 @@ final class HooksUITests: XCTestCase {
         // under General), so there is nothing to navigate to first — the
         // All Sessions row left the sidebar with the smart lists.
         let sessionRow = element(app, AXID.sessionRow("General chat"))
-        XCTAssertTrue(sessionRow.waitForExistence(timeout: 8))
+        XCTAssertTrue(sessionRow.existsOrWait(timeout: 8))
 
         // The waiting reason has to reach the row as a word, not as a colour:
         // that is the whole point of a status the user is meant to act on.
@@ -31,6 +31,6 @@ final class HooksUITests: XCTestCase {
         let statusWord = sessionRow.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "Needs Permission"))
             .firstMatch
-        XCTAssertTrue(statusWord.waitForExistence(timeout: 3), "row should name the waiting reason")
+        XCTAssertTrue(statusWord.existsOrWait(timeout: 3), "row should name the waiting reason")
     }
 }

@@ -17,21 +17,21 @@ final class GitSidebarUITests: XCTestCase {
         app.launch()
 
         let session = element(app, AXID.sessionRow("Refactor sidebar"))
-        XCTAssertTrue(session.waitForExistence(timeout: 5))
+        XCTAssertTrue(session.existsOrWait(timeout: 5))
         session.click()
 
         let toggle = element(app, .sessionBarGitSidebarToggle)
-        XCTAssertTrue(toggle.waitForExistence(timeout: 3))
+        XCTAssertTrue(toggle.existsOrWait(timeout: 3))
         toggle.click()
 
-        XCTAssertTrue(element(app, .gitSidebar).waitForExistence(timeout: 5))
-        XCTAssertTrue(element(app, .gitSidebarChangesMode).waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, .gitSidebar).existsOrWait(timeout: 5))
+        XCTAssertTrue(element(app, .gitSidebarChangesMode).existsOrWait(timeout: 3))
 
         element(app, AXID.gitSidebarTab("Branches")).click()
-        XCTAssertTrue(element(app, .gitSidebarBranchesNew).waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, .gitSidebarBranchesNew).existsOrWait(timeout: 3))
 
         element(app, AXID.gitSidebarTab("Log")).click()
-        XCTAssertTrue(element(app, .gitSidebarLogBranch).waitForExistence(timeout: 3))
-        XCTAssertTrue(element(app, .gitSidebarLogList).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(app, .gitSidebarLogBranch).existsOrWait(timeout: 3))
+        XCTAssertTrue(element(app, .gitSidebarLogList).existsOrWait(timeout: 5))
     }
 }

@@ -335,6 +335,32 @@ schemes:
             UI_TESTING: "1"
         - FlotillaUITests
 
+  # Dedicated test schemes avoid compiling the other test bundle in each
+  # CI job. The ordinary Flotilla scheme still exposes both targets in Xcode.
+  Flotilla Unit Tests:
+    build:
+      targets:
+        Flotilla: all
+        FlotillaUnitTests: [test]
+    test:
+      environmentVariables:
+        FLOTILLA_TMUX_TEST_MODE: "1"
+      targets:
+        - name: FlotillaUnitTests
+          environmentVariables:
+            UI_TESTING: "1"
+
+  Flotilla UI Tests:
+    build:
+      targets:
+        Flotilla: all
+        FlotillaUITests: [test]
+    test:
+      environmentVariables:
+        FLOTILLA_TMUX_TEST_MODE: "1"
+      targets:
+        - FlotillaUITests
+
   FlotillaCompanion:
     build:
       targets:

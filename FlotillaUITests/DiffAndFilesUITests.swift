@@ -21,16 +21,16 @@ final class DiffAndFilesUITests: XCTestCase {
     func testDiffPanelAndFileBrowser() {
         let app = launchedApp()
         let sessionRow = element(app, AXID.sessionRow("Refactor sidebar"))
-        XCTAssertTrue(sessionRow.waitForExistence(timeout: 8))
+        XCTAssertTrue(sessionRow.existsOrWait(timeout: 8))
         sessionRow.click()
 
         // 1. Rail Git opens project history; Changes sub-tab hosts DiffPanel.
         let gitRail = element(app, "ProjectToolRail.Git")
-        XCTAssertTrue(gitRail.waitForExistence(timeout: 3))
+        XCTAssertTrue(gitRail.existsOrWait(timeout: 3))
         gitRail.click()
 
         let changesSubTab = element(app, "ProjectGit.SubTab-Changes")
-        XCTAssertTrue(changesSubTab.waitForExistence(timeout: 5))
+        XCTAssertTrue(changesSubTab.existsOrWait(timeout: 5))
         changesSubTab.click()
 
         let emptyState = element(app, .diffPanelEmpty)
@@ -46,23 +46,23 @@ final class DiffAndFilesUITests: XCTestCase {
         )
 
         let simulateEditButton = element(app, .diffPanelSimulateEditButton)
-        XCTAssertTrue(simulateEditButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(simulateEditButton.existsOrWait(timeout: 3))
         simulateEditButton.click()
 
         let changedFile = element(app, AXID.diffPanelFile("README.md"))
-        XCTAssertTrue(changedFile.waitForExistence(timeout: 3))
+        XCTAssertTrue(changedFile.existsOrWait(timeout: 3))
 
         let refreshButton = element(app, .diffPanelRefreshButton)
-        XCTAssertTrue(refreshButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(refreshButton.existsOrWait(timeout: 3))
         refreshButton.click()
-        XCTAssertTrue(element(app, AXID.diffPanelFile("README.md")).waitForExistence(timeout: 3))
+        XCTAssertTrue(element(app, AXID.diffPanelFile("README.md")).existsOrWait(timeout: 3))
 
         // 2. Files via the project tool rail (replaces the session folder button).
         let filesRail = element(app, "ProjectToolRail.Files")
-        XCTAssertTrue(filesRail.waitForExistence(timeout: 3))
+        XCTAssertTrue(filesRail.existsOrWait(timeout: 3))
         filesRail.click()
 
         let readmeRow = element(app, AXID.fileBrowserRow("README.md"))
-        XCTAssertTrue(readmeRow.waitForExistence(timeout: 3))
+        XCTAssertTrue(readmeRow.existsOrWait(timeout: 3))
     }
 }

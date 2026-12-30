@@ -24,11 +24,11 @@ final class KanbanUITests: XCTestCase {
         // The global bar's Board button is a destination: it selects
         // Sessions and the board presentation in one click, from anywhere.
         let boardButton = element(app, .toolbarShowBoard)
-        XCTAssertTrue(boardButton.waitForExistence(timeout: 5), "the global bar should always offer Board")
+        XCTAssertTrue(boardButton.existsOrWait(timeout: 5), "the global bar should always offer Board")
         boardButton.click()
 
         let kanbanView = element(app, .kanbanBoard)
-        XCTAssertTrue(kanbanView.waitForExistence(timeout: 8))
+        XCTAssertTrue(kanbanView.existsOrWait(timeout: 8))
 
         // All kanban columns are rendered
         // Matches `KanbanColumn.defaultStatusColumns()`. "Idle" and
@@ -36,26 +36,26 @@ final class KanbanUITests: XCTestCase {
         // SessionStatus collapsed to four cases in a5482d3.
         for title in ["Working", "Waiting", "Ready for Review", "Crashed"] {
             let columnHeader = element(app, AXID.kanbanColumnHeader(title))
-            XCTAssertTrue(columnHeader.waitForExistence(timeout: 3), "missing header for \(title)")
+            XCTAssertTrue(columnHeader.existsOrWait(timeout: 3), "missing header for \(title)")
         }
 
         // Context menu & open action
         let card = element(app, AXID.kanbanCard("Fix login bug"))
-        XCTAssertTrue(card.waitForExistence(timeout: 3))
+        XCTAssertTrue(card.existsOrWait(timeout: 3))
         // The card is an accessibility container, so a plain `rightClick()` can
         // land on a child that consumes it. Aiming at the card's own centre
         // opens the menu reliably.
         card.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).rightClick()
 
         let openItem = element(app, .openSessionButton)
-        XCTAssertTrue(openItem.waitForExistence(timeout: 3))
+        XCTAssertTrue(openItem.existsOrWait(timeout: 3))
         let restartItem = element(app, .restartSessionButton)
-        XCTAssertTrue(restartItem.waitForExistence(timeout: 3))
+        XCTAssertTrue(restartItem.existsOrWait(timeout: 3))
 
         openItem.click()
         // Confirms navigation actually landed on a focused session (this
         // control only renders on the session bar), not just any window.
         let sessionToolbar = element(app, .sessionBarGitSidebarToggle)
-        XCTAssertTrue(sessionToolbar.waitForExistence(timeout: 5))
+        XCTAssertTrue(sessionToolbar.existsOrWait(timeout: 5))
     }
 }

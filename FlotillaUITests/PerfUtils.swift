@@ -15,3 +15,13 @@ func fastWait(_ element: XCUIElement, timeout: TimeInterval = 5) -> Bool {
     }
     return element.exists
 }
+
+extension XCUIElement {
+    /// Many assertions run after an action that has already settled the UI.
+    /// Avoid XCTest's initial ~1-second predicate poll in that case, while
+    /// retaining its full bounded wait when the element is not ready yet.
+    @MainActor
+    func existsOrWait(timeout: TimeInterval) -> Bool {
+        exists || waitForExistence(timeout: timeout)
+    }
+}

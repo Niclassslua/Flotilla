@@ -43,6 +43,9 @@ jobs:
           command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
+      - name: Prepare Rust core and Swift bindings
+        uses: ./.github/actions/prepare-mac-core
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -57,9 +60,13 @@ jobs:
             dd-${{ runner.os }}-unit-${{ hashFiles('project.yml', '**/Package.resolved') }}-
             dd-${{ runner.os }}-unit-
 
+      # Cached DerivedData may hold result bundles from an earlier run.
+      - name: Clear stale test results
+        run: rm -rf build/DerivedData/Logs/Test
+
       - name: Run package tests
         id: package_tests
-        run: make test-packages
+        run: make test-packages CORE_PREBUILT=1
 
       - name: Run app unit tests
         # A package-test failure still fails this job, but must not hide app
@@ -67,8 +74,8 @@ jobs:
         if: ${{ !cancelled() && (steps.package_tests.outcome == 'success' || steps.package_tests.outcome == 'failure') }}
         # A hung test fails after 2 minutes instead of eating the job timeout.
         run: >
-          make test SIGNING_OVERRIDE="$SIGNING_OVERRIDE"
-          TEST_FLAGS="-test-timeouts-enabled YES -maximum-test-execution-time-allowance 120"
+          make test CORE_PREBUILT=1 SIGNING_OVERRIDE="$SIGNING_OVERRIDE"
+          TEST_FLAGS="-test-timeouts-enabled YES -maximum-test-execution-time-allowance 120 -showBuildTimingSummary COMPILER_INDEX_STORE_ENABLE=NO"
 
       # The log only names failing tests; messages, attachments and test-host
       # crash reports live in the result bundles.
@@ -82,11 +89,15 @@ jobs:
             ~/Library/Logs/DiagnosticReports/Flotilla*
           retention-days: 7
 
-  # Parallel to `build`, so UI tests don't lengthen a run. A fresh runner, too:
-  # nothing has launched the app at a smaller display size first.
-  ui-tests:
+  # Each shard has its own display, clipboard and fixture paths. Never run
+  # multiple XCUITest workers on one desktop: the app resets shared fixtures.
+  ui-test-shards:
     runs-on: xcode-27
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
 
     env:
       SIGNING_OVERRIDE: CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM=
@@ -115,6 +126,9 @@ jobs:
           command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal --default-toolchain none
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
 
+      - name: Prepare Rust core and Swift bindings
+        uses: ./.github/actions/prepare-mac-core
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -129,20 +143,55 @@ jobs:
             dd-${{ runner.os }}-ui-${{ hashFiles('project.yml', '**/Package.resolved') }}-
             dd-${{ runner.os }}-ui-
 
+      - name: Clear stale test results
+        run: rm -rf build/DerivedData/Logs/Test
+
       - name: Run UI tests
-        run: >
-          make test-ui SIGNING_OVERRIDE="$SIGNING_OVERRIDE"
-          TEST_FLAGS="-test-timeouts-enabled YES -maximum-test-execution-time-allowance 180"
+        env:
+          UI_SHARD: ${{ matrix.shard }}
+        shell: bash
+        run: |
+          # Build #196: these classes took 254.4s; their complement took 253.7s.
+          # Shard 2 excludes exactly shard 1's classes, so new tests still run
+          # automatically and no test can appear in both shards.
+          shard_one=(CreateSessionUITests ProjectToolRailUITests SettingsUITests
+                     DeleteSessionUITests KanbanUITests OnboardingUITests
+                     FlotillaUITests RulesPanelUITests HooksUITests)
+          case "$UI_SHARD" in
+            1) flag=-only-testing ;;
+            2) flag=-skip-testing ;;
+            *) echo "Invalid UI shard: $UI_SHARD" >&2; exit 1 ;;
+          esac
+          selection=()
+          for test_class in "${shard_one[@]}"; do
+            selection+=("$flag:FlotillaUITests/$test_class")
+          done
+          make test-ui CORE_PREBUILT=1 SIGNING_OVERRIDE="$SIGNING_OVERRIDE" \
+            UI_TEST_SELECTION="${selection[*]}" \
+            TEST_FLAGS="-test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 -showBuildTimingSummary COMPILER_INDEX_STORE_ENABLE=NO"
 
       - name: Upload test results
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v4
         with:
-          name: ui-test-results
+          name: ui-test-results-${{ matrix.shard }}
           path: |
             build/DerivedData/Logs/Test/*.xcresult
             ~/Library/Logs/DiagnosticReports/Flotilla*
           retention-days: 7
+
+  # Retain the original required check name for branch protection. Both
+  # shards must pass; a skipped or failed shard never counts as success.
+  ui-tests:
+    needs: ui-test-shards
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Check both UI shards
+        env:
+          SHARD_RESULT: ${{ needs.ui-test-shards.result }}
+        run: test "$SHARD_RESULT" = success
 
   core-linux:
     runs-on: ubuntu-24.04

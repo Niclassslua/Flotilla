@@ -50,11 +50,11 @@ final class OverlayDismissalUITests: XCTestCase {
 
     func testClickOutsideDismissesCreateSessionModal() {
         let app = launchedApp()
-        XCTAssertTrue(element(app, .newSessionButton).waitForExistence(timeout: 8))
+        XCTAssertTrue(element(app, .newSessionButton).existsOrWait(timeout: 8))
         element(app, .newSessionButton).click()
 
         let goalField = element(app, .createSessionGoalField)
-        XCTAssertTrue(goalField.waitForExistence(timeout: 3))
+        XCTAssertTrue(goalField.existsOrWait(timeout: 3))
 
         clickBehindOverlay(app)
         XCTAssertTrue(goalField.waitForNonExistence(timeout: 3))
@@ -62,13 +62,13 @@ final class OverlayDismissalUITests: XCTestCase {
 
     func testClickOutsideDismissesCommandPalette() {
         let app = launchedApp()
-        XCTAssertTrue(element(app, .toolbarCommandPalette).waitForExistence(timeout: 8))
+        XCTAssertTrue(element(app, .toolbarCommandPalette).existsOrWait(timeout: 8))
         element(app, .toolbarCommandPalette).click()
 
         // Opening the palette is occasionally slow in this environment —
         // a longer budget than the toolbar button's own.
         let search = element(app, .commandPaletteSearch)
-        XCTAssertTrue(search.waitForExistence(timeout: 15))
+        XCTAssertTrue(search.existsOrWait(timeout: 15))
 
         clickBehindOverlay(app)
         XCTAssertTrue(search.waitForNonExistence(timeout: 5))
@@ -76,14 +76,14 @@ final class OverlayDismissalUITests: XCTestCase {
 
     func testClickInsideCreateSessionModalDoesNotDismiss() {
         let app = launchedApp()
-        XCTAssertTrue(element(app, .newSessionButton).waitForExistence(timeout: 8))
+        XCTAssertTrue(element(app, .newSessionButton).existsOrWait(timeout: 8))
         element(app, .newSessionButton).click()
 
         let goalField = element(app, .createSessionGoalField)
-        XCTAssertTrue(goalField.waitForExistence(timeout: 3))
+        XCTAssertTrue(goalField.existsOrWait(timeout: 3))
 
         let summary = element(app, .createSessionLaunchSummary)
-        XCTAssertTrue(summary.waitForExistence(timeout: 3))
+        XCTAssertTrue(summary.existsOrWait(timeout: 3))
         summary.click()
 
         // Card should remain open after clicking inside the card

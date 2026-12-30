@@ -1,0 +1,61 @@
+name: Prepare macOS Rust core
+description: Generate or restore the exact Rust XCFramework and UniFFI Swift bindings
+runs:
+  using: composite
+  steps:
+    # The library is built with the pinned Rust compiler and the runner SDK.
+    # Never restore a package for a different source tree, architecture or SDK.
+    - name: Fingerprint macOS SDK
+      id: sdk
+      shell: bash
+      run: |
+        echo "key=$({ xcodebuild -version; sw_vers -buildVersion; } | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+
+    - name: Cache generated Rust core and Swift bindings
+      id: core
+      uses: actions/cache/restore@v4
+      with:
+        path: |
+          Packages/FlotillaCore/FlotillaCoreFFI.xcframework
+          Packages/FlotillaCore/Sources/FlotillaCore/Generated/FlotillaCore.swift
+        key: mac-core-v1-${{ runner.arch }}-${{ steps.sdk.outputs.key }}-${{ hashFiles('Makefile', '.github/actions/prepare-mac-core/action.yml', 'core/Cargo.toml', 'core/Cargo.lock', 'core/rust-toolchain.toml', 'core/*/Cargo.toml', 'core/flotilla-core/**', 'core/flotilla-uniffi-bindgen/**') }}
+
+    # The generator is independent of the core implementation. Reuse it even
+    # when a Rust source change requires regenerating the library and bindings.
+    - name: Cache standalone UniFFI generator
+      id: bindgen
+      if: steps.core.outputs.cache-hit != 'true'
+      uses: actions/cache/restore@v4
+      with:
+        path: core/target/bindgen/flotilla-uniffi-bindgen
+        key: mac-bindgen-v1-${{ runner.arch }}-${{ steps.sdk.outputs.key }}-${{ hashFiles('Makefile', '.github/actions/prepare-mac-core/action.yml', 'core/Cargo.toml', 'core/Cargo.lock', 'core/rust-toolchain.toml', 'core/flotilla-uniffi-bindgen/**') }}
+
+    - name: Build or verify cached core
+      shell: bash
+      run: |
+        if [ "${{ steps.core.outputs.cache-hit }}" = "true" ] && make core CORE_PREBUILT=1; then
+          echo "Reusing the exact-key Rust core package"
+        elif [ "${{ steps.bindgen.outputs.cache-hit }}" = "true" ] && [ -x core/target/bindgen/flotilla-uniffi-bindgen ]; then
+          make core CORE_BINDGEN=target/bindgen/flotilla-uniffi-bindgen
+        else
+          make core
+        fi
+        make core CORE_PREBUILT=1
+
+    # Save immediately after a valid build, rather than losing the cache when
+    # an unrelated test later fails or a fresher push supersedes the run.
+    - name: Save generated Rust core and Swift bindings
+      if: steps.core.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: |
+          Packages/FlotillaCore/FlotillaCoreFFI.xcframework
+          Packages/FlotillaCore/Sources/FlotillaCore/Generated/FlotillaCore.swift
+        key: ${{ steps.core.outputs.cache-primary-key }}
+
+    - name: Save standalone UniFFI generator
+      if: steps.core.outputs.cache-hit != 'true' && steps.bindgen.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v4
+      with:
+        path: core/target/bindgen/flotilla-uniffi-bindgen
+        key: ${{ steps.bindgen.outputs.cache-primary-key }}

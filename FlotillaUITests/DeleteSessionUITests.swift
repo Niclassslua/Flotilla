@@ -45,15 +45,15 @@ final class DeleteSessionUITests: XCTestCase {
 
         fixLoginRow.rightClick()
         let deleteFixLoginItem = element(app, AXID.sessionRowDeleteMenuItem("Fix login bug"))
-        XCTAssertTrue(deleteFixLoginItem.waitForExistence(timeout: 3))
+        XCTAssertTrue(deleteFixLoginItem.existsOrWait(timeout: 3))
         deleteFixLoginItem.click()
 
         let removeWorktreeOption = element(app, .deleteSessionRemoveWorktreeOption)
-        XCTAssertTrue(removeWorktreeOption.waitForExistence(timeout: 3))
+        XCTAssertTrue(removeWorktreeOption.existsOrWait(timeout: 3))
         removeWorktreeOption.click()
 
         let deleteWithWorktreeButton = element(app, .deleteSessionDeleteWithWorktree)
-        XCTAssertTrue(deleteWithWorktreeButton.waitForExistence(timeout: 3))
+        XCTAssertTrue(deleteWithWorktreeButton.existsOrWait(timeout: 3))
         deleteWithWorktreeButton.click()
 
         XCTAssertTrue(fixLoginRow.waitForNonExistence(timeout: 3))

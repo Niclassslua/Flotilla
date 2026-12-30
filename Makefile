@@ -1,6 +1,10 @@
-.PHONY: core install build build-release build-ephemeral build-companion test test-packages test-companion clean run run-ephemeral run-board-demo run-companion run-companion-demo run-companion-device xcodegen provider-check
+.PHONY: core install build build-release build-ephemeral build-companion test test-ui test-packages test-companion clean run run-ephemeral run-board-demo run-companion run-companion-demo run-companion-device xcodegen provider-check
 
 SCHEME := Flotilla
+UNIT_TEST_SCHEME := Flotilla Unit Tests
+UI_TEST_SCHEME := Flotilla UI Tests
+# Default local invocation runs every UI test; CI can supply a disjoint shard.
+UI_TEST_SELECTION ?= -only-testing:FlotillaUITests
 EPHEMERAL_SCHEME := Flotilla Ephemeral
 PROJECT := Flotilla.xcodeproj
 DERIVED_DATA := build/DerivedData
@@ -44,9 +48,24 @@ RELEASE_BUILD_FLAGS ?= ONLY_ACTIVE_ARCH=YES COMPILER_INDEX_STORE_ENABLE=NO SWIFT
 export PATH := $(HOME)/.cargo/bin:$(PATH)
 CORE_PKG := Packages/FlotillaCore
 CORE_OUT := core/target/swift
+# CI may reuse a content-keyed generated XCFramework and bindings. Local builds
+# and archives always build the real core unless explicitly opting into this.
+CORE_PREBUILT ?= 0
+CORE_BINDGEN ?= cargo run --locked -q --profile bindgen -p flotilla-uniffi-bindgen --
+ifeq ($(CORE_PREBUILT),1)
 core:
-	cd core && cargo build --release --features ffi
-	cd core && cargo run -q --release --features ffi,uniffi/cli --bin uniffi-bindgen -- \
+	@test -s $(CORE_PKG)/FlotillaCoreFFI.xcframework/Info.plist
+	@test -s $(CORE_PKG)/FlotillaCoreFFI.xcframework/macos-arm64/libflotilla_core.a
+	@test -s $(CORE_PKG)/FlotillaCoreFFI.xcframework/macos-arm64/Headers/FlotillaCoreFFI.h
+	@test -s $(CORE_PKG)/FlotillaCoreFFI.xcframework/macos-arm64/Headers/module.modulemap
+	@test -s $(CORE_PKG)/Sources/FlotillaCore/Generated/FlotillaCore.swift
+else
+core:
+	cd core && cargo build --locked --release --features ffi
+	# Bindgen is a short-lived build tool, not a shipping library. Build it
+	# separately in the fast bindgen profile instead of recompiling core with CLI
+	# features under full release LTO.
+	cd core && $(CORE_BINDGEN) \
 		generate --library target/release/libflotilla_core.dylib --language swift --out-dir target/swift
 	rm -rf $(CORE_OUT)/headers $(CORE_OUT)/FlotillaCoreFFI.xcframework
 	mkdir -p $(CORE_OUT)/headers $(CORE_PKG)/Sources/FlotillaCore/Generated
@@ -57,6 +76,7 @@ core:
 	rsync -a --checksum --delete $(CORE_OUT)/FlotillaCoreFFI.xcframework/ $(CORE_PKG)/FlotillaCoreFFI.xcframework/
 	cmp -s $(CORE_OUT)/FlotillaCore.swift $(CORE_PKG)/Sources/FlotillaCore/Generated/FlotillaCore.swift || \
 		cp $(CORE_OUT)/FlotillaCore.swift $(CORE_PKG)/Sources/FlotillaCore/Generated/FlotillaCore.swift
+endif
 
 xcodegen: core
 	@if [ ! -f "$(PROJECT)/project.pbxproj" ] || [ "project.yml" -nt "$(PROJECT)/project.pbxproj" ]; then \
@@ -106,7 +126,7 @@ build-companion: xcodegen
 test: xcodegen
 	xcodebuild \
 		-project $(PROJECT) \
-		-scheme $(SCHEME) \
+		-scheme "$(UNIT_TEST_SCHEME)" \
 		-configuration Debug \
 		-destination 'platform=macOS' \
 		-derivedDataPath $(DERIVED_DATA) \
@@ -128,14 +148,14 @@ test-packages: core
 test-ui: xcodegen
 	xcodebuild \
 		-project $(PROJECT) \
-		-scheme $(SCHEME) \
+		-scheme "$(UI_TEST_SCHEME)" \
 		-configuration Debug \
 		-destination 'platform=macOS' \
 		-derivedDataPath $(DERIVED_DATA) \
 		-parallel-testing-enabled NO \
 		$(SIGNING_OVERRIDE) \
 		$(TEST_FLAGS) \
-		test -only-testing:FlotillaUITests
+		test $(UI_TEST_SELECTION)
 
 # `make archive DEVELOPER_ID=1` signs for distribution (timestamped, as
 # notarization requires). Needs the "Developer ID Application" certificate in

@@ -1,5 +1,5 @@
 [workspace]
-members = ["flotilla-core", "flotilla-companion", "flotilla-rune-mvp"]
+members = ["flotilla-core", "flotilla-companion", "flotilla-rune-mvp", "flotilla-uniffi-bindgen"]
 # The Mac build and Linux CI only need the core; build the UI with `-p flotilla-rune-mvp`.
 default-members = ["flotilla-core"]
 resolver = "3"
@@ -11,6 +11,13 @@ license = "MIT"
 [profile.release]
 lto = true
 codegen-units = 1
+
+# The UniFFI generator is short-lived tooling, not shipping code. Avoid LTO,
+# debug symbols and incremental state to keep cold builds and the cache small.
+[profile.bindgen]
+inherits = "dev"
+debug = 0
+incremental = false
 
 [patch.crates-io]
 # Rune framework patches (for Flotilla Linux UI)
