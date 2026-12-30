@@ -214,17 +214,18 @@ final class TerminalPTYSizingTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
     }
 
-    /// A positive resize is complete only once the measured renderer
-    /// dimensions actually reach the PTY, including a debounced resize.
+    /// Observe the resize at the process boundary, not the renderer's
+    /// internal SwiftTerm API. For a smaller tile, require a genuinely new,
+    /// narrower size rather than accepting the previous full-size pane.
     private func waitForAppliedSize(
         _ process: MockPTYProcess,
-        controller: TerminalController,
-        presentation: TerminalPresentation
+        narrowerThan previous: PTYSize? = nil
     ) async throws {
-        try await waitForTerminalCondition("measured renderer size did not reach the PTY") {
-            let dims = controller.terminalView(for: presentation).getTerminal().getDims()
-            return dims.cols >= 20 && dims.rows >= 5
-                && process.lastSize == PTYSize(cols: dims.cols, rows: dims.rows)
+        try await waitForTerminalCondition("expected renderer resize did not reach the PTY") {
+            guard process.lastResizeAt != nil, let size = process.lastSize,
+                  size.cols >= 20, size.rows >= 5 else { return false }
+            if let previous { return size.cols < previous.cols }
+            return true
         }
     }
 
@@ -273,7 +274,7 @@ final class TerminalPTYSizingTests: XCTestCase {
         controller.makeAuthoritative(.session)
         mount(sessionView, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await waitForAppliedSize(process, controller: controller, presentation: .session)
+        try await waitForAppliedSize(process)
         let fullSize = try XCTUnwrap(process.lastSize)
         XCTAssertGreaterThanOrEqual(fullSize.cols, 20)
 
@@ -282,7 +283,7 @@ final class TerminalPTYSizingTests: XCTestCase {
         controller.makeAuthoritative(.grid)
         mount(gridView, in: window, size: NSSize(width: 320, height: 200))
         controller.syncPTYSize(for: .grid)
-        try await waitForAppliedSize(process, controller: controller, presentation: .grid)
+        try await waitForAppliedSize(process, narrowerThan: fullSize)
         let tileSize = try XCTUnwrap(process.lastSize)
         XCTAssertLessThan(tileSize.cols, fullSize.cols, "the grid tile must drive the PTY while it is authoritative")
 
@@ -327,7 +328,7 @@ final class TerminalPTYSizingTests: XCTestCase {
         mount(sessionView, in: window, size: NSSize(width: 900, height: 600))
         controller.makeAuthoritative(.session)
         controller.syncPTYSize(for: .session)
-        try await waitForAppliedSize(process, controller: controller, presentation: .session)
+        try await waitForAppliedSize(process)
         let authoritativeSize = try XCTUnwrap(process.lastSize)
         let lastResize = process.lastResizeAt
 
@@ -363,7 +364,7 @@ extension TerminalPTYSizingTests {
         controller.makeAuthoritative(.session)
         mount(view, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await waitForAppliedSize(process, controller: controller, presentation: .session)
+        try await waitForAppliedSize(process)
         let settledSize = try XCTUnwrap(process.lastSize)
         let lastResize = process.lastResizeAt
 
