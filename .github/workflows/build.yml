@@ -64,6 +64,33 @@ jobs:
       - name: Clear stale test results
         run: rm -rf build/DerivedData/Logs/Test
 
+      # SwiftPM packages use their own build directories, not Xcode DerivedData.
+      # Keep the FFI-linked test host exact-keyed; other package builds can
+      # reuse compiler state across source edits. Always invoke swift test.
+      - name: Fingerprint SwiftPM toolchain and inputs
+        id: swiftpm
+        shell: bash
+        run: |
+          echo "sdk=$({ xcodebuild -version; swift --version; sw_vers -buildVersion; } | shasum -a 256 | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "packages=$(git rev-parse HEAD:Packages)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache standalone SwiftPM builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            Packages/CompanionKit/.build
+            Packages/TerminalKit/.build
+            Packages/TranscriptKit/.build
+          key: swiftpm-v1-${{ runner.arch }}-${{ steps.swiftpm.outputs.sdk }}-${{ hashFiles('Packages/**/Package.swift', 'Packages/**/Package.resolved') }}-${{ steps.swiftpm.outputs.packages }}
+          restore-keys: |
+            swiftpm-v1-${{ runner.arch }}-${{ steps.swiftpm.outputs.sdk }}-${{ hashFiles('Packages/**/Package.swift', 'Packages/**/Package.resolved') }}-
+
+      - name: Cache FFI-linked SwiftPM build
+        uses: actions/cache@v4
+        with:
+          path: Packages/FlotillaCore/.build
+          key: swiftpm-ffi-v1-${{ runner.arch }}-${{ steps.swiftpm.outputs.sdk }}-${{ steps.swiftpm.outputs.packages }}-${{ hashFiles('Packages/FlotillaCore/FlotillaCoreFFI.xcframework/**', 'Packages/FlotillaCore/Sources/FlotillaCore/Generated/**') }}
+
       - name: Run package tests
         id: package_tests
         run: make test-packages CORE_PREBUILT=1
@@ -241,8 +268,53 @@ jobs:
         with:
           path: ~/.cache/flotilla-rune/monaco
           key: monaco-${{ matrix.arch }}-${{ hashFiles('Scripts/prepare-rune-monaco.sh') }}
+      # A Swift-only change needn't relink the Linux release binary. The
+      # exact key includes the whole tracked core tree and toolchain/image.
+      - name: Fingerprint Linux release inputs
+        id: linux-release
+        working-directory: core
+        shell: bash
+        run: |
+          echo "toolchain=$({ printf '%s\\n' "${ImageOS:-unknown}" "${ImageVersion:-unknown}"; rustc -vV; cc --version; ld --version; dpkg-query -W libxkbcommon-dev libfontconfig1-dev libfreetype6-dev; } | sha256sum | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "source=$(git rev-parse HEAD:core)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache exact Linux release binary
+        id: linux-binary
+        uses: actions/cache@v4
+        with:
+          path: core/target/release/flotilla-rune-mvp
+          key: rune-release-v1-${{ matrix.arch }}-${{ steps.linux-release.outputs.toolchain }}-${{ steps.linux-release.outputs.source }}-${{ hashFiles('.github/workflows/build.yml', 'Scripts/package-rune-linux.sh') }}
+
+      # On core edits, reuse dependency compilation, but run Cargo normally
+      # so all changed workspace packages are rebuilt. Scope by native runner
+      # and pinned dependency graph; don't cache credentials or debug targets.
+      - name: Cache Linux release dependencies
+        if: steps.linux-binary.outputs.cache-hit != 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/src
+            ~/.cargo/git/db
+            ~/.cargo/git/checkouts
+            core/target/release/.fingerprint
+            core/target/release/build
+            core/target/release/deps
+          key: rune-cargo-v1-${{ matrix.arch }}-${{ steps.linux-release.outputs.toolchain }}-${{ hashFiles('core/Cargo.lock', 'core/Cargo.toml', 'core/*/Cargo.toml', 'core/rust-toolchain.toml', 'core/.cargo/**') }}
+
       - name: Build .deb, .rpm, and .tar.gz packages
-        run: Scripts/package-rune-linux.sh build/linux
+        working-directory: core
+        shell: bash
+        env:
+          RUNE_BINARY_CACHE_HIT: ${{ steps.linux-binary.outputs.cache-hit }}
+        run: |
+          export FLOTILLA_SKIP_CARGO_BUILD=0
+          if [ "$RUNE_BINARY_CACHE_HIT" = true ] && [ -x target/release/flotilla-rune-mvp ] && [ -s target/release/flotilla-rune-mvp ]; then
+            echo "Reusing exact-key Linux release binary"
+            export FLOTILLA_SKIP_CARGO_BUILD=1
+          fi
+          ../Scripts/package-rune-linux.sh "$GITHUB_WORKSPACE/build/linux"
       - name: Inspect built packages
         run: |
           for pkg in build/linux/*.deb; do dpkg-deb --info "$pkg"; done
