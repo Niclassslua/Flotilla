@@ -58,9 +58,13 @@ jobs:
             dd-${{ runner.os }}-unit-
 
       - name: Run package tests
+        id: package_tests
         run: make test-packages
 
       - name: Run app unit tests
+        # A package-test failure still fails this job, but must not hide app
+        # test failures. Do not start if setup failed before package testing.
+        if: ${{ !cancelled() && (steps.package_tests.outcome == 'success' || steps.package_tests.outcome == 'failure') }}
         # A hung test fails after 2 minutes instead of eating the job timeout.
         run: >
           make test SIGNING_OVERRIDE="$SIGNING_OVERRIDE"

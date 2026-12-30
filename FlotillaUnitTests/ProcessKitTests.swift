@@ -101,25 +101,32 @@ final class SystemPTYProcessTests: XCTestCase {
     /// Tests that the child process can receive SIGWINCH even when the calling
     /// thread (e.g. Swift concurrency / GCD thread) has SIGWINCH blocked.
     func testChildReceivesSIGWINCHEvenWhenCallingThreadBlocksIt() async throws {
-        var blockMask = sigset_t()
-        sigemptyset(&blockMask)
-        sigaddset(&blockMask, SIGWINCH)
-        var oldMask = sigset_t()
-        pthread_sigmask(SIG_BLOCK, &blockMask, &oldMask)
-        defer {
-            pthread_sigmask(SIG_SETMASK, &oldMask, nil)
-        }
-
         let process = SystemPTYProcess()
-        try process.start(
-            executable: URL(fileURLWithPath: "/bin/sh"),
-            arguments: ["-c", "trap 'echo GOTWINCH' WINCH; echo READY; while :; do sleep 0.2; done"],
-            environment: ProcessInfo.processInfo.environment,
-            workingDirectory: URL(fileURLWithPath: "/tmp"),
-            initialSize: PTYSize(cols: 80, rows: 24)
-        )
-        defer {
-            process.terminate()
+        defer { process.terminate() }
+
+        // Signal masks belong to the calling thread, not to an async task.
+        // Set, start and restore synchronously before the first suspension:
+        // after an await this task might resume on a different worker thread.
+        do {
+            var blockMask = sigset_t()
+            sigemptyset(&blockMask)
+            sigaddset(&blockMask, SIGWINCH)
+            var oldMask = sigset_t()
+            let result = pthread_sigmask(SIG_BLOCK, &blockMask, &oldMask)
+            guard result == 0 else {
+                XCTFail("could not block SIGWINCH on the calling thread: \(result)")
+                return
+            }
+            defer {
+                XCTAssertEqual(pthread_sigmask(SIG_SETMASK, &oldMask, nil), 0)
+            }
+            try process.start(
+                executable: URL(fileURLWithPath: "/bin/sh"),
+                arguments: ["-c", "trap 'echo GOTWINCH' WINCH; echo READY; while :; do sleep 0.2; done"],
+                environment: ProcessInfo.processInfo.environment,
+                workingDirectory: URL(fileURLWithPath: "/tmp"),
+                initialSize: PTYSize(cols: 80, rows: 24)
+            )
         }
 
         let stream = process.outputStream
@@ -131,12 +138,14 @@ final class SystemPTYProcessTests: XCTestCase {
             }
         }
 
+        defer { task.cancel() }
+
         // Wait until the child is ready and listening for traps
         for _ in 0..<50 {
             if accumulator.contains("READY") { break }
             try await Task.sleep(for: .milliseconds(50))
         }
-        XCTAssertTrue(accumulator.contains("READY"), "Shell script must start and output READY")
+        _ = try XCTUnwrap(accumulator.contains("READY") ? true : nil, "Shell script must start and output READY")
 
         // Trigger resize which fires SIGWINCH from the kernel to the PTY foreground process group
         process.resize(PTYSize(cols: 100, rows: 30))
@@ -146,7 +155,6 @@ final class SystemPTYProcessTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(50))
         }
         XCTAssertTrue(accumulator.contains("GOTWINCH"), "Child must receive SIGWINCH despite parent thread blocking it")
-        task.cancel()
     }
 }
 

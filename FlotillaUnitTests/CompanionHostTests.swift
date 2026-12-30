@@ -684,19 +684,22 @@ final class CompanionBridgeHookTests: XCTestCase {
     /// script exits silently when `[ -S socket ]` is false — so a hook spawned
     /// straight after `start` can run first and never reach the bridge.
     @MainActor
-    private func startAndAwaitSocket(_ bridge: ClaudePermissionBridge) async {
+    private func startAndAwaitSocket(_ bridge: ClaudePermissionBridge) async throws {
         let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
-        bridge.start(socketURL: socket)
-        await awaitSocket(socket)
+        _ = try XCTUnwrap(bridge.start(socketURL: socket) ? true : nil, "bridge failed to start")
+        try await awaitSocket(socket)
     }
 
     @MainActor
-    private func awaitSocket(_ socket: URL) async {
-        let deadline = Date().addingTimeInterval(5)
+    private func awaitSocket(_ socket: URL) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(5))
         var info = stat()
-        while !(stat(socket.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK), Date() < deadline {
-            try? await Task.sleep(for: .milliseconds(10))
+        while !(stat(socket.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK), clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
         }
+        let ready = stat(socket.path, &info) == 0 && (info.st_mode & S_IFMT) == S_IFSOCK
+        _ = try XCTUnwrap(ready ? true : nil, "bridge socket never became ready: \(socket.path)")
     }
 
     private func permissionCommand() throws -> String {
@@ -748,12 +751,11 @@ final class CompanionBridgeHookTests: XCTestCase {
         let socket = RustCoreHooks.companionSocketPath(supportDirectory: directory)
         let first = ClaudePermissionBridge()
         let second = ClaudePermissionBridge()
-        XCTAssertTrue(first.start(socketURL: socket))
-        await awaitSocket(socket)
         defer {
             first.stop()
             second.stop()
         }
+        try await startAndAwaitSocket(first)
 
         XCTAssertFalse(second.start(socketURL: socket), "a preview must not unlink the live app's socket")
         let sessionID = UUID()
@@ -786,7 +788,7 @@ final class CompanionBridgeHookTests: XCTestCase {
         let bridge = ClaudePermissionBridge()
         defer { bridge.stop() }
 
-        XCTAssertTrue(bridge.start(socketURL: socket))
+        try await startAndAwaitSocket(bridge)
 
         // The phone can answer through the recovered bridge again.
         let sessionID = UUID()
@@ -811,18 +813,20 @@ final class CompanionBridgeHookTests: XCTestCase {
         let bridge = ClaudePermissionBridge()
         defer { bridge.stop() }
         XCTAssertFalse(bridge.isServing, "a bridge that never started serves nothing")
-        XCTAssertTrue(bridge.start(socketURL: socket))
-        let deadline = Date().addingTimeInterval(5)
-        while !FileManager.default.fileExists(atPath: socket.path), Date() < deadline {
-            try await Task.sleep(for: .milliseconds(20))
-        }
-        try await Task.sleep(for: .milliseconds(100))
+        try await startAndAwaitSocket(bridge)
         XCTAssertTrue(bridge.isServing)
 
-        unlink(socket.path)
+        XCTAssertEqual(unlink(socket.path), 0)
+        // The listener's asynchronous state callback may still be queued
+        // on the main actor. Observe the actual transition instead of sleeping.
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(5))
+        while bridge.isServing, clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
         XCTAssertFalse(bridge.isServing, "hooks can't reach a socket whose file is gone")
 
-        XCTAssertTrue(bridge.start(socketURL: socket))
+        try await startAndAwaitSocket(bridge)
         let sessionID = UUID()
         let command = try permissionCommand()
         let eventFile = directory.appendingPathComponent("\(sessionID.uuidString).jsonl")
@@ -862,8 +866,8 @@ final class CompanionBridgeHookTests: XCTestCase {
         let sessionID = UUID()
         let eventFile = directory.appendingPathComponent("\(sessionID.uuidString).jsonl")
         let bridge = ClaudePermissionBridge()
-        await startAndAwaitSocket(bridge)
         defer { bridge.stop() }
+        try await startAndAwaitSocket(bridge)
 
         let command = try permissionCommand()
         let hook = Task.detached {
@@ -896,8 +900,8 @@ final class CompanionBridgeHookTests: XCTestCase {
         XCTAssertTrue(config.contains(" PermissionRequest"))
         XCTAssertTrue(config.contains("timeout=86400"))
         let bridge = ClaudePermissionBridge()
-        await startAndAwaitSocket(bridge)
         defer { bridge.stop() }
+        try await startAndAwaitSocket(bridge)
         let script = directory.appendingPathComponent("hooks/flotilla-codex.sh")
         let payload = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"printf 'a\\nb'","description":"Write the session title"}}"#
         let command = "'\(script.path)' PermissionRequest"
@@ -931,8 +935,8 @@ final class CompanionBridgeHookTests: XCTestCase {
             for: .codexCLI, sessionID: sessionID, workingDirectory: directory, supportDirectory: directory
         ).succeeded)
         let bridge = ClaudePermissionBridge()
-        await startAndAwaitSocket(bridge)
         defer { bridge.stop() }
+        try await startAndAwaitSocket(bridge)
         let script = directory.appendingPathComponent("hooks/flotilla-codex.sh")
         let payload = #"{"hook_event_name":"PermissionRequest","tool_name":"Bash","tool_input":{"command":"touch title.json"}}"#
         let command = "FLOTILLA_CODEX_REMOTE=1 '\(script.path)' PermissionRequest"
@@ -970,8 +974,8 @@ final class CompanionBridgeHookTests: XCTestCase {
         let sessionID = UUID()
         let eventFile = directory.appendingPathComponent("\(sessionID.uuidString).jsonl")
         let bridge = ClaudePermissionBridge()
-        await startAndAwaitSocket(bridge)
         defer { bridge.stop() }
+        try await startAndAwaitSocket(bridge)
 
         let command = try permissionCommand()
         let hook = Task.detached {

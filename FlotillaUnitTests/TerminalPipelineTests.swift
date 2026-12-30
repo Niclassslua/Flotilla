@@ -2,6 +2,26 @@ import XCTest
 import ProcessKit
 import TerminalKit
 
+@MainActor
+private func waitForTerminalCondition(
+    _ message: String,
+    file: StaticString = #filePath,
+    line: UInt = #line,
+    _ condition: () -> Bool
+) async throws {
+    let clock = ContinuousClock()
+    let deadline = clock.now.advanced(by: .seconds(5))
+    while !condition(), clock.now < deadline {
+        try await Task.sleep(for: .milliseconds(10))
+    }
+    _ = try XCTUnwrap(condition() ? true : nil, message, file: file, line: line)
+}
+
+@MainActor
+private final class TerminalOutputProbe {
+    var data = Data()
+}
+
 /// `CoalescingOutputBuffer` is the piece that turns "one main-actor hop per
 /// PTY read" into "one flush per consumer turn" — the root fix for the
 /// terminal's cursor flicker and dropped frame rate. These tests exercise it
@@ -79,18 +99,19 @@ final class CoalescingOutputBufferTests: XCTestCase {
 /// `TerminalController` and `MockPTYProcess`.
 @MainActor
 final class TerminalControllerCoalescingTests: XCTestCase {
-    private func makeController(process: MockPTYProcess) -> TerminalController {
+    private func makeController(process: MockPTYProcess, probe: TerminalOutputProbe) -> TerminalController {
         TerminalController(
             sessionID: UUID(),
             process: process,
             accessibilityIdentifier: "TerminalView-CoalescingTest",
-            multilineNewlineSequence: Data([0x0A])
+            multilineNewlineSequence: Data([0x0A]),
+            outputHandler: { probe.data.append($0) }
         )
     }
 
     /// The burst below never awaits, so the main actor stays occupied running
     /// this test method and nothing can drain the pending buffer until the
-    /// `Task.sleep` suspends it. Almost always that yields exactly one flush.
+    /// wait helper suspends it. Almost always that yields exactly one flush.
     ///
     /// Not *exactly* one, though — and asserting that made this test flaky
     /// under the parallel suite. `simulateOutput` yields into an `AsyncStream`
@@ -101,12 +122,16 @@ final class TerminalControllerCoalescingTests: XCTestCase {
     /// — is that 200 reads collapse into a handful of flushes, not 200.
     func testRapidChunksCoalesceIntoFewerFlushes() async throws {
         let process = MockPTYProcess()
-        let controller = makeController(process: process)
+        let probe = TerminalOutputProbe()
+        let controller = makeController(process: process, probe: probe)
 
-        for i in 0..<200 {
-            process.simulateOutput("line-\(i)\n")
+        let chunks = (0..<200).map { "line-\($0)\n" }
+        for chunk in chunks {
+            process.simulateOutput(chunk)
         }
-        try await Task.sleep(for: .milliseconds(200))
+        let expected = Data(chunks.joined().utf8)
+        try await waitForTerminalCondition("terminal did not flush all output") { probe.data.count >= expected.count }
+        XCTAssertEqual(probe.data, expected)
 
         XCTAssertGreaterThan(controller.outputFlushCount, 0)
         // 20 still demands a tenfold collapse. A tighter bound measures
@@ -126,13 +151,16 @@ final class TerminalControllerCoalescingTests: XCTestCase {
     /// coalescing doesn't drop or reorder bytes, not that history is retained.
     func testCoalescedOutputPreservesEveryByteInOrder() async throws {
         let process = MockPTYProcess()
-        let controller = makeController(process: process)
+        let probe = TerminalOutputProbe()
+        let controller = makeController(process: process, probe: probe)
         let markers = (0..<5).map { "m\($0)-" }
 
         for marker in markers {
             process.simulateOutput(marker)
         }
-        try await Task.sleep(for: .milliseconds(200))
+        let expected = Data(markers.joined().utf8)
+        try await waitForTerminalCondition("terminal did not flush all output") { probe.data.count >= expected.count }
+        XCTAssertEqual(probe.data, expected)
 
         let screen = controller.visibleScreenText() ?? ""
         XCTAssertTrue(screen.contains(markers.joined()), "expected contiguous, in-order: \(screen)")
@@ -147,15 +175,18 @@ final class TerminalControllerCoalescingTests: XCTestCase {
     /// exactly one: chunk delivery is asynchronous (see
     /// `testRapidChunksCoalesceIntoFewerFlushes`), so pinning the count made
     /// this flaky. What must hold is that the bracketed sequence resolves into
-    /// the emulator intact, in few enough flushes to rule out one-per-read.
+    /// the emulator intact, with no extra flushes beyond the input chunks.
     func testCursorHideShowSequenceCoalescesIntoASingleFlush() async throws {
         let process = MockPTYProcess()
-        let controller = makeController(process: process)
+        let probe = TerminalOutputProbe()
+        let controller = makeController(process: process, probe: probe)
 
         process.simulateOutput("\u{1B}[?25l")
         process.simulateOutput("repainting-tui-frame")
         process.simulateOutput("\u{1B}[?25h")
-        try await Task.sleep(for: .milliseconds(200))
+        let expected = Data("\u{1B}[?25lrepainting-tui-frame\u{1B}[?25h".utf8)
+        try await waitForTerminalCondition("terminal did not flush the complete cursor sequence") { probe.data.count >= expected.count }
+        XCTAssertEqual(probe.data, expected)
 
         XCTAssertLessThanOrEqual(controller.outputFlushCount, 3)
         XCTAssertTrue(
@@ -183,10 +214,38 @@ final class TerminalPTYSizingTests: XCTestCase {
         view.layoutSubtreeIfNeeded()
     }
 
-    /// Resizes after the first are debounced so a window drag sends one
-    /// `SIGWINCH` instead of one per frame, so each step waits for the settle.
-    private func settle() async throws {
-        try await Task.sleep(for: .milliseconds(250))
+    /// A positive resize is complete only once the measured renderer
+    /// dimensions actually reach the PTY, including a debounced resize.
+    private func waitForAppliedSize(
+        _ process: MockPTYProcess,
+        controller: TerminalController,
+        presentation: TerminalPresentation
+    ) async throws {
+        try await waitForTerminalCondition("measured renderer size did not reach the PTY") {
+            let dims = controller.terminalView(for: presentation).getTerminal().getDims()
+            return dims.cols >= 20 && dims.rows >= 5
+                && process.lastSize == PTYSize(cols: dims.cols, rows: dims.rows)
+        }
+    }
+
+    /// Negative cases must observe through the debounce window rather than
+    /// immediately succeed because the size has not changed yet. Checking
+    /// the last resize time also catches a transient resize back to this size.
+    private func assertNoResize(
+        _ process: MockPTYProcess, size: PTYSize, since lastResize: Date?,
+        file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .milliseconds(400))
+        repeat {
+            guard process.lastSize == size, process.lastResizeAt == lastResize else {
+                XCTFail("unexpected PTY resize during debounce window", file: file, line: line)
+                return
+            }
+            try await Task.sleep(for: .milliseconds(10))
+        } while clock.now < deadline
+        XCTAssertEqual(process.lastSize, size, file: file, line: line)
+        XCTAssertEqual(process.lastResizeAt, lastResize, file: file, line: line)
     }
 
     func testSwitchingBackToAPreviouslySizedRendererStillResizesThePTY() async throws {
@@ -214,7 +273,7 @@ final class TerminalPTYSizingTests: XCTestCase {
         controller.makeAuthoritative(.session)
         mount(sessionView, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await settle()
+        try await waitForAppliedSize(process, controller: controller, presentation: .session)
         let fullSize = try XCTUnwrap(process.lastSize)
         XCTAssertGreaterThanOrEqual(fullSize.cols, 20)
 
@@ -223,7 +282,7 @@ final class TerminalPTYSizingTests: XCTestCase {
         controller.makeAuthoritative(.grid)
         mount(gridView, in: window, size: NSSize(width: 320, height: 200))
         controller.syncPTYSize(for: .grid)
-        try await settle()
+        try await waitForAppliedSize(process, controller: controller, presentation: .grid)
         let tileSize = try XCTUnwrap(process.lastSize)
         XCTAssertLessThan(tileSize.cols, fullSize.cols, "the grid tile must drive the PTY while it is authoritative")
 
@@ -236,7 +295,9 @@ final class TerminalPTYSizingTests: XCTestCase {
         controller.makeAuthoritative(.session)
         mount(sessionView, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await settle()
+        try await waitForTerminalCondition("restored session size did not reach the PTY") {
+            process.lastSize == fullSize
+        }
 
         XCTAssertEqual(
             process.lastSize,
@@ -266,13 +327,14 @@ final class TerminalPTYSizingTests: XCTestCase {
         mount(sessionView, in: window, size: NSSize(width: 900, height: 600))
         controller.makeAuthoritative(.session)
         controller.syncPTYSize(for: .session)
-        try await settle()
-        let authoritativeSize = process.lastSize
+        try await waitForAppliedSize(process, controller: controller, presentation: .session)
+        let authoritativeSize = try XCTUnwrap(process.lastSize)
+        let lastResize = process.lastResizeAt
 
         let gridView = controller.terminalView(for: .grid)
         mount(gridView, in: window, size: NSSize(width: 320, height: 200))
         controller.syncPTYSize(for: .grid)
-        try await settle()
+        try await assertNoResize(process, size: authoritativeSize, since: lastResize)
 
         XCTAssertEqual(process.lastSize, authoritativeSize)
     }
@@ -301,15 +363,16 @@ extension TerminalPTYSizingTests {
         controller.makeAuthoritative(.session)
         mount(view, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await settle()
+        try await waitForAppliedSize(process, controller: controller, presentation: .session)
         let settledSize = try XCTUnwrap(process.lastSize)
+        let lastResize = process.lastResizeAt
 
         // Away, then straight back — faster than the 150 ms debounce.
         mount(view, in: window, size: NSSize(width: 400, height: 300))
         controller.syncPTYSize(for: .session)
         mount(view, in: window, size: NSSize(width: 900, height: 600))
         controller.syncPTYSize(for: .session)
-        try await settle()
+        try await assertNoResize(process, size: settledSize, since: lastResize)
 
         XCTAssertEqual(
             process.lastSize,
