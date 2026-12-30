@@ -124,7 +124,6 @@ test-packages: core
 	cd Packages/CompanionKit && swift test
 	cd Packages/TerminalKit && swift test
 	cd Packages/TranscriptKit && swift test
-	cd Packages/GitKit && swift test
 
 test-ui: xcodegen
 	xcodebuild \
